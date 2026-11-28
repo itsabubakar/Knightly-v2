@@ -48,11 +48,8 @@ Future<void> initializeApp() async {
       _logger.info('Generated new SRI: $sri');
       await SecureStorage.instance.write(key: kSRIStorageKey, value: sri);
 
-      // on android 12+ set board theme to system colors
-      if (getSystemCorePalettes() != null) {
-        final boardPrefs = BoardPrefs.defaults.copyWith(boardTheme: BoardTheme.system);
-        await prefs.setString(PrefCategory.board.storageKey, jsonEncode(boardPrefs.toJson()));
-      }
+      // Knightly: the default board (Stone) rather than the system colors, which Knightly's
+      // theme replaces on Android.
 
       _logger.info('First run initialization completed.');
     }

@@ -20,7 +20,7 @@ class const StreakStrip({
   Widget build(BuildContext context) {
     final scheme = ColorScheme.of(context);
     final faded = onAccent ? Colors.white.withValues(alpha: 0.55) : scheme.onSurfaceVariant;
-    final flame = onAccent ? Colors.white : Flare.orange;
+    final flame = onAccent ? Colors.white : Mono.cobalt;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [

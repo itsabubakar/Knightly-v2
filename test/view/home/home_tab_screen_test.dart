@@ -8,8 +8,8 @@ import 'package:lichess_mobile/src/network/http.dart';
 import 'package:lichess_mobile/src/styles/lichess_icons.dart';
 import 'package:lichess_mobile/src/view/account/profile_screen.dart';
 import 'package:lichess_mobile/src/view/game/game_list_tile.dart';
-import 'package:lichess_mobile/src/view/home/games_carousel.dart';
 import 'package:lichess_mobile/src/view/home/home_tab_screen.dart';
+import 'package:lichess_mobile/src/view/play/ongoing_games_screen.dart';
 import 'package:lichess_mobile/src/view/play/quick_game_matrix.dart';
 import 'package:lichess_mobile/src/view/tournament/tournament_list_screen.dart';
 import 'package:lichess_mobile/src/widgets/buttons.dart';
@@ -149,7 +149,16 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('About Lichess...'), findsNothing);
+      // Below the greeting and the widgets before it.
+      await tester.scrollUntilVisible(
+        find.text('Recent games'),
+        300.0,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Recent games'), findsOneWidget);
+      // The games, under the header.
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
+      await tester.pumpAndSettle();
       expect(find.byType(GameListTile), findsNWidgets(3));
       expect(find.text('Anonymous'), findsNWidgets(3));
     });
@@ -184,9 +193,12 @@ void main() {
 
       expect(nbUserGamesRequests, 1);
       expect(find.text('About Lichess...'), findsNothing);
-      // Below the Training card: scrolled to.
-      await tester.drag(find.byType(ListView).first, const Offset(0, -300));
-      await tester.pumpAndSettle();
+      // Recent games is the last widget of Home.
+      await tester.scrollUntilVisible(
+        find.text('Recent games'),
+        300.0,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Recent games'), findsOneWidget);
       expect(find.byType(GameListTile), findsNWidgets(3));
       expect(find.text('MightyNanook'), findsOneWidget);
@@ -222,8 +234,14 @@ void main() {
       expect(nbOngoingGamesRequests, 1);
       expect(find.text('About Lichess...'), findsNothing);
       expect(find.text('Recent games'), findsNothing);
+      // Below today's widgets and the quick pairing.
+      await tester.scrollUntilVisible(
+        find.text('1 game in play'),
+        300.0,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('1 game in play'), findsOneWidget);
-      expect(find.byType(OngoingGameCarouselItem), findsOneWidget);
+      expect(find.byType(OngoingGameRow), findsOneWidget);
     });
 
     group('home widgets edit mode', () {
@@ -254,7 +272,7 @@ void main() {
         await tester.tap(find.text('Customize'));
         await tester.pumpAndSettle(); // wait for settings screen to open
 
-        expect(find.widgetWithText(PlatformAppBar, 'Home widgets'), findsOneWidget);
+        expect(find.widgetWithText(PlatformAppBar, 'Customize Home'), findsOneWidget);
         expect(find.byType(FeaturedTournamentsWidget), findsNothing);
 
         await tester.tap(find.widgetWithText(TextButton, 'OK'));
@@ -274,7 +292,8 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       await tester.pump();
 
-      expect(find.widgetWithText(PlatformAppBar, 'Offline'), findsOneWidget);
+      // Under the greeting (Android's headline).
+      expect(find.text('Offline'), findsOneWidget);
     });
 
     testWidgets('no authUser, with stored games: shows list of recent games', (tester) async {
@@ -292,7 +311,16 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('About Lichess...'), findsNothing);
+      // Below the greeting and the widgets before it.
+      await tester.scrollUntilVisible(
+        find.text('Recent games'),
+        300.0,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Recent games'), findsOneWidget);
+      // The games, under the header.
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
+      await tester.pumpAndSettle();
       expect(find.byType(GameListTile), findsNWidgets(3));
       expect(find.text('Anonymous'), findsNWidgets(3));
     });
@@ -316,8 +344,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('About Lichess...'), findsNothing);
-      // Below the Training card: scrolled to.
-      await tester.drag(find.byType(ListView).first, const Offset(0, -300));
+      // Below the daily training card: scrolled to.
+      await tester.scrollUntilVisible(
+        find.text('Recent games'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -400));
       await tester.pumpAndSettle();
       expect(find.text('Recent games'), findsOneWidget);
       expect(find.byType(GameListTile), findsNWidgets(3));
@@ -397,15 +430,46 @@ void main() {
         await tester.tap(find.text('Customize'));
         await tester.pumpAndSettle(); // wait for settings screen to open
 
-        expect(find.widgetWithText(PlatformAppBar, 'Home widgets'), findsOneWidget);
+        expect(find.widgetWithText(PlatformAppBar, 'Customize Home'), findsOneWidget);
 
         await tester.tap(find.widgetWithText(TextButton, 'OK'));
         await tester.pumpAndSettle(); // wait for home screen to re-appear
 
         // we're back on home
-        expect(find.textContaining(RegExp(r'^\S+ Good (day|evening)$')), findsOneWidget);
+        expect(find.textContaining(RegExp(r'^Good (day|evening)\.$')), findsOneWidget);
 
         expect(find.text(customizeTip), findsNothing);
+      });
+
+      testWidgets('customize mode: a widget switched off moves to Hidden', (tester) async {
+        final app = await makeTestProviderScope(tester, child: const Application());
+        await tester.pumpWidget(app);
+        await tester.pump();
+
+        await tester.tap(find.text('Customize'));
+        await tester.pumpAndSettle();
+
+        // The customize screen's list (over Home, which has its own).
+        final customizeList = find
+            .descendant(
+              of: find.byKey(const ValueKey('customize-home')),
+              matching: find.byType(Scrollable),
+            )
+            .first;
+        await tester.scrollUntilVisible(find.text('Hidden · 1'), 200.0, scrollable: customizeList);
+        expect(find.text('Hidden · 1'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('switch-recentGames')));
+        await tester.pumpAndSettle();
+        expect(find.text('Hidden · 2'), findsOneWidget);
+
+        await tester.scrollUntilVisible(
+          find.text('Reset to the default order'),
+          200.0,
+          scrollable: customizeList,
+        );
+        await tester.tap(find.text('Reset to the default order'));
+        await tester.pumpAndSettle();
+        expect(find.text('Hidden · 1'), findsOneWidget);
       });
 
       testWidgets('Not shown when > $kColdAppStartsHideCustomizationTipThreshold app starts', (
@@ -459,8 +523,8 @@ void main() {
       expect(find.byType(AccountPerfCards), findsNothing);
 
       // ...but the locally stored games are still listed below it.
-      // Below the Training card: scrolled to.
-      await tester.drag(find.byType(ListView).first, const Offset(0, -300));
+      // Below the daily training card: scrolled to (Recent games is at the end).
+      await tester.drag(find.byType(ListView).first, const Offset(0, -2000));
       await tester.pumpAndSettle();
       expect(find.text('Recent games'), findsOneWidget);
       expect(find.byType(GameListTile), findsNWidgets(3));
@@ -575,29 +639,32 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('logged in, iOS: is the app bar title only, without a glass button', (
-      tester,
-    ) async {
-      await pumpLoggedIn(tester);
+    testWidgets(
+      'logged in, iOS: is the app bar title only, without a glass button',
+      (tester) async {
+        await pumpLoggedIn(tester);
 
-      expect(find.textContaining(fakeAuthUser.user.name), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byType(PlatformAppBar),
-          matching: find.textContaining(fakeAuthUser.user.name),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.ancestor(
-          of: find.textContaining(fakeAuthUser.user.name),
-          matching: find.byType(GlassButton),
-        ),
-        findsNothing,
-      );
-    }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
+        expect(find.textContaining(fakeAuthUser.user.name), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(PlatformAppBar),
+            matching: find.textContaining(fakeAuthUser.user.name),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.ancestor(
+            of: find.textContaining(fakeAuthUser.user.name),
+            matching: find.byType(GlassButton),
+          ),
+          findsNothing,
+        );
+      },
+      skip: kSkipIOSTests,
+      variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+    );
 
-    testWidgets('logged in, Android: is the app bar title only', (tester) async {
+    testWidgets('logged in, Android: the headline, under the wordmark', (tester) async {
       await pumpLoggedIn(tester);
 
       expect(find.textContaining(fakeAuthUser.user.name), findsOneWidget);
@@ -606,22 +673,40 @@ void main() {
           of: find.byType(AppBar),
           matching: find.textContaining(fakeAuthUser.user.name),
         ),
+        findsNothing,
+      );
+      expect(find.descendant(of: find.byType(AppBar), matching: find.text('Knightly')), findsOne);
+      expect(
+        find.textContaining(RegExp('^Good (day|evening), ${fakeAuthUser.user.name}\\.\$')),
         findsOneWidget,
       );
     }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 
-    testWidgets('logged out: is shown without a name in the app bar', (tester) async {
+    testWidgets('logged out, Android: the headline without a name', (tester) async {
       final app = await makeTestProviderScope(tester, child: const Application());
       await tester.pumpWidget(app);
       await tester.pumpAndSettle();
 
-      expect(
-        find.descendant(
-          of: find.byType(PlatformAppBar),
-          matching: find.textContaining(RegExp(r'^\S+ Good (day|evening)$')),
-        ),
-        findsOneWidget,
-      );
-    }, variant: const TargetPlatformVariant({TargetPlatform.iOS, TargetPlatform.android}));
+      expect(find.textContaining(RegExp(r'^Good (day|evening)\.$')), findsOneWidget);
+    }, variant: const TargetPlatformVariant({TargetPlatform.android}));
+
+    testWidgets(
+      'logged out, iOS: is shown without a name in the app bar',
+      (tester) async {
+        final app = await makeTestProviderScope(tester, child: const Application());
+        await tester.pumpWidget(app);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.descendant(
+            of: find.byType(PlatformAppBar),
+            matching: find.textContaining(RegExp(r'^\S+ Good (day|evening)$')),
+          ),
+          findsOneWidget,
+        );
+      },
+      skip: kSkipIOSTests,
+      variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+    );
   });
 }

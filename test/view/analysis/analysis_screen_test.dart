@@ -1690,7 +1690,10 @@ void main() {
     await tester.pump();
 
     await tester.tap(find.text('Clear local data'));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    // Confirmed.
+    await tester.tap(find.widgetWithText(TextButton, 'Clear local data'));
+    await tester.pumpAndSettle();
 
     //verify moves are cleared
     expect(find.textContaining('e4'), findsNothing);

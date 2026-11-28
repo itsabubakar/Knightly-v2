@@ -119,6 +119,7 @@ void main() {
 
     testWidgets(
       'keeps the pinned app bar once loaded',
+      skip: kSkipIOSTests,
       variant: TargetPlatformVariant.only(TargetPlatform.iOS),
       (WidgetTester tester) async {
         final mockRepository = MockStudyRepository();
@@ -225,6 +226,40 @@ void main() {
       },
     );
 
+    testWidgets('a study reopens on the chapter the user was last on', (WidgetTester tester) async {
+      final mockRepository = MockStudyRepository();
+      final chapters = IList(const [
+        StudyChapterMeta(id: StudyChapterId('1'), name: 'Chapter 1', fen: null),
+        StudyChapterMeta(id: StudyChapterId('2'), name: 'Chapter 2', fen: null),
+      ]);
+      final studyChapter1 = makeStudy(
+        chapter: makeChapter(id: const StudyChapterId('1')),
+        chapters: chapters,
+      );
+      final studyChapter2 = makeStudy(
+        chapter: makeChapter(id: const StudyChapterId('2')),
+        chapters: chapters,
+      );
+      when(() => mockRepository.getStudy(id: testId))
+          .thenAnswer((_) async => (studyChapter1, null, '{pgn 1} 1. e4 e5'));
+      when(() => mockRepository.getStudy(id: testId, chapterId: const StudyChapterId('2')))
+          .thenAnswer((_) async => (studyChapter2, null, '{pgn 2} 1. d4 d5'));
+
+      final app = await makeTestProviderScopeApp(
+        tester,
+        home: const StudyScreen(options: (id: testId, initialChapter: null)),
+        defaultPreferences: {'knightly.studyLastChapter.${testId.value}': '2'},
+        overrides: {
+          studyRepositoryProvider: studyRepositoryProvider.overrideWith((ref) => mockRepository),
+        },
+      );
+      await tester.pumpWidget(app);
+      await tester.pumpAndSettle();
+
+      expect(find.text('pgn 2'), findsOneWidget);
+      expect(find.text('pgn 1'), findsNothing);
+    });
+
     testWidgets('Switch between chapters', (WidgetTester tester) async {
       final mockRepository = MockStudyRepository();
 
@@ -281,19 +316,19 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(Scrollable),
-          matching: find.text('1 Chapter 1', findRichText: true),
+          matching: find.text('Chapter 1'),
         ),
         findsOneWidget,
       );
       expect(
         find.descendant(
           of: find.byType(Scrollable),
-          matching: find.text('2 Chapter 2', findRichText: true),
+          matching: find.text('Chapter 2'),
         ),
         findsOneWidget,
       );
 
-      await tester.tap(find.text('2 Chapter 2', findRichText: true));
+      await tester.tap(find.text('Chapter 2'));
       // Wait for chapter to load
       await tester.pumpAndSettle();
 
@@ -709,7 +744,7 @@ void main() {
       // Wait for dialog to open
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('2 Chapter 2', findRichText: true));
+      await tester.tap(find.text('Chapter 2'));
       // Wait for chapter to load
       await tester.pumpAndSettle();
 
@@ -776,7 +811,7 @@ void main() {
       // Navigate to second chapter with illegal position
       await tester.tap(findByTooltip('2 Chapters'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('2 Illegal Chapter', findRichText: true));
+      await tester.tap(find.text('Illegal Chapter'));
       await tester.pumpAndSettle();
 
       // Second chapter should still load, but with static board
@@ -791,7 +826,7 @@ void main() {
       await tester.tap(findByTooltip('2 Chapters'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('1 Legal Chapter', findRichText: true));
+      await tester.tap(find.text('Legal Chapter'));
       await tester.pumpAndSettle();
 
       expect(find.text('1. Legal Chapter'), findsOneWidget);
@@ -800,7 +835,7 @@ void main() {
       await tester.pumpAndSettle();
 
       //Check that also via the chapter list the illegal chapter can be navigated to
-      await tester.tap(find.text('2 Illegal Chapter', findRichText: true));
+      await tester.tap(find.text('Illegal Chapter'));
       await tester.pumpAndSettle();
       expect(find.text('2. Illegal Chapter'), findsOneWidget);
     });

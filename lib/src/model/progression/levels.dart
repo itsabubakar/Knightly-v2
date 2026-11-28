@@ -49,18 +49,31 @@ class const PlayerLevel({required final int totalXp}) {
   int get hashCode => totalXp.hashCode;
 }
 
+/// The levels between two titles: a new title every 10 levels, Grandmaster at 100.
+const kLevelsPerTitle = 10;
+
+/// The titles, a new one every [kLevelsPerTitle] levels: levels 1–9, 10–19, ..., 90–99, then 100
+/// and up.
+const kLevelTitles = [
+  'The Newcomer',
+  'The Learner',
+  'The Apprentice',
+  'The Practitioner',
+  'The Tactician',
+  'The Strategist',
+  'The Expert',
+  'The Virtuoso',
+  'The Master',
+  'The Sage',
+  'The Grandmaster',
+];
+
 /// The title of [level].
-String levelTitle(int level) => switch (level) {
-  <= 2 => 'The Newcomer',
-  <= 4 => 'The Learner',
-  <= 6 => 'The Apprentice',
-  <= 9 => 'The Practitioner',
-  <= 12 => 'The Tactician',
-  <= 15 => 'The Strategist',
-  <= 19 => 'The Expert',
-  <= 24 => 'The Master',
-  _ => 'The Grandmaster',
-};
+String levelTitle(int level) =>
+    kLevelTitles[(level ~/ kLevelsPerTitle).clamp(0, kLevelTitles.length - 1)];
+
+/// Whether [level] brings a new title (the first level of a tier).
+bool isNewTitleLevel(int level) => level > 1 && level % kLevelsPerTitle == 0;
 
 /// [number] in Roman numerals (e.g. 8 is VIII).
 String romanNumeral(int number) {

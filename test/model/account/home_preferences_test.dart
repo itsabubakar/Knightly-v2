@@ -8,6 +8,8 @@ import 'package:lichess_mobile/src/model/account/home_preferences.dart';
 import 'package:lichess_mobile/src/model/account/home_widgets.dart';
 import 'package:lichess_mobile/src/model/common/time_increment.dart';
 
+import '../../test_container.dart';
+
 void main() {
   group('HomePrefs', () {
     test('defaults have all time controls enabled and custom button on', () {
@@ -71,6 +73,49 @@ void main() {
         disabledTimeControls: prefs.disabledTimeControls.remove(const TimeIncrement(60, 0)),
       );
       expect(updated.disabledTimeControls, isEmpty);
+    });
+  });
+
+  group('HomePrefs order', () {
+    test('the default order, with the blog hidden', () {
+      expect(HomePrefs.defaults.orderedWidgets, HomeEditableWidget.defaultOrder);
+      expect(HomePrefs.defaults.isShown(HomeEditableWidget.blogCarousel), isFalse);
+      expect(HomePrefs.defaults.isShown(HomeEditableWidget.today), isTrue);
+    });
+
+    test('a saved order comes first, then the widgets it does not list', () {
+      const prefs = HomePrefs(
+        disabledWidgets: IListConst([]),
+        order: IListConst([HomeEditableWidget.recentGames, HomeEditableWidget.today]),
+      );
+      expect(prefs.orderedWidgets.take(3), [
+        HomeEditableWidget.recentGames,
+        HomeEditableWidget.today,
+        HomeEditableWidget.dailyTraining,
+      ]);
+      expect(prefs.orderedWidgets.length, HomeEditableWidget.defaultOrder.length);
+    });
+
+    test('reorder moves a shown widget and keeps the hidden ones after', () async {
+      final container = await makeContainer();
+      final notifier = container.read(homePreferencesProvider.notifier);
+      final shown = container
+          .read(homePreferencesProvider)
+          .orderedWidgets
+          .where(container.read(homePreferencesProvider).isShown)
+          .toIList();
+      // Recent games (the last shown) to the top.
+      await notifier.reorder(shown, shown.length - 1, 0);
+      final ordered = container.read(homePreferencesProvider).orderedWidgets;
+      expect(ordered.first, HomeEditableWidget.recentGames);
+      expect(ordered[1], HomeEditableWidget.today);
+      expect(ordered.last, HomeEditableWidget.blogCarousel);
+
+      await notifier.resetOrder();
+      expect(
+        container.read(homePreferencesProvider).orderedWidgets,
+        HomeEditableWidget.defaultOrder,
+      );
     });
   });
 }

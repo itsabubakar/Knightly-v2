@@ -15,8 +15,8 @@ import 'package:lichess_mobile/src/service/sound_service.dart';
 import 'package:lichess_mobile/src/styles/lichess_icons.dart';
 import 'package:lichess_mobile/src/view/analysis/analysis_screen.dart';
 import 'package:lichess_mobile/src/view/board_game/board_game_view.dart';
+import 'package:lichess_mobile/src/view/board_game/game_result_sheet.dart';
 import 'package:lichess_mobile/src/view/game/correspondence_clock_widget.dart';
-import 'package:lichess_mobile/src/view/game/game_player.dart';
 import 'package:lichess_mobile/src/view/game/game_screen.dart';
 import 'package:lichess_mobile/src/view/game/game_screen_providers.dart';
 import 'package:lichess_mobile/src/view/settings/board_settings_screen.dart';
@@ -25,7 +25,6 @@ import 'package:lichess_mobile/src/widgets/bottom_bar.dart';
 import 'package:lichess_mobile/src/widgets/clock.dart';
 import 'package:lichess_mobile/src/widgets/game_layout.dart';
 import 'package:lichess_mobile/src/widgets/material_diff.dart';
-import 'package:lichess_mobile/src/widgets/platform_alert_dialog.dart';
 import 'package:lichess_mobile/src/widgets/settings.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -39,6 +38,25 @@ import '../../test_provider_scope.dart';
 /// The bottom bar button labelled [label].
 Finder _button(String label) =>
     find.byWidgetPredicate((widget) => widget is BottomBarButton && widget.label == label);
+
+/// Closes the result sheet (as dragging it down does).
+Future<void> _closeResult(WidgetTester tester) async {
+  Navigator.of(tester.element(find.byType(BoardGameResultSheet))).pop();
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
+/// Opens the game menu (the bottom bar's Menu).
+Future<void> _openMenu(WidgetTester tester) async {
+  await tester.tap(_button('Menu'));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
+/// Closes the game menu without choosing.
+Future<void> _closeMenu(WidgetTester tester) async {
+  Navigator.of(tester.element(find.text('Flip board'))).pop();
+  await tester.pump(const Duration(milliseconds: 300));
+}
 
 void main() {
   late FakeBoardApi api;
@@ -97,7 +115,7 @@ void main() {
     await openGame(tester);
 
     expect(find.byType(BoardGameView), findsOneWidget);
-    expect(find.text('10+5 · Rated'), findsOneWidget);
+    expect(find.text('RAPID · 10+5 · RATED'), findsOneWidget);
     expect(find.textContaining('opponent', findRichText: true), findsOneWidget);
     expect(find.textContaining('testuser', findRichText: true), findsOneWidget);
     // No abort once both sides have moved: resign instead.
@@ -119,6 +137,27 @@ void main() {
     await closeGame(tester);
   });
 
+  testWidgets('ratings hidden: the result sheet shows the moves and time used, no rating', (
+    tester,
+  ) async {
+    await openGame(tester, showRatings: ShowRatings.no);
+    api.gameLines.add(gameStateJson(moves: 'e2e4 e7e5', status: 'resign', winner: 'black'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final sheet = find.byType(BoardGameResultSheet);
+    Finder inSheet(Finder finder) => find.descendant(of: sheet, matching: finder);
+    expect(inSheet(find.text('You lost.')), findsOneWidget);
+    expect(inSheet(find.text('moves')), findsOneWidget);
+    expect(inSheet(find.textContaining('time used of 10:00')), findsOneWidget);
+    // Not analysed yet: the accuracy is a button.
+    expect(inSheet(find.text('Analyse')), findsNWidgets(2));
+    expect(inSheet(find.text('to see accuracy')), findsOneWidget);
+    expect(inSheet(find.textContaining('1500')), findsNothing);
+    await _closeResult(tester);
+    await closeGame(tester);
+  });
+
   testWidgets('a correspondence game shows the time left to move', (tester) async {
     await openGame(
       tester,
@@ -135,7 +174,8 @@ void main() {
 
   /// Opens the game's settings sheet.
   Future<void> openSettings(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('Settings'));
+    await _openMenu(tester);
+    await tester.tap(find.text('Game settings'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
   }
@@ -221,7 +261,7 @@ void main() {
 
     await playMove(tester, 'g1', 'f3');
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.byType(ConfirmMove), findsNothing);
+    expect(find.byKey(const ValueKey('dock-confirm-move')), findsNothing);
     expect(api.posts.map((p) => p.$1), contains('/api/board/game/abcdefgh/move/g1f3'));
     await closeGame(tester);
   });
@@ -237,14 +277,17 @@ void main() {
 
   testWidgets('a real-time game has no analysis board or notes while it goes on', (tester) async {
     await openGame(tester);
-    expect(find.byTooltip('Analysis board'), findsNothing);
-    expect(find.byTooltip('Notes'), findsNothing);
+    await _openMenu(tester);
+    expect(find.text('Analysis board'), findsNothing);
+    expect(find.text('Notes'), findsNothing);
+    await _closeMenu(tester);
     await closeGame(tester);
   });
 
   testWidgets('a correspondence game has an analysis board without engine', (tester) async {
     await openGame(tester, gameFull: gameFullJson(moves: 'e2e4 e7e5', daysPerTurn: 3));
-    await tester.tap(find.byTooltip('Analysis board'));
+    await _openMenu(tester);
+    await tester.tap(find.text('Analysis board'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(AnalysisScreen), findsOneWidget);
@@ -255,7 +298,8 @@ void main() {
 
   testWidgets('the notes of a correspondence game are kept', (tester) async {
     await openGame(tester, gameFull: gameFullJson(moves: 'e2e4 e7e5', daysPerTurn: 3));
-    await tester.tap(find.byTooltip('Notes'));
+    await _openMenu(tester);
+    await tester.tap(find.text('Notes'));
     await tester.pump(const Duration(milliseconds: 500));
     await tester.enterText(find.byType(TextField), 'Push the f pawn');
     expect(readGameNote(const GameId('abcdefgh')), 'Push the f pawn');
@@ -263,7 +307,8 @@ void main() {
     // Closed and opened again.
     Navigator.of(tester.element(find.byType(TextField))).pop();
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.tap(find.byTooltip('Notes'));
+    await _openMenu(tester);
+    await tester.tap(find.text('Notes'));
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Push the f pawn'), findsOneWidget);
     await closeGame(tester);
@@ -357,8 +402,7 @@ void main() {
     await openGame(tester);
     api.gameLines.add(gameStateJson(moves: 'e2e4 e7e5', status: 'resign', winner: 'black'));
     await tester.pump(const Duration(milliseconds: 100));
-    await tester.tap(find.text('Close'));
-    await tester.pump(const Duration(milliseconds: 300));
+    await _closeResult(tester);
 
     api.eventLines.add({'type': 'challenge', 'challenge': challengeJson(rematchOf: 'abcdefgh')});
     await tester.pump(const Duration(milliseconds: 100));
@@ -422,6 +466,9 @@ void main() {
     await openGame(tester);
     api.gameLines.add(gameStateJson(moves: 'e2e4 e7e5', wdraw: true, wtakeback: true));
     await tester.pump(const Duration(milliseconds: 100));
+    // The pending offer waits in the action dock, which can take it back too.
+    expect(find.text('Your draw offer is pending'), findsOneWidget);
+    expect(find.text('Cancel the offer'), findsOneWidget);
 
     await tester.tap(_button('Cancel draw offer'));
     await tester.pump(const Duration(milliseconds: 100));
@@ -548,7 +595,16 @@ void main() {
     // On the left: before the player's name.
     expect(
       tester.getTopLeft(clock).dx,
-      lessThan(tester.getTopLeft(find.descendant(of: row, matching: find.byType(Icon)).first).dx),
+      lessThan(
+        tester
+            .getTopLeft(
+              find.descendant(
+                of: row,
+                matching: find.textContaining('opponent', findRichText: true),
+              ),
+            )
+            .dx,
+      ),
     );
     expect(tester.widget<Clock>(clock).clockTenths, ClockTenths.always);
     await closeGame(tester);
@@ -557,7 +613,8 @@ void main() {
   testWidgets('a threefold repetition can be claimed as a draw', (tester) async {
     // The knights go out and back twice: the start position for the third time.
     await openGame(tester, moves: 'g1f3 g8f6 f3g1 f6g8 g1f3 g8f6 f3g1 f6g8');
-    await tester.tap(find.text('Threefold repetition: claim a draw'));
+    expect(find.text('Threefold repetition'), findsOneWidget);
+    await tester.tap(find.text('Claim a draw'));
     await tester.pump(const Duration(milliseconds: 100));
     expect(api.posts.map((p) => p.$1), contains('/api/board/game/abcdefgh/draw/yes'));
     await closeGame(tester);
@@ -565,7 +622,7 @@ void main() {
 
   testWidgets('no threefold claim before the third time', (tester) async {
     await openGame(tester, moves: 'g1f3 g8f6 f3g1 f6g8');
-    expect(find.text('Threefold repetition: claim a draw'), findsNothing);
+    expect(find.text('Threefold repetition'), findsNothing);
     await closeGame(tester);
   });
 
@@ -613,10 +670,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.text('0-1 · White resigned'), findsNWidgets(2));
-    expect(find.text('Black is victorious'), findsOneWidget);
+    // The result sheet.
+    expect(find.text('You lost.'), findsOneWidget);
     expect(find.text('New opponent'), findsOneWidget);
-    await tester.tap(find.text('Close'));
-    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Review this game'), findsOneWidget);
+    await _closeResult(tester);
 
     // The rating changes, once lichess has them.
     for (var i = 0; i < 10; i++) {
@@ -628,16 +686,16 @@ void main() {
     // The result again.
     await tester.tap(find.text('0-1 · White resigned'));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Black is victorious'), findsOneWidget);
-    await tester.tap(find.text('Close'));
-    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('You lost.'), findsOneWidget);
+    await _closeResult(tester);
 
     await closeGame(tester);
   });
 
   testWidgets('the title shows when the stream is reconnecting', (tester) async {
     await openGame(tester);
-    expect(find.byIcon(LichessIcons.rapid), findsOneWidget);
+    // The speed is in the title (Android: in words, no icon).
+    expect(find.text('RAPID · 10+5 · RATED'), findsOneWidget);
     // The stream drops: lichess closes it.
     await api.gameLines.close();
     await tester.pump(const Duration(milliseconds: 100));
@@ -645,10 +703,9 @@ void main() {
     await closeGame(tester);
   });
 
-  testWidgets('the game can be bookmarked from the More menu', (tester) async {
+  testWidgets('the game can be bookmarked from the menu', (tester) async {
     await openGame(tester);
-    await tester.tap(find.byTooltip('More'));
-    await tester.pump(const Duration(milliseconds: 300));
+    await _openMenu(tester);
     await tester.tap(find.text('Bookmark'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(api.posts.map((p) => p.$1), contains('/bookmark/abcdefgh'));
@@ -725,9 +782,9 @@ void main() {
     expect(find.byIcon(LichessIcons.body_cut), findsOneWidget);
     expect(sounds.played, contains(Sound.berserk));
 
-    await tester.tap(find.byTooltip('More'));
-    await tester.pump(const Duration(milliseconds: 300));
+    await _openMenu(tester);
     expect(find.text('Back to tournament'), findsOneWidget);
+    await _closeMenu(tester);
     await closeGame(tester);
   });
 
@@ -768,11 +825,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 100));
 
-    // In the result dialog and under the board.
+    // In the result sheet and the action dock.
     expect(find.text('0-1 · Checkmate'), findsNWidgets(2));
 
-    await tester.tap(find.text('Close'));
-    await tester.pump(const Duration(milliseconds: 300));
+    await _closeResult(tester);
     expect(_button('Analysis board'), findsOneWidget);
 
     await closeGame(tester);
@@ -805,13 +861,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 100));
 
-    // In the result dialog too.
+    // In the result sheet too.
     expect(
-      find.descendant(of: find.byType(PlatformAlertDialog), matching: find.text('Rematch')),
+      find.descendant(of: find.byType(BoardGameResultSheet), matching: find.text('Rematch')),
       findsOneWidget,
     );
-    await tester.tap(find.text('Close'));
-    await tester.pump(const Duration(milliseconds: 300));
+    await _closeResult(tester);
 
     await tester.tap(_button('Rematch'));
     // The challenge, then a second to hear if it's declined at once.
@@ -832,7 +887,7 @@ void main() {
     await closeGame(tester);
   });
 
-  testWidgets('the end of game popup leads with the XP', (tester) async {
+  testWidgets('the result sheet shows the XP', (tester) async {
     // A Rapid game of 29 moves: 15 XP × 29/30, rounded.
     const moves =
         'g1f3 g8f6 b1c3 b8c6 f3g1 f6g8 c3b1 c6b8 g1f3 g8f6 b1c3 b8c6 f3g1 f6g8 c3b1 c6b8 '
@@ -855,11 +910,13 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     // A loss gives the same XP as a win.
-    expect(find.text('+15 XP'), findsOneWidget);
-    expect(find.text('Rapid · 29 moves'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(BoardGameResultSheet), matching: find.text('+15')),
+      findsOneWidget,
+    );
     expect(find.text('0-1 · White resigned'), findsWidgets);
 
-    await tester.tap(find.text('Close'));
+    await _closeResult(tester);
     await tester.pump(const Duration(seconds: 1));
     await closeGame(tester);
   });
@@ -894,10 +951,8 @@ void main() {
       },
     );
     // Cancel, then accept.
-    final confirmButton = find.descendant(
-      of: find.byType(ConfirmMove),
-      matching: find.byType(Icon),
-    );
+    // The move waits in the action dock.
+    final dock = find.byKey(const ValueKey('dock-confirm-move'));
     List<String> moves() => [
       for (final post in api.posts)
         if (post.$1.contains('/move/')) post.$1,
@@ -906,24 +961,46 @@ void main() {
     // Cancelled: nothing sent, the knight back home.
     await playMove(tester, 'g1', 'f3');
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.byType(ConfirmMove), findsOneWidget);
+    expect(dock, findsOneWidget);
+    expect(find.text('Play Nf3?'), findsOneWidget);
     expect(boardHasPiece(tester, Square.f3, Piece.whiteKnight), isTrue);
     expect(moves(), isEmpty);
-    await tester.tap(confirmButton.first);
+    await tester.tap(find.byKey(const ValueKey('cancel-move')));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.byType(ConfirmMove), findsNothing);
+    expect(find.byKey(const ValueKey('dock-confirm-move')), findsNothing);
     expect(boardHasPiece(tester, Square.g1, Piece.whiteKnight), isTrue);
     expect(moves(), isEmpty);
 
     // Confirmed: sent.
     await playMove(tester, 'g1', 'f3');
     await tester.pump(const Duration(milliseconds: 100));
-    await tester.tap(confirmButton.last);
+    await tester.tap(find.byKey(const ValueKey('confirm-move')));
     await tester.pump(const Duration(milliseconds: 100));
     expect(sounds.played, contains(Sound.confirmation));
-    expect(find.byType(ConfirmMove), findsNothing);
+    expect(find.byKey(const ValueKey('dock-confirm-move')), findsNothing);
     expect(moves(), ['/api/board/game/abcdefgh/move/g1f3']);
 
+    await closeGame(tester);
+  });
+
+  testWidgets('move confirmation: an unlimited game asks too, with the correspondence setting', (
+    tester,
+  ) async {
+    // No clock and no days per move: an unlimited correspondence game.
+    final unlimited = gameFullJson(moves: 'e2e4 e7e5', speed: 'correspondence')..remove('clock');
+    await openGame(
+      tester,
+      gameFull: unlimited,
+      defaultPreferences: {
+        'knightly.accountPrefOverrides': jsonEncode({
+          'submitMove': SubmitMove([SubmitMoveChoice.correspondence]).value,
+        }),
+      },
+    );
+    await playMove(tester, 'g1', 'f3');
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const ValueKey('dock-confirm-move')), findsOneWidget);
+    expect(api.posts.map((p) => p.$1), isNot(contains('/api/board/game/abcdefgh/move/g1f3')));
     await closeGame(tester);
   });
 
@@ -938,7 +1015,7 @@ void main() {
     );
     await playMove(tester, 'g1', 'f3');
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.byType(ConfirmMove), findsNothing);
+    expect(find.byKey(const ValueKey('dock-confirm-move')), findsNothing);
     expect(api.posts.map((p) => p.$1), contains('/api/board/game/abcdefgh/move/g1f3'));
     await closeGame(tester);
   });

@@ -9,6 +9,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:intl/intl.dart';
 import 'package:lichess_mobile/src/db/knightly_database.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_preferences.dart';
+import 'package:lichess_mobile/src/model/analysis/analysis_source.dart';
 import 'package:lichess_mobile/src/model/analysis/common_analysis_state.dart';
 import 'package:lichess_mobile/src/model/analysis/forecast.dart';
 import 'package:lichess_mobile/src/model/analysis/opening_explorer_mixin.dart';
@@ -351,8 +352,12 @@ class AnalysisController(final AnalysisOptions options)
     // The user's comments on the moves, saved on the phone.
     unawaited(_restoreMoveComments());
 
-    // Knightly's own computer analysis, saved on the phone, when lichess has none.
-    if (analysisState.serverAnalysisSource != null && !analysisState.hasServerAnalysis) {
+    // Knightly's own computer analysis, saved on the phone: when lichess has none, or over
+    // lichess's unless the user chose lichess's (the switch of the results).
+    if (analysisState.serverAnalysisSource != null &&
+        (!analysisState.hasServerAnalysis ||
+            ref.read(analysisSourceChoiceProvider(analysisState.gameId!)) !=
+                AnalysisSource.lichess)) {
       unawaited(
         ref
             .read(serverAnalysisServiceProvider)

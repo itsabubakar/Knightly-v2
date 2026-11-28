@@ -68,6 +68,8 @@ class GameLayout extends ConsumerStatefulWidget {
     this.boardKey,
     this.zenMode = false,
     this.userActionsBar,
+    this.actionDock,
+    this.actionDockReservedHeight = 0.0,
     this.explosionSquares,
     this.isReplaying = false,
     this.onPremove,
@@ -97,6 +99,8 @@ class GameLayout extends ConsumerStatefulWidget {
       boardKey = null,
       zenMode = false,
       userActionsBar = null,
+      actionDock = null,
+      actionDockReservedHeight = 0.0,
       explosionSquares = null,
       isReplaying = false,
       onPremove = null;
@@ -173,6 +177,15 @@ class GameLayout extends ConsumerStatefulWidget {
   /// Optional widget that contains various user actions, usually a `BottomBar`.
   /// Displayed below the board, or below the move list if landscape mode is used.
   final Widget? userActionsBar;
+
+  /// The action dock (Minimal Mono): the one strip for whatever asks for the user's answer (an
+  /// offer, a move to confirm, the result...), right above [userActionsBar]. Null when there's
+  /// nothing to answer.
+  final Widget? actionDock;
+
+  /// The height kept for [actionDock] whether it's shown or not, so that the board doesn't move
+  /// when it appears: the board is made smaller only if the screen is too short for both.
+  final double actionDockReservedHeight;
 
   /// Squares on which an atomic chess explosion should be shown.
   final Set<Square>? explosionSquares;
@@ -481,6 +494,7 @@ class _GameLayoutState() extends ConsumerState<GameLayout> {
                       else
                         const Spacer(),
 
+                      ?widget.actionDock,
                       if (widget.userActionsBar != null)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 16.0),
@@ -509,7 +523,7 @@ class _GameLayoutState() extends ConsumerState<GameLayout> {
               pocketsPadding;
 
           //Reserve vertical space for the top and bottom tables and the user actions bar if present.
-          final maxAllowedBoardSize = maxHeight - 180.0;
+          final maxAllowedBoardSize = maxHeight - 180.0 - widget.actionDockReservedHeight;
           if (effectiveBoardSize > maxAllowedBoardSize) {
             effectiveBoardSize = maxAllowedBoardSize;
           }
@@ -565,6 +579,7 @@ class _GameLayoutState() extends ConsumerState<GameLayout> {
                   child: bottomTable(boardSize: effectiveBoardSize),
                 ),
               ),
+              ?widget.actionDock,
               if (widget.userActionsBar != null) widget.userActionsBar!,
             ],
           );

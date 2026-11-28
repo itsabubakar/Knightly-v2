@@ -48,14 +48,36 @@ void main() {
     expect(stored, isNot(contains('Endgame essentials')));
   });
 
-  testWidgets('the Home section shows nothing without bookmarks', (tester) async {
+  testWidgets('the Home section says how to bookmark without bookmarks', (tester) async {
     final app = await makeTestProviderScopeApp(
       tester,
       home: const Scaffold(body: BookmarkedStudiesSection()),
     );
     await tester.pumpWidget(app);
 
-    expect(find.text('Bookmarked studies'), findsNothing);
+    expect(find.text('Bookmarked studies'), findsOneWidget);
+    expect(find.textContaining('No bookmarked studies yet.'), findsOneWidget);
+    expect(find.text('Browse studies →'), findsOneWidget);
+  });
+
+  testWidgets('the Home section shows the most recently opened first', (tester) async {
+    final app = await makeTestProviderScopeApp(
+      tester,
+      home: const Scaffold(body: BookmarkedStudiesSection()),
+      defaultPreferences: {
+        kStudyBookmarksStorageKey: _bookmarks,
+        // The second bookmark, opened on its 2nd chapter.
+        'knightly.studyLastOpened.efgh5678': '${DateTime.now().toIso8601String()}|1',
+      },
+    );
+    await tester.pumpWidget(app);
+
+    final titles = tester
+        .widgetList<Text>(find.descendant(of: find.byType(ListTile), matching: find.byType(Text)))
+        .map((text) => text.data)
+        .toList();
+    expect(titles.first, 'Caro-Kann repertoire');
+    expect(find.textContaining('Chapter 2 of'), findsOneWidget);
   });
 
   testWidgets('the Home section shows at most the latest bookmarks', (tester) async {

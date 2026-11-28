@@ -35,7 +35,28 @@ class const MainTabScaffold({super.key}) extends ConsumerWidget {
         destinations: [
           for (final tab in BottomTab.values)
             NavigationDestination(
-              icon: tab.iconWidget(selected: tab == currentTab),
+              icon: tab == currentTab
+                  // The selected tab: a cobalt dot under the icon (Minimal Mono).
+                  ? Stack(
+                      clipBehavior: Clip.none,
+                      alignment: Alignment.center,
+                      children: [
+                        tab.iconWidget(selected: true),
+                        Positioned(
+                          bottom: -6,
+                          child: Container(
+                            key: const ValueKey('selected-tab-dot'),
+                            width: 4,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: ColorScheme.of(context).primary,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  : tab.iconWidget(selected: false),
               label: tab.label(context.l10n),
             ),
         ],

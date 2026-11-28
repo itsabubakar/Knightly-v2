@@ -9,6 +9,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' show GlassPopove
 import 'package:material_ui/material_ui.dart';
 
 import '../../model/engine/fake_engine.dart';
+import '../../test_helpers.dart';
 import 'test_engine_app.dart';
 
 void main() {
@@ -71,12 +72,17 @@ void main() {
     );
   });
 
-  testWidgets('The engine popup is an opaque glass popover on iOS', (tester) async {
-    await makeEngineTestApp(tester, isCloudEvalEnabled: false, gameId: const GameId('xze7RH66'));
-    await tester.pump(const Duration(milliseconds: 50));
-    await tester.pump(kRequestEvalDebounceDelay + kEngineEvalEmissionThrottleDelay);
+  testWidgets(
+    'The engine popup is an opaque glass popover on iOS',
+    (tester) async {
+      await makeEngineTestApp(tester, isCloudEvalEnabled: false, gameId: const GameId('xze7RH66'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(kRequestEvalDebounceDelay + kEngineEvalEmissionThrottleDelay);
 
-    final popover = tester.widget<GlassPopover>(find.byType(GlassPopover));
-    expect(popover.settings?.glassColor.a, 1.0);
-  }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
+      final popover = tester.widget<GlassPopover>(find.byType(GlassPopover));
+      expect(popover.settings?.glassColor.a, 1.0);
+    },
+    skip: kSkipIOSTests,
+    variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+  );
 }

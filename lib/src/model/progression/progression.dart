@@ -9,6 +9,7 @@ import 'package:lichess_mobile/src/db/knightly_database.dart';
 import 'package:lichess_mobile/src/model/auth/auth_controller.dart';
 import 'package:lichess_mobile/src/model/common/id.dart';
 import 'package:lichess_mobile/src/model/common/speed.dart';
+import 'package:lichess_mobile/src/model/daily_training/daily_goals.dart';
 import 'package:lichess_mobile/src/model/game/exported_game.dart';
 import 'package:lichess_mobile/src/model/progression/achievements.dart';
 import 'package:lichess_mobile/src/model/progression/levels.dart';
@@ -50,11 +51,14 @@ class const ProgressionState({
   /// The puzzles solved since the progression started.
   required final int puzzlesSolved,
 
-  /// The time studied, in total.
+  /// The time studied, in total: lichess studies and the sessions logged (not the analysis board).
   required final Duration studyTime,
 
-  /// The study sessions.
+  /// The study sessions (not the analysis board's).
   required final int studySessions,
+
+  /// The time on the analysis board, in total, apart from the study time.
+  required final Duration analysisTime,
 
   /// The streak freezes held, at most [kMaxStreakFreezes].
   required final int streakFreezes,
@@ -65,7 +69,8 @@ class const ProgressionState({
   /// The longest streak since the progression started.
   required final int longestStreak,
 
-  /// Whether a game was finished today, which keeps the streak going.
+  /// Whether today already counts in the streak: enough of the daily training's tasks are done
+  /// (see [DailyGoals.keepsStreak]).
   required final bool playedToday,
 
   /// The last 7 days, oldest first, ending today.
@@ -494,18 +499,35 @@ Future<Map<AchievementMetric, int>> _readMetrics(
       "SELECT COUNT(*) AS n FROM game_review WHERE userId = ? AND note != ''",
       userId,
     ),
-    AchievementMetric.studyHours: (await _studyTotals(db, userId)).seconds ~/ 3600,
+    // All the time studied, the analysis board's included.
+    AchievementMetric.studyHours: await () async {
+      final totals = await _studyTotals(db, userId);
+      return (totals.seconds + totals.analysisSeconds) ~/ 3600;
+    }(),
   };
 }
 
-/// The study sessions of [userId] and their total time, in seconds.
-Future<({int sessions, int seconds})> _studyTotals(Database db, UserId userId) async {
+/// The study sessions of [userId] and their total time, in seconds: the studies (lichess studies,
+/// sessions logged) apart from the analysis board's time.
+Future<({int sessions, int seconds, int analysisSeconds})> _studyTotals(
+  Database db,
+  UserId userId,
+) async {
   final row = (await db.rawQuery(
-    'SELECT COUNT(*) AS n, COALESCE(SUM(durationSeconds), 0) AS seconds '
-    'FROM study_session WHERE userId = ?',
+    '''
+    SELECT
+      COALESCE(SUM(CASE WHEN category != 'analysis' THEN 1 ELSE 0 END), 0) AS n,
+      COALESCE(SUM(CASE WHEN category != 'analysis' THEN durationSeconds ELSE 0 END), 0) AS seconds,
+      COALESCE(SUM(CASE WHEN category = 'analysis' THEN durationSeconds ELSE 0 END), 0) AS analysis
+    FROM study_session WHERE userId = ?
+    ''',
     [userId.value],
   )).first;
-  return (sessions: row['n']! as int, seconds: row['seconds']! as int);
+  return (
+    sessions: row['n']! as int,
+    seconds: row['seconds']! as int,
+    analysisSeconds: row['analysis']! as int,
+  );
 }
 
 Future<int> _count(Database db, String sql, UserId userId) async =>
@@ -552,6 +574,7 @@ Future<ProgressionState> _readState(Database db, UserId userId, DateTime started
     puzzlesSolved: metrics[AchievementMetric.puzzlesSolved]!,
     studyTime: Duration(seconds: study.seconds),
     studySessions: study.sessions,
+    analysisTime: Duration(seconds: study.analysisSeconds),
     streakFreezes: rewards.freezes,
     currentStreak: streak.current,
     longestStreak: streak.longest,
@@ -578,39 +601,47 @@ Future<ProgressionState> _readState(Database db, UserId userId, DateTime started
 
 String _streakKey(UserId userId) => 'streak:$userId';
 
-/// The settled streak days: up to which day the missed days were settled, and the frozen ones.
-Future<({Day? processedUntil, Set<Day> frozenDays})> _readStreakState(
-  Database db,
-  UserId userId,
-) async {
+typedef _StreakState = ({Day? processedUntil, Set<Day> frozenDays, Set<Day>? countedDays});
+
+/// The settled streak days: up to which day the missed days were settled, the frozen ones, and
+/// the days that counted (null when saved before the daily goals: they were the days played).
+Future<_StreakState> _readStreakState(Database db, UserId userId) async {
   final rows = await db.query('kv', where: 'key = ?', whereArgs: [_streakKey(userId)]);
-  if (rows.isEmpty) return (processedUntil: null, frozenDays: <Day>{});
+  if (rows.isEmpty) return (processedUntil: null, frozenDays: <Day>{}, countedDays: null);
   final json = jsonDecode(rows.first['value']! as String) as Map<String, dynamic>;
   final processedUntil = json['processedUntil'] as String?;
+  final counted = json['counted'] as List<dynamic>?;
   return (
     processedUntil: processedUntil != null ? Day.parse(processedUntil) : null,
     frozenDays: {for (final day in json['frozen'] as List<dynamic>) Day.parse(day as String)},
+    countedDays: counted != null ? {for (final day in counted) Day.parse(day as String)} : null,
   );
 }
 
-Future<Set<Day>> _playedDays(Database db, UserId userId, DateTime startedAt) async {
-  final rows = await db.query(
-    'game_record',
-    columns: ['finishedAt'],
-    where: 'userId = ? AND finishedAt >= ?',
-    whereArgs: [userId.value, startedAt.millisecondsSinceEpoch],
-  );
-  // A day of training (openings, mistakes) keeps the streak too.
-  final training = await db.query(
-    'xp_event',
-    columns: ['createdAt'],
-    where: "userId = ? AND source = 'training' AND createdAt >= ?",
-    whereArgs: [userId.value, startedAt.millisecondsSinceEpoch],
-  );
+/// The days that count in the streak.
+///
+/// The days up to [_StreakState.processedUntil] keep the outcome they were settled with, so that
+/// changing the daily goals never breaks or rebuilds a past streak; the later ones count when the
+/// day's tasks meet the goals' streak rule ([DailyGoals.keepsStreak]), a training session
+/// (openings, mistakes) counting as a game.
+Future<Set<Day>> _streakDays(
+  Database db,
+  UserId userId,
+  DateTime startedAt,
+  _StreakState state,
+) async {
+  final goals = readStoredDailyGoals(userId);
+  final counts = await readDailyCounts(db, userId, since: startedAt, trainingAsGame: true);
+  final settledUntil = state.processedUntil;
+  bool settled(Day day) => settledUntil != null && day <= settledUntil;
   return {
-    for (final row in rows) Day.of(DateTime.fromMillisecondsSinceEpoch(row['finishedAt']! as int)),
-    for (final row in training)
-      Day.of(DateTime.fromMillisecondsSinceEpoch(row['createdAt']! as int)),
+    // Settled before the daily goals: the days a game was played (or a training done).
+    if (state.countedDays == null)
+      for (final MapEntry(key: day, value: count) in counts.entries)
+        if (settled(day) && count.games > 0) day,
+    ...?state.countedDays?.where(settled),
+    for (final MapEntry(key: day, value: count) in counts.entries)
+      if (!settled(day) && goals.keepsStreak(count)) day,
   };
 }
 
@@ -619,7 +650,7 @@ Future<StreakResult> _currentStreak(Database db, UserId userId, DateTime started
   final state = await _readStreakState(db, userId);
   final today = Day.of(DateTime.now());
   return computeStreak(
-    playedDays: await _playedDays(db, userId, startedAt),
+    playedDays: await _streakDays(db, userId, startedAt, state),
     frozenDays: state.frozenDays,
     start: Day.of(startedAt),
     today: today,
@@ -634,8 +665,9 @@ Future<void> _settleStreak(Database db, UserId userId, DateTime startedAt) async
   final state = await _readStreakState(db, userId);
   final rewards = await _readRewards(db, userId);
   final today = Day.of(DateTime.now());
+  final countedDays = await _streakDays(db, userId, startedAt, state);
   final streak = computeStreak(
-    playedDays: await _playedDays(db, userId, startedAt),
+    playedDays: countedDays,
     frozenDays: state.frozenDays,
     start: Day.of(startedAt),
     today: today,
@@ -660,6 +692,11 @@ Future<void> _settleStreak(Database db, UserId userId, DateTime startedAt) async
       'processedUntil': today.previous.key,
       'frozen': [
         for (final day in {...state.frozenDays, ...streak.newlyFrozenDays}) day.key,
+      ],
+      // The days settled now keep their outcome, whatever the daily goals become.
+      'counted': [
+        for (final day in countedDays)
+          if (day < today) day.key,
       ],
     }),
   }, conflictAlgorithm: ConflictAlgorithm.replace);

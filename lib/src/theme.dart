@@ -192,9 +192,9 @@ ThemeData _makeDefaultTheme(
 
   final textTheme = isIOS ? kCupertinoDefaultTextTheme : null;
 
-  // Knightly (Android only): the Flare colors replace the system and board colors.
+  // Knightly (Android only): the Minimal Mono colors replace the system and board colors.
   final baseScheme = !isIOS
-      ? makeFlareColorScheme(brightness)
+      ? makeMonoColorScheme(brightness)
       : hasSystemColors
       ? systemScheme
       : boardScheme;
@@ -266,7 +266,7 @@ ThemeData _makeDefaultTheme(
     ],
   );
 
-  final finalTheme = isIOS ? lichessTheme : applyFlareComponentThemes(lichessTheme);
+  final finalTheme = isIOS ? lichessTheme : applyMonoComponentThemes(lichessTheme);
 
   if (!isAmoled) return finalTheme;
 

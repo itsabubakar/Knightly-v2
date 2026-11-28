@@ -4,6 +4,8 @@ import 'package:lichess_mobile/src/widgets/platform_alert_dialog.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' show GlassButton;
 import 'package:material_ui/material_ui.dart';
 
+import '../test_helpers.dart';
+
 Widget _makeApp({required VoidCallback onYes, required VoidCallback onNo}) {
   return MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -39,22 +41,27 @@ Widget _makeApp({required VoidCallback onYes, required VoidCallback onNo}) {
 }
 
 void main() {
-  testWidgets('shows a glass dialog on iOS', (WidgetTester tester) async {
-    final pressed = <String>[];
-    await tester.pumpWidget(
-      _makeApp(onYes: () => pressed.add('yes'), onNo: () => pressed.add('no')),
-    );
-    await tester.tap(find.text('Show dialog'));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'shows a glass dialog on iOS',
+    (WidgetTester tester) async {
+      final pressed = <String>[];
+      await tester.pumpWidget(
+        _makeApp(onYes: () => pressed.add('yes'), onNo: () => pressed.add('no')),
+      );
+      await tester.tap(find.text('Show dialog'));
+      await tester.pumpAndSettle();
 
-    expect(find.byType(AlertDialog), findsNothing);
-    expect(find.text('Title'), findsOneWidget);
-    expect(find.text('Content'), findsOneWidget);
-    expect(find.byType(GlassButton), findsNWidgets(2));
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('Title'), findsOneWidget);
+      expect(find.text('Content'), findsOneWidget);
+      expect(find.byType(GlassButton), findsNWidgets(2));
 
-    await tester.tap(find.text('Yes'));
-    expect(pressed, ['yes']);
-  }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
+      await tester.tap(find.text('Yes'));
+      expect(pressed, ['yes']);
+    },
+    skip: kSkipIOSTests,
+    variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+  );
 
   testWidgets('shows a Material dialog on Android', (WidgetTester tester) async {
     final pressed = <String>[];

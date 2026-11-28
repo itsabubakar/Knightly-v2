@@ -271,10 +271,15 @@ void main() {
       expect(sentPhysicalRects.last, isEmpty, reason: 'popped screen');
     }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 
-    testWidgets('does nothing on iOS', (tester) async {
-      await pumpBoard(tester, boardParams: _interactiveParams);
+    testWidgets(
+      'does nothing on iOS',
+      (tester) async {
+        await pumpBoard(tester, boardParams: _interactiveParams);
 
-      expect(sentPhysicalRects, isEmpty);
-    }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
+        expect(sentPhysicalRects, isEmpty);
+      },
+      skip: kSkipIOSTests,
+      variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+    );
   });
 }

@@ -89,8 +89,9 @@ void main() {
       expect(find.text('Black'), findsOneWidget);
       expect(find.text('White vs Black'), findsNothing);
       expect(find.byIcon(Icons.cloud_upload_outlined), findsNothing);
-      // No rating change in a casual game: a symbol shows the result.
-      expect(find.textContaining('▲'), findsOneWidget);
+      // No rating change in a casual game: the result, in its box (Android).
+      expect(find.text('W'), findsOneWidget);
+      expect(find.textContaining('▲'), findsNothing);
     });
   });
 }

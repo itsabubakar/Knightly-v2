@@ -48,10 +48,9 @@ import 'package:lichess_mobile/src/utils/l10n.dart';
 import 'package:lichess_mobile/src/utils/l10n_context.dart';
 import 'package:lichess_mobile/src/utils/lichess_assets.dart';
 import 'package:lichess_mobile/src/view/analysis/analysis_screen.dart';
-import 'package:lichess_mobile/src/view/board_game/game_xp_card.dart';
+import 'package:lichess_mobile/src/view/board_game/game_result_sheet.dart';
 import 'package:lichess_mobile/src/view/game/correspondence_clock_widget.dart';
 import 'package:lichess_mobile/src/view/game/game_common_widgets.dart';
-import 'package:lichess_mobile/src/view/game/game_player.dart' show ConfirmMove;
 import 'package:lichess_mobile/src/view/game/game_screen.dart';
 import 'package:lichess_mobile/src/view/game/game_screen_providers.dart';
 import 'package:lichess_mobile/src/view/game/status_l10n.dart';
@@ -60,6 +59,8 @@ import 'package:lichess_mobile/src/view/settings/board_settings_screen.dart';
 import 'package:lichess_mobile/src/view/tournament/tournament_screen.dart';
 import 'package:lichess_mobile/src/view/user/challenge_requests_screen.dart';
 import 'package:lichess_mobile/src/view/user/user_screen.dart';
+import 'package:lichess_mobile/src/widgets/action_dock.dart';
+import 'package:lichess_mobile/src/widgets/adaptive_action_sheet.dart';
 import 'package:lichess_mobile/src/widgets/adaptive_bottom_sheet.dart';
 import 'package:lichess_mobile/src/widgets/android_gesture_exclusion.dart';
 import 'package:lichess_mobile/src/widgets/bottom_bar.dart';
@@ -71,8 +72,6 @@ import 'package:lichess_mobile/src/widgets/list.dart';
 import 'package:lichess_mobile/src/widgets/material_diff.dart';
 import 'package:lichess_mobile/src/widgets/network_image.dart';
 import 'package:lichess_mobile/src/widgets/platform.dart';
-import 'package:lichess_mobile/src/widgets/platform_alert_dialog.dart';
-import 'package:lichess_mobile/src/widgets/platform_context_menu_button.dart';
 import 'package:lichess_mobile/src/widgets/settings.dart';
 import 'package:lichess_mobile/src/widgets/user.dart';
 import 'package:lichess_mobile/src/widgets/yes_no_dialog.dart';
@@ -207,6 +206,9 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
   /// The rating changes of the game (white, black), read from lichess once it's over.
   ({int? white, int? black})? _ratingDiffs;
 
+  /// The user's rating change, for the result sheet (open while it arrives).
+  final _myRatingDiff = ValueNotifier<int?>(null);
+
   /// Reads the rating changes of the game, once it's over and rated: lichess has them a moment
   /// after the end.
   Future<void> _loadRatingDiffs(BoardGameState game) async {
@@ -218,7 +220,14 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
         final exported = await ref.read(gameRepositoryProvider).getGame(_id);
         final diffs = (white: exported.white.ratingDiff, black: exported.black.ratingDiff);
         if (diffs.white != null || diffs.black != null) {
-          if (mounted) setState(() => _ratingDiffs = diffs);
+          if (mounted) {
+            setState(() => _ratingDiffs = diffs);
+            _myRatingDiff.value = switch (game.mySide) {
+              Side.white => diffs.white,
+              Side.black => diffs.black,
+              null => null,
+            };
+          }
           return;
         }
       } catch (_) {
@@ -308,6 +317,7 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
 
   @override
   void dispose() {
+    _myRatingDiff.dispose();
     _ticker?.cancel();
     _openGames.remove(_id);
     super.dispose();
@@ -382,69 +392,35 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
     }
   }
 
+  /// The end of the game: the result sheet over the final position (dragged down, the result
+  /// stays in the action dock, which opens it again).
   void _showResult(BoardGameState game) {
     final award = _award ??= _countGame(game);
-    final victor = switch (game.winner) {
-      Side.white => context.l10n.whiteIsVictorious,
-      Side.black => context.l10n.blackIsVictorious,
-      null => null,
+    // Closes the sheet, then does [action] from the game screen.
+    VoidCallback closing(void Function() action) => () {
+      Navigator.of(context).pop();
+      action();
     };
-    showAdaptiveDialog<void>(
+    showAdaptiveBottomSheet<void>(
       context: context,
-      builder: (context) => PlatformAlertDialog(
-        // What the game gave comes first, then the result.
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            GameXpCard(award: award),
-            const SizedBox(height: 16.0),
-            Text(
-              boardGameResult(context, game),
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
-            ),
-            if (victor != null) Text(victor, textAlign: TextAlign.center),
-          ],
-        ),
-        actions: [
-          PlatformDialogAction(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Close'),
+      isScrollControlled: true,
+      showDragHandle: true,
+      // Light: the final position stays in view.
+      barrierColor: Colors.black.withValues(alpha: 0.18),
+      builder: (_) => BoardGameResultSheet(
+        game: game,
+        result: boardGameResult(context, game),
+        award: award,
+        myRatingDiff: _myRatingDiff,
+        onRematch: _canRematch(game) ? closing(() => unawaited(_rematch(game))) : null,
+        onAnalyse: game.wasPlayed ? closing(() => _openAnalysis(game)) : null,
+        onNewOpponent: _canSeekNewOpponent(game) ? closing(() => _newOpponent(game)) : null,
+        onBackToTournament: switch (game.tournamentId) {
+          final tournamentId? => closing(
+            () => Navigator.of(context).push(TournamentScreen.buildRoute(tournamentId)),
           ),
-          if (_canRematch(game))
-            PlatformDialogAction(
-              onPressed: () {
-                Navigator.of(context).pop();
-                unawaited(_rematch(game));
-              },
-              child: const Text('Rematch'),
-            ),
-          if (game.tournamentId case final tournamentId?)
-            PlatformDialogAction(
-              onPressed: () {
-                Navigator.of(context).pop();
-                Navigator.of(this.context).push(TournamentScreen.buildRoute(tournamentId));
-              },
-              child: const Text('Back to tournament'),
-            ),
-          if (_canSeekNewOpponent(game))
-            PlatformDialogAction(
-              onPressed: () {
-                Navigator.of(context).pop();
-                _newOpponent(game);
-              },
-              child: const Text('New opponent'),
-            ),
-          if (game.wasPlayed)
-            PlatformDialogAction(
-              cupertinoIsDefaultAction: true,
-              onPressed: () {
-                Navigator.of(context).pop();
-                _openAnalysis(game);
-              },
-              child: const Text('Analysis board'),
-            ),
-        ],
+          null => null,
+        },
       ),
     );
   }
@@ -625,6 +601,31 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
     final game = ref.watch(boardGameControllerProvider(_id));
     final value = game.value;
     Widget? layout;
+    // Chat with the opponent: not with the AI, nor in kid mode.
+    final kidMode = ref.watch(kidModeProvider).value ?? true;
+    final chatEnabled = ref.watch(gamePreferencesProvider.select((p) => p.enableChat ?? true));
+    final zenMode =
+        value != null &&
+        boardGameZenMode(
+          value,
+          ref.watch(accountPreferencesProvider).value,
+          ref.watch(boardGameOverridesProvider(_id)),
+        );
+    final canChat =
+        value != null &&
+        value.mySide != null &&
+        !value.isAgainstAi &&
+        !kidMode &&
+        chatEnabled &&
+        !zenMode &&
+        // No chat in arena games, as on lichess.
+        value.tournamentId == null;
+    final unreadChat = canChat
+        ? value.chat
+              .skip(_chatSeen)
+              .where((line) => line.username != value.player(value.mySide!).name)
+              .length
+        : 0;
     if (value != null) {
       final game = value;
       final now = DateTime.now();
@@ -677,7 +678,194 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
         }
       }
 
+      // The action dock: one thing at a time, by priority (the result, an opponent who left, the
+      // move to confirm, an offer of the opponent, the user's own offer, berserk).
+      final ActionDock? dock;
+      if (game.isOver) {
+        dock = ActionDock(
+          key: const ValueKey('dock-result'),
+          title: boardGameResult(context, game),
+          subtitle: rematchOffer != null
+              ? '${rematchOffer.challenger?.user.name ?? 'Your opponent'} wants a rematch'
+              : 'Tap to see the result again.',
+          buttons: [
+            if (rematchOffer != null) ...[
+              (label: 'Accept', onPressed: _acceptRematch, key: null),
+              (
+                label: 'Decline',
+                onPressed: () => _run(
+                  () => ref.read(rematchOffersProvider.notifier).decline(_id),
+                  'Could not decline the rematch.',
+                ),
+                key: null,
+              ),
+            ],
+          ],
+          onTap: () => _showResult(game),
+        );
+      } else if (game.canClaimVictoryAt case final claimAt?) {
+        final waiting = now.isBefore(claimAt);
+        dock = ActionDock(
+          key: const ValueKey('dock-opponent-left'),
+          title: 'Your opponent left the game',
+          trailing: waiting ? '${claimAt.difference(now).inSeconds + 1} s' : null,
+          subtitle: waiting
+              ? 'You can claim victory when the countdown ends.'
+              : 'Claim victory, or call it a draw.',
+          // In place but disabled until the countdown ends, so that nothing jumps.
+          buttons: [
+            (
+              label: 'Claim victory',
+              onPressed: waiting
+                  ? null
+                  : () => _run(_controller.claimVictory, 'Could not claim victory.'),
+              key: null,
+            ),
+            (
+              label: 'Call it a draw',
+              onPressed: waiting
+                  ? null
+                  : () => _run(_controller.claimDraw, 'Could not claim a draw.'),
+              key: null,
+            ),
+          ],
+        );
+      } else if (moveToConfirm != null && viewPly == null) {
+        dock = ActionDock(
+          key: const ValueKey('dock-confirm-move'),
+          title: 'Play ${game.position.makeSan(moveToConfirm).$2}?',
+          subtitle: 'Move confirmation is on.',
+          buttons: [
+            (
+              label: 'Confirm',
+              key: const ValueKey('confirm-move'),
+              onPressed: () {
+                setState(() => _moveToConfirm = null);
+                unawaited(ref.read(soundServiceProvider).play(Sound.confirmation));
+                send(moveToConfirm);
+              },
+            ),
+            (
+              label: 'Cancel',
+              key: const ValueKey('cancel-move'),
+              onPressed: () => setState(() => _moveToConfirm = null),
+            ),
+          ],
+        );
+      } else if (game.isThreefoldRepetition && game.mySide != null) {
+        dock = ActionDock(
+          key: const ValueKey('dock-threefold'),
+          title: 'Threefold repetition',
+          subtitle: 'The same position for the third time: you can claim a draw.',
+          buttons: [
+            (
+              label: 'Claim a draw',
+              // lichess takes a draw "yes" on a threefold repetition as the claim.
+              onPressed: () => _run(_controller.offerOrAcceptDraw, 'Could not claim the draw.'),
+              key: null,
+            ),
+          ],
+        );
+      } else if (game.opponentOffersDraw) {
+        dock = ActionDock(
+          key: const ValueKey('dock-draw-offer'),
+          title: 'Your opponent offers a draw',
+          subtitle: 'Accepting ends the game ½–½.',
+          buttons: [
+            (
+              label: 'Accept',
+              onPressed: () => _run(_controller.offerOrAcceptDraw, 'Could not accept the draw.'),
+              key: null,
+            ),
+            (
+              label: 'Decline',
+              onPressed: () => _run(_controller.declineDraw, 'Could not decline the draw.'),
+              key: null,
+            ),
+          ],
+        );
+      } else if (game.opponentProposesTakeback && takebacksAllowed) {
+        dock = ActionDock(
+          key: const ValueKey('dock-takeback'),
+          title: 'Your opponent proposes a takeback',
+          subtitle: 'Accepting takes back their last move.',
+          buttons: [
+            (
+              label: 'Accept',
+              onPressed: () =>
+                  _run(_controller.proposeOrAcceptTakeback, 'Could not accept the takeback.'),
+              key: null,
+            ),
+            (
+              label: 'Decline',
+              onPressed: () => _run(_controller.declineTakeback, 'Could not decline the takeback.'),
+              key: null,
+            ),
+          ],
+        );
+      } else if (game.iOfferDraw) {
+        dock = ActionDock(
+          key: const ValueKey('dock-my-draw-offer'),
+          title: 'Your draw offer is pending',
+          subtitle: 'It goes away when your opponent answers or moves.',
+          buttons: [
+            (
+              label: 'Cancel the offer',
+              // lichess takes "no" from the side offering as withdrawing it.
+              onPressed: () => _run(_controller.declineDraw, 'Could not cancel the draw offer.'),
+              key: null,
+            ),
+          ],
+        );
+      } else if (game.iProposeTakeback) {
+        dock = ActionDock(
+          key: const ValueKey('dock-my-takeback'),
+          title: 'Your takeback request is pending',
+          subtitle: 'It goes away when your opponent answers.',
+          buttons: [
+            (
+              label: 'Cancel the request',
+              onPressed: () => _run(_controller.declineTakeback, 'Could not cancel the takeback.'),
+              key: null,
+            ),
+          ],
+        );
+      } else if (_berserkable &&
+          game.mySide != null &&
+          game.clock != null &&
+          !game.isBerserk(game.mySide!) &&
+          game.moves.length < 2) {
+        // An arena that allows it, before the user's first move.
+        dock = ActionDock(
+          key: const ValueKey('dock-berserk'),
+          title: 'Go berserk?',
+          subtitle: 'Half your clock, and an extra point if you win.',
+          buttons: [
+            (
+              label: 'Berserk',
+              onPressed: () => _run(_controller.berserk, 'Could not go berserk.'),
+              key: null,
+            ),
+          ],
+        );
+      } else if (game.isCorrespondence && game.mySide != null && !game.isMyTurn) {
+        dock = nextGame != null
+            ? ActionDock(
+                key: const ValueKey('dock-next-game'),
+                title: 'Waiting for your opponent',
+                subtitle: 'Your move is sent.',
+                buttons: [
+                  (label: 'Next game: your turn', onPressed: () => _openGame(nextGame), key: null),
+                ],
+              )
+            : null;
+      } else {
+        dock = null;
+      }
+
       layout = GameLayout(
+        actionDock: dock,
+        actionDockReservedHeight: kActionDockHeight,
         orientation: bottomSide,
         boardSettingsOverrides: BoardSettingsOverrides(
           // The "Promote to Queen automatically" setting.
@@ -737,105 +925,6 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
                 'Last move ${relativeDate(context.l10n, _lastMoveAt!)}',
                 style: TextStyle(color: ColorScheme.of(context).onSurfaceVariant, fontSize: 12),
               ),
-            if (moveToConfirm != null && viewPly == null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8.0),
-                child: ConfirmMove(
-                  onConfirm: () {
-                    setState(() => _moveToConfirm = null);
-                    unawaited(ref.read(soundServiceProvider).play(Sound.confirmation));
-                    send(moveToConfirm);
-                  },
-                  onCancel: () => setState(() => _moveToConfirm = null),
-                ),
-              ),
-            if (game.isOver) ...[
-              // The result: tapped, its popup again once closed.
-              Padding(
-                padding: const EdgeInsets.only(top: 8.0),
-                child: GestureDetector(
-                  onTap: () => _showResult(game),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          boardGameResult(context, game),
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                        ),
-                      ),
-                      const SizedBox(width: 6.0),
-                      const Icon(Icons.info_outline, size: 18, semanticLabel: 'Show result'),
-                    ],
-                  ),
-                ),
-              ),
-              if (rematchOffer != null)
-                BoardGameOffer(
-                  text: '${rematchOffer.challenger?.user.name ?? 'Your opponent'} wants a rematch',
-                  onAccept: _acceptRematch,
-                  onDecline: () => _run(
-                    () => ref.read(rematchOffersProvider.notifier).decline(_id),
-                    'Could not decline the rematch.',
-                  ),
-                ),
-            ] else if (game.isCorrespondence &&
-                game.mySide != null &&
-                !game.isMyTurn &&
-                nextGame != null)
-              TextButton.icon(
-                icon: const Icon(Icons.skip_next),
-                label: const Text('Next game: your turn'),
-                onPressed: () => _openGame(nextGame),
-              )
-            else if (game.isThreefoldRepetition && game.mySide != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8.0),
-                child: FilledButton(
-                  // lichess takes a draw "yes" on a threefold repetition as the claim.
-                  onPressed: () => _run(_controller.offerOrAcceptDraw, 'Could not claim the draw.'),
-                  child: const Text('Threefold repetition: claim a draw'),
-                ),
-              )
-            else if (game.opponentOffersDraw)
-              BoardGameOffer(
-                text: 'Your opponent offers a draw',
-                onAccept: () => _run(_controller.offerOrAcceptDraw, 'Could not accept the draw.'),
-                onDecline: () => _run(_controller.declineDraw, 'Could not decline the draw.'),
-              )
-            else if (game.opponentProposesTakeback && takebacksAllowed)
-              BoardGameOffer(
-                text: 'Your opponent proposes a takeback',
-                onAccept: () =>
-                    _run(_controller.proposeOrAcceptTakeback, 'Could not accept the takeback.'),
-                onDecline: () =>
-                    _run(_controller.declineTakeback, 'Could not decline the takeback.'),
-              )
-            else if (game.canClaimVictoryAt case final claimAt?)
-              Padding(
-                padding: const EdgeInsets.only(top: 8.0),
-                child: now.isBefore(claimAt)
-                    ? Text(
-                        'Your opponent left the game. You can claim victory in '
-                        '${claimAt.difference(now).inSeconds + 1} s.',
-                      )
-                    : Wrap(
-                        spacing: 8.0,
-                        alignment: WrapAlignment.center,
-                        children: [
-                          FilledButton(
-                            onPressed: () =>
-                                _run(_controller.claimVictory, 'Could not claim victory.'),
-                            child: const Text('Opponent left: claim victory'),
-                          ),
-                          OutlinedButton(
-                            onPressed: () => _run(_controller.claimDraw, 'Could not claim a draw.'),
-                            child: const Text('Call it a draw'),
-                          ),
-                        ],
-                      ),
-              ),
           ],
         ),
         moves: game.sans.toList(),
@@ -880,18 +969,6 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
                           : () => _run(_controller.resign, 'Could not resign.')
                     : null,
               ),
-            // An arena that allows it, before the user's first move.
-            if (_berserkable &&
-                !game.isOver &&
-                game.mySide != null &&
-                game.clock != null &&
-                !game.isBerserk(game.mySide!) &&
-                game.moves.length < 2)
-              BottomBarButton(
-                label: 'Berserk',
-                icon: LichessIcons.body_cut,
-                onTap: () => _run(_controller.berserk, 'Could not go berserk.'),
-              ),
             if (!game.isOver)
               BottomBarButton(
                 label: game.iOfferDraw ? 'Cancel draw offer' : 'Offer draw',
@@ -925,6 +1002,14 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
                         'Could not propose a takeback.',
                       ),
               ),
+            // The chat, with its unread count (the menu is in the app bar).
+            if (canChat)
+              BottomBarButton(
+                label: 'Chat',
+                icon: Icons.chat_bubble_outline,
+                badgeLabel: unreadChat > 0 ? '$unreadChat' : null,
+                onTap: () => _openChat(game),
+              ),
             // Held down, they go through the moves.
             RepeatButton(
               onLongPress: (viewPly ?? lastPly) > 0 ? () => _step(-1) : null,
@@ -948,43 +1033,36 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
         ),
       );
     }
-    // Chat with the opponent: not with the AI, nor in kid mode.
-    final kidMode = ref.watch(kidModeProvider).value ?? true;
-    final chatEnabled = ref.watch(gamePreferencesProvider.select((p) => p.enableChat ?? true));
-    final zenMode =
-        value != null &&
-        boardGameZenMode(
-          value,
-          ref.watch(accountPreferencesProvider).value,
-          ref.watch(boardGameOverridesProvider(_id)),
-        );
-    final canChat =
-        value != null &&
-        value.mySide != null &&
-        !value.isAgainstAi &&
-        !kidMode &&
-        chatEnabled &&
-        !zenMode &&
-        // No chat in arena games, as on lichess.
-        value.tournamentId == null;
-    final unreadChat = canChat
-        ? value.chat
-              .skip(_chatSeen)
-              .where((line) => line.username != value.player(value.mySide!).name)
-              .length
-        : 0;
     // Challenges received meanwhile, to see without leaving the game.
     final incomingChallenges = switch (ref.watch(challengesProvider)) {
       AsyncData(:final value) => value.inward.length,
       _ => 0,
     };
-    final menuNextGame = value != null && value.isCorrespondence ? _nextCorrespondenceGame() : null;
     return PlatformScaffold(
       extendBodyBehindAppBar: false,
       resizeToAvoidBottomInset: false,
       appBar: PlatformAppBar(
         title: value == null
             ? const Text('Game')
+            // Knightly (Minimal Mono, Android): the speed and time control in small capitals.
+            : Theme.of(context).platform != TargetPlatform.iOS
+            ? Text(
+                value.reconnecting
+                    ? 'Reconnecting…'
+                    : [
+                        if (Speed.values.firstWhereOrNull((speed) => speed.name == value.speed)
+                            case final speed?)
+                          Perf.fromVariantAndSpeed(value.variant, speed).title,
+                        _title(value),
+                      ].join(' · ').toUpperCase(),
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.4,
+                  color: ColorScheme.of(context).onSurfaceVariant,
+                ),
+              )
             : Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -1002,15 +1080,14 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
                 ],
               ),
         actions: [
-          if (canChat)
+          if (value != null)
             IconButton(
-              tooltip: 'Chat',
-              icon: Badge.count(
-                count: unreadChat,
-                isLabelVisible: unreadChat > 0,
-                child: const Icon(Icons.chat_bubble_outline),
+              tooltip: 'Menu',
+              icon: const Icon(Icons.more_horiz),
+              onPressed: () => _openMenu(
+                value,
+                nextGame: value.isCorrespondence ? _nextCorrespondenceGame() : null,
               ),
-              onPressed: () => _openChat(value),
             ),
           if (incomingChallenges > 0)
             IconButton(
@@ -1021,78 +1098,6 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
               ),
               onPressed: () => Navigator.of(context).push(ChallengeRequestsScreen.buildRoute()),
             ),
-          IconButton(
-            tooltip: 'Flip board',
-            icon: const Icon(Icons.swap_vert),
-            onPressed: () => setState(() => _flipped = !_flipped),
-          ),
-          if (value != null && value.isCorrespondence && value.mySide != null && !value.isOver) ...[
-            IconButton(
-              tooltip: 'Analysis board',
-              icon: const Icon(Icons.biotech_outlined),
-              onPressed: () => _openCorrespondenceAnalysis(value),
-            ),
-            IconButton(
-              tooltip: 'Notes',
-              icon: const Icon(Icons.edit_note),
-              onPressed: () => showAdaptiveBottomSheet<void>(
-                context: context,
-                isScrollControlled: true,
-                builder: (_) => BoardGameNotesSheet(gameId: _id),
-              ),
-            ),
-          ],
-          if (value != null)
-            ContextMenuIconButton(
-              icon: const Icon(Icons.more_vert),
-              semanticsLabel: 'More',
-              actions: [
-                if (menuNextGame != null)
-                  ContextMenuAction(
-                    icon: Icons.skip_next,
-                    label: 'Next game: your turn',
-                    onPressed: () => _openGame(menuNextGame),
-                  ),
-                if (value.tournamentId case final tournamentId?) ...[
-                  ContextMenuAction(
-                    icon: Icons.emoji_events_outlined,
-                    label: 'Back to tournament',
-                    onPressed: () =>
-                        Navigator.of(context).push(TournamentScreen.buildRoute(tournamentId)),
-                  ),
-                  if (value.isOver)
-                    ContextMenuAction(
-                      icon: Icons.pause,
-                      label: 'Pause tournament',
-                      onPressed: () => _pauseTournament(tournamentId),
-                    ),
-                ],
-                ContextMenuAction(
-                  icon: _bookmarked == true ? Icons.bookmark : Icons.bookmark_border,
-                  label: _bookmarked == true ? 'Remove bookmark' : 'Bookmark',
-                  onPressed: _toggleBookmark,
-                ),
-                ...makeFinishedGameShareMenuActions(
-                  context,
-                  ref,
-                  gameId: _id,
-                  orientation: value.mySide ?? Side.white,
-                  finished: value.isOver,
-                ),
-              ],
-            ),
-          IconButton(
-            tooltip: 'Settings',
-            icon: const Icon(Icons.settings),
-            onPressed: value == null
-                ? null
-                : () => showAdaptiveBottomSheet<void>(
-                    context: context,
-                    isScrollControlled: true,
-                    showDragHandle: true,
-                    builder: (_) => BoardGameSettingsSheet(game: value),
-                  ),
-          ),
         ],
       ),
       body: switch (game) {
@@ -1148,6 +1153,67 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
         ),
         _ => const Center(child: CircularProgressIndicator.adaptive()),
       },
+    );
+  }
+
+  /// The game menu (the bottom bar's Menu): the board, the game's settings, the correspondence
+  /// game's analysis board and notes, the next game, the tournament, the bookmark and sharing.
+  void _openMenu(BoardGameState game, {required OngoingGame? nextGame}) {
+    BottomSheetAction action(IconData icon, String label, VoidCallback onPressed) =>
+        BottomSheetAction(leading: Icon(icon), makeLabel: (_) => Text(label), onPressed: onPressed);
+    final isOngoingCorrespondence = game.isCorrespondence && game.mySide != null && !game.isOver;
+    showAdaptiveActionSheet<void>(
+      context: context,
+      actions: [
+        action(Icons.swap_vert, 'Flip board', () => setState(() => _flipped = !_flipped)),
+        action(
+          Icons.settings_outlined,
+          'Game settings',
+          () => showAdaptiveBottomSheet<void>(
+            context: context,
+            isScrollControlled: true,
+            showDragHandle: true,
+            builder: (_) => BoardGameSettingsSheet(game: game),
+          ),
+        ),
+        if (isOngoingCorrespondence) ...[
+          action(Icons.biotech_outlined, 'Analysis board', () => _openCorrespondenceAnalysis(game)),
+          action(
+            Icons.edit_note,
+            'Notes',
+            () => showAdaptiveBottomSheet<void>(
+              context: context,
+              isScrollControlled: true,
+              builder: (_) => BoardGameNotesSheet(gameId: _id),
+            ),
+          ),
+        ],
+        if (nextGame != null)
+          action(Icons.skip_next, 'Next game: your turn', () => _openGame(nextGame)),
+        if (game.tournamentId case final tournamentId?) ...[
+          action(
+            Icons.emoji_events_outlined,
+            'Back to tournament',
+            () => Navigator.of(context).push(TournamentScreen.buildRoute(tournamentId)),
+          ),
+          if (game.isOver)
+            action(Icons.pause, 'Pause tournament', () => _pauseTournament(tournamentId)),
+        ],
+        action(
+          _bookmarked == true ? Icons.bookmark : Icons.bookmark_border,
+          _bookmarked == true ? 'Remove bookmark' : 'Bookmark',
+          _toggleBookmark,
+        ),
+        for (final share in makeFinishedGameShareMenuActions(
+          context,
+          ref,
+          gameId: _id,
+          orientation: game.mySide ?? Side.white,
+          finished: game.isOver,
+        ))
+          if (share.onPressed case final onPressed?)
+            action(share.icon ?? Icons.share_outlined, share.label, onPressed),
+      ],
     );
   }
 
@@ -1293,6 +1359,9 @@ class const BoardGamePlayer({
       _ => false,
     };
     final scheme = ColorScheme.of(context);
+    // Knightly (Minimal Mono, Android): the name in the serif, the rating small and grey, no
+    // colour dot (the board says which side is whose).
+    final isMono = Theme.of(context).platform != TargetPlatform.iOS;
     final active = !game.isOver && game.sideToMove == side;
     final userId = player.id;
     // The patron wings and the flair, from the player's profile.
@@ -1333,13 +1402,15 @@ class const BoardGamePlayer({
             clock,
             const SizedBox(width: 12.0),
           ],
-          Icon(
-            Icons.circle,
-            size: 12,
-            color: side == Side.white ? Colors.white : Colors.black,
-            shadows: const [Shadow(blurRadius: 1)],
-          ),
-          const SizedBox(width: 8.0),
+          if (!isMono) ...[
+            Icon(
+              Icons.circle,
+              size: 12,
+              color: side == Side.white ? Colors.white : Colors.black,
+              shadows: const [Shadow(blurRadius: 1)],
+            ),
+            const SizedBox(width: 8.0),
+          ],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1371,13 +1442,17 @@ class const BoardGamePlayer({
                               text: '${player.title} ',
                               style: TextStyle(
                                 // A bot's title as lichess shows it.
-                                color: player.title == 'BOT' ? LichessColors.fancy : Flare.orange,
+                                color: player.title == 'BOT'
+                                    ? LichessColors.fancy
+                                    : ColorScheme.of(context).primary,
                                 fontWeight: player.title == 'BOT' ? null : FontWeight.w800,
                               ),
                             ),
                           TextSpan(
                             text: player.name,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                            style: isMono
+                                ? const TextStyle(fontFamily: Mono.serif, fontSize: 19)
+                                : const TextStyle(fontWeight: FontWeight.w700),
                           ),
                           if (profile?.flair case final flair?)
                             WidgetSpan(
@@ -1400,7 +1475,7 @@ class const BoardGamePlayer({
                                 child: Icon(
                                   LichessIcons.body_cut,
                                   size: 16,
-                                  color: Flare.orange,
+                                  color: Mono.cobalt,
                                   semanticLabel: 'Berserk',
                                 ),
                               ),
@@ -1408,21 +1483,27 @@ class const BoardGamePlayer({
                           if (showRating && player.rating != null)
                             TextSpan(
                               text: ' ${player.rating}${player.provisional ? '?' : ''}',
-                              style: TextStyle(color: scheme.onSurfaceVariant),
+                              style: TextStyle(
+                                color: scheme.onSurfaceVariant,
+                                fontSize: isMono ? 12.5 : null,
+                              ),
                             ),
                           if (headToHead != null)
                             TextSpan(
                               text: ' · ${_score(headToHead)}',
-                              style: TextStyle(color: scheme.onSurfaceVariant),
+                              style: TextStyle(
+                                color: scheme.onSurfaceVariant,
+                                fontSize: isMono ? 12.5 : null,
+                              ),
                             ),
                           if (showRating && ratingDiff != null)
                             TextSpan(
                               text: ratingDiff! > 0 ? ' +$ratingDiff' : ' $ratingDiff',
                               style: TextStyle(
                                 color: ratingDiff! > 0
-                                    ? Flare.green
+                                    ? Mono.good
                                     : ratingDiff! < 0
-                                    ? Flare.red
+                                    ? Mono.bad
                                     : scheme.onSurfaceVariant,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -1459,30 +1540,6 @@ String _score(double score) {
   final whole = score.floor();
   final half = score - whole >= 0.5;
   return half ? (whole == 0 ? '½' : '$whole½') : '$whole';
-}
-
-/// An offer of the opponent (draw, takeback), with accept and decline buttons.
-class const BoardGameOffer({
-  required final String text,
-  required final VoidCallback onAccept,
-  required final VoidCallback onDecline,
-  super.key,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 8.0, left: 12.0, right: 12.0),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(text, style: const TextStyle(fontWeight: FontWeight.w700)),
-          ),
-          TextButton(onPressed: onDecline, child: const Text('Decline')),
-          FilledButton(onPressed: onAccept, child: const Text('Accept')),
-        ],
-      ),
-    );
-  }
 }
 
 /// The user's private notes on a game, saved on the phone as they're typed.
@@ -1600,7 +1657,7 @@ class _BoardGameChatSheetState() extends ConsumerState<BoardGameChatSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Chat', style: Styles.title),
+              const Text('Chat', style: TextStyle(fontFamily: Mono.serif, fontSize: 22)),
               const SizedBox(height: 8.0),
               ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.4),
@@ -1631,13 +1688,14 @@ class _BoardGameChatSheetState() extends ConsumerState<BoardGameChatSheet> {
                               margin: const EdgeInsets.symmetric(vertical: 3.0),
                               padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
                               constraints: const BoxConstraints(maxWidth: 280),
+                              // Minimal Mono: the user's messages on a light fill, the
+                              // opponent's in a hairline box, lichess's lines in italics.
                               decoration: BoxDecoration(
-                                color: system
-                                    ? Colors.transparent
-                                    : mine
-                                    ? scheme.primaryContainer
-                                    : scheme.surfaceContainerHighest,
-                                borderRadius: const BorderRadius.all(Radius.circular(14.0)),
+                                color: mine && !system ? scheme.surfaceContainerHigh : null,
+                                border: !mine && !system
+                                    ? Border.all(color: scheme.outlineVariant)
+                                    : null,
+                                borderRadius: const BorderRadius.all(Radius.circular(6.0)),
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1696,7 +1754,7 @@ class _BoardGameChatSheetState() extends ConsumerState<BoardGameChatSheet> {
                       onSubmitted: _send,
                       decoration: const InputDecoration(
                         hintText: 'Message',
-                        counterText: '',
+                        // The characters used, of lichess's 140.
                         border: OutlineInputBorder(),
                         isDense: true,
                       ),
@@ -1704,6 +1762,7 @@ class _BoardGameChatSheetState() extends ConsumerState<BoardGameChatSheet> {
                   ),
                   IconButton(
                     tooltip: 'Send',
+                    color: scheme.primary,
                     icon: const Icon(Icons.send),
                     onPressed: _sending ? null : () => _send(_text.text),
                   ),

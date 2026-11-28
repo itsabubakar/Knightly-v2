@@ -170,9 +170,15 @@ sealed class const BoardGameState._() with _$BoardGameState {
   };
 
   /// Whether the user's "Move confirmation" setting [pref] asks to confirm moves in this game.
+  ///
+  /// An unlimited game (no time per move) is a correspondence game too: either choice asks for it,
+  /// so that the correspondence games don't confirm, then not, depending on their time limit.
   bool confirmsMoves(SubmitMove pref) {
+    if (clock == null && daysPerTurn == null) {
+      return pref.choices.contains(SubmitMoveChoice.unlimited) ||
+          pref.choices.contains(SubmitMoveChoice.correspondence);
+    }
     final choice = switch (speed) {
-      _ when clock == null && daysPerTurn == null => SubmitMoveChoice.unlimited,
       _ when clock == null => SubmitMoveChoice.correspondence,
       'classical' => SubmitMoveChoice.classical,
       'rapid' => SubmitMoveChoice.rapid,

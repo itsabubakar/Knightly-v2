@@ -77,7 +77,43 @@ class ListSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.64,
-      child: _isLoading
+      child: _isLoading && Theme.of(context).platform != TargetPlatform.iOS
+          ? Padding(
+              padding: margin ?? Styles.bodySectionPadding,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (header != null) ...[
+                    Divider(height: 1, thickness: 1, color: ColorScheme.of(context).onSurface),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12.0, bottom: 10.0),
+                      child: Container(width: 120, height: 14, color: Colors.black),
+                    ),
+                  ],
+                  for (int i = 0; i < children.length; i++) ...[
+                    if (i > 0) const Divider(height: 1),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 14.0, horizontal: 4.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          FractionallySizedBox(
+                            widthFactor: 0.6,
+                            child: Container(height: 14, color: Colors.black),
+                          ),
+                          const SizedBox(height: 6.0),
+                          FractionallySizedBox(
+                            widthFactor: 0.4,
+                            child: Container(height: 10, color: Colors.black),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            )
+          : _isLoading
           ? Column(
               children: [
                 (materialFilledCard == true ? Card.filled : Card.new)(
@@ -116,6 +152,37 @@ class ListSection extends StatelessWidget {
                   ),
                 ),
               ],
+            )
+          : Theme.of(context).platform != TargetPlatform.iOS
+          // Knightly (Minimal Mono): no card, the rows ruled by hairlines and aligned with the
+          // header.
+          ? Padding(
+              padding: margin ?? Styles.bodySectionPadding,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (header != null)
+                    ListSectionHeader(title: header!, onTap: onHeaderTap, trailing: headerTrailing),
+                  Material(
+                    type: MaterialType.transparency,
+                    clipBehavior: clipBehavior,
+                    child: ListTileTheme.merge(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 4.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final (index, child) in children.indexed) ...[
+                            if (index > 0) const Divider(height: 1),
+                            child,
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  ?footer,
+                ],
+              ),
             )
           : Padding(
               padding: margin ?? Styles.bodySectionPadding,
@@ -190,6 +257,59 @@ class const ListSectionHeader({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    if (Theme.of(context).platform != TargetPlatform.iOS) {
+      final scheme = ColorScheme.of(context);
+      return InkWell(
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: scheme.onSurface)),
+          ),
+          padding: const EdgeInsets.only(top: 10.0, bottom: 6.0),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Expanded(
+                child: DefaultTextStyle.merge(
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.4,
+                    color: scheme.onSurface,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  child: title,
+                ),
+              ),
+              if (onTap != null)
+                // One child of the baseline row, so that the arrow is centred on the text.
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      context.l10n.more,
+                      style: TextStyle(
+                        color: scheme.primary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(width: 2.0),
+                    Icon(Icons.arrow_forward, size: 14, color: scheme.primary),
+                  ],
+                )
+              else if (trailing != null)
+                DefaultTextStyle.merge(
+                  style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
+                  child: trailing!,
+                ),
+            ],
+          ),
+        ),
+      );
+    }
     return OpacityButton(
       onPressed: onTap,
       child: Padding(

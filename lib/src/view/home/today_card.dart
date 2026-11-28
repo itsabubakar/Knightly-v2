@@ -1,30 +1,23 @@
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lichess_mobile/src/model/account/account_preferences.dart';
-import 'package:lichess_mobile/src/model/account/account_repository.dart';
-import 'package:lichess_mobile/src/model/common/perf.dart';
 import 'package:lichess_mobile/src/model/game/exported_game.dart';
 import 'package:lichess_mobile/src/model/progression/progression.dart';
+import 'package:lichess_mobile/src/model/study_tracker/study_tracker.dart';
 import 'package:lichess_mobile/src/styles/knightly_theme.dart';
-import 'package:lichess_mobile/src/view/progress/journey_card.dart';
-import 'package:lichess_mobile/src/view/progress/streak_strip.dart';
+import 'package:lichess_mobile/src/view/study_tracker/study_tracker_screen.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The hero card at the top of the Home dashboard: today's games and the Rapid rating.
-///
-/// The streak and XP will join it once they exist.
+/// The top of the Home dashboard, under the greeting: today's games, the streak, the level and its XP, and
+/// this week's study and analysis time (no rating: a day's rating change is noise).
 class const TodayCard({
   required final AsyncValue<IList<LightExportedGameWithPov>> recentGames,
   super.key,
 }) extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Hidden with the "Show ratings: No" preference, and until the preference is known, so that the
-    // rating never flashes.
-    final showRatingsPref = ref.watch(showRatingsPrefProvider).value;
-    final showRatings = showRatingsPref != null && showRatingsPref != ShowRatings.no;
-    final rapid = showRatings ? ref.watch(accountProvider).value?.perfs[Perf.rapid] : null;
+    final scheme = ColorScheme.of(context);
+    final week = ref.watch(weeklyStudyProvider).value;
     final progression = ref.watch(progressionProvider).value;
     final now = DateTime.now();
     // The recent games are the latest few only: enough for a day of play.
@@ -39,150 +32,166 @@ class const TodayCard({
           playedAt.day == now.day;
     }).toList();
 
-    const white = Colors.white;
-    final whiteSoft = Colors.white.withValues(alpha: 0.82);
+    final caption = TextStyle(
+      color: scheme.onSurfaceVariant,
+      fontSize: 11.5,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 1.6,
+    );
+    final muted = TextStyle(color: scheme.onSurfaceVariant, fontSize: 12.5);
+    final level = progression?.level;
 
-    return Container(
-      decoration: const BoxDecoration(
-        borderRadius: BorderRadius.all(Radius.circular(20.0)),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Flare.orange, Color(0xFFFF9A3C)],
-        ),
-      ),
-      padding: const EdgeInsets.all(20.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'TODAY',
-            style: TextStyle(
-              color: whiteSoft,
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.2,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Three numbers between an ink rule and a hairline.
+        DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(
+              top: BorderSide(color: scheme.onSurface),
+              bottom: BorderSide(color: scheme.outlineVariant),
             ),
           ),
-          const SizedBox(height: 8.0),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                '${todayGames.length}',
-                style: const TextStyle(
-                  color: white,
-                  fontSize: 48,
-                  fontWeight: FontWeight.w900,
-                  height: 1.0,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _TodayStat(
+                    // A dash until known.
+                    value: Text(recentGames.hasValue ? '${todayGames.length}' : '–'),
+                    label: todayGames.length == 1 ? 'game today' : 'games today',
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8.0),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6.0),
-                child: Text(
-                  todayGames.length == 1 ? 'game played' : 'games played',
-                  style: TextStyle(color: whiteSoft, fontSize: 15, fontWeight: FontWeight.w600),
-                ),
-              ),
-              const Spacer(),
-              if (rapid != null)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      'Rapid',
-                      style: TextStyle(color: whiteSoft, fontSize: 13, fontWeight: FontWeight.w700),
-                    ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
+                VerticalDivider(width: 1, color: scheme.outlineVariant),
+                Expanded(
+                  child: _TodayStat(
+                    value: Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
                       children: [
-                        Text(
-                          '${rapid.rating}${rapid.provisional == true ? '?' : ''}',
-                          style: const TextStyle(
-                            color: white,
-                            fontSize: 28,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                        if (rapid.progression != 0) ...[
-                          const SizedBox(width: 4.0),
-                          Icon(
-                            rapid.progression > 0 ? Symbols.trending_up : Symbols.trending_down,
-                            color: white,
-                            size: 18,
-                          ),
+                        Text(progression != null ? '${progression.currentStreak}' : '–'),
+                        // The freezes left, by a snowflake.
+                        if ((progression?.streakFreezes ?? 0) > 0) ...[
+                          const SizedBox(width: 6.0),
+                          Icon(Symbols.ac_unit, size: 14, color: scheme.onSurfaceVariant),
                           Text(
-                            '${rapid.progression.abs()}',
-                            style: const TextStyle(color: white, fontWeight: FontWeight.w700),
+                            '${progression!.streakFreezes}',
+                            style: muted.copyWith(
+                              fontFamily: Mono.sans,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ],
                       ],
                     ),
-                  ],
+                    label: 'day streak',
+                  ),
                 ),
+                VerticalDivider(width: 1, color: scheme.outlineVariant),
+                Expanded(
+                  child: _TodayStat(
+                    value: Text(level != null ? '${level.number}' : '–'),
+                    label: 'level',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (progression != null && level != null) ...[
+          const SizedBox(height: 12.0),
+          Row(
+            children: [
+              Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: level.title,
+                        style: TextStyle(color: scheme.onSurface, fontWeight: FontWeight.w700),
+                      ),
+                      TextSpan(
+                        text:
+                            ' · ${level.totalXp - level.startXp} / '
+                            '${level.nextLevelXp - level.startXp} XP',
+                      ),
+                    ],
+                  ),
+                  style: muted,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Text('+${progression.xpToday} today', style: muted),
             ],
           ),
-          const SizedBox(height: 16.0),
-          if (progression != null) ...[
-            Row(
-              children: [
-                const Icon(Symbols.local_fire_department, fill: 1, color: white, size: 22),
-                const SizedBox(width: 6.0),
-                Text(
-                  progression.currentStreak == 1
-                      ? '1-day streak'
-                      : '${progression.currentStreak}-day streak',
-                  style: const TextStyle(color: white, fontWeight: FontWeight.w900, fontSize: 16),
+          const SizedBox(height: 6.0),
+          LinearProgressIndicator(
+            value: level.progress,
+            minHeight: 2,
+            borderRadius: BorderRadius.zero,
+          ),
+        ],
+        // This week: the studies and the analysis board, apart.
+        if (week != null) ...[
+          const SizedBox(height: 12.0),
+          Row(
+            children: [
+              Text('THIS WEEK', style: caption),
+              const Spacer(),
+              Text.rich(
+                TextSpan(
+                  children: [
+                    const TextSpan(text: 'Study '),
+                    TextSpan(
+                      text: formatStudyTime(week.study),
+                      style: TextStyle(color: scheme.onSurface, fontWeight: FontWeight.w700),
+                    ),
+                    const TextSpan(text: ' · Analysis '),
+                    TextSpan(
+                      text: formatStudyTime(week.analysis),
+                      style: TextStyle(color: scheme.onSurface, fontWeight: FontWeight.w700),
+                    ),
+                  ],
                 ),
-                const Spacer(),
-                if (progression.streakFreezes > 0) ...[
-                  const Icon(Symbols.ac_unit, color: white, size: 18),
-                  const SizedBox(width: 4.0),
-                  Text(
-                    '${progression.streakFreezes}',
-                    style: const TextStyle(color: white, fontWeight: FontWeight.w800),
-                  ),
-                ],
-              ],
-            ),
-            const SizedBox(height: 10.0),
-            StreakStrip(days: progression.lastWeek, onAccent: true),
-            const SizedBox(height: 16.0),
-            Row(
-              children: [
-                LevelBadge(roman: progression.level.roman, size: 30),
-                const SizedBox(width: 8.0),
-                Expanded(
-                  child: Text(
-                    'Lv ${progression.level.number} · ${progression.level.title}',
-                    style: const TextStyle(color: white, fontWeight: FontWeight.w800),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                Text(
-                  '+${progression.xpToday} XP today',
-                  style: const TextStyle(color: white, fontWeight: FontWeight.w800),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8.0),
-            ClipRRect(
-              borderRadius: const BorderRadius.all(Radius.circular(4.0)),
-              child: LinearProgressIndicator(
-                value: progression.level.progress,
-                minHeight: 6,
-                color: white,
-                backgroundColor: white.withValues(alpha: 0.3),
+                style: muted,
               ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// A number of the Today card, in the serif, over its label.
+class const _TodayStat({required final Widget value, required final String label})
+    extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final scheme = ColorScheme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12.0, 12.0, 8.0, 11.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          DefaultTextStyle.merge(
+            style: TextStyle(
+              fontFamily: Mono.serif,
+              fontSize: 30,
+              height: 1.0,
+              color: scheme.onSurface,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
-            if (todayGames.isEmpty) const SizedBox(height: 16.0),
-          ],
-          if (todayGames.isEmpty)
-            Text(
-              'No games yet today. Play one from the quick pairing below.',
-              style: TextStyle(color: whiteSoft, fontWeight: FontWeight.w600),
-            ),
+            child: value,
+          ),
+          const SizedBox(height: 4.0),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 11.5),
+          ),
         ],
       ),
     );

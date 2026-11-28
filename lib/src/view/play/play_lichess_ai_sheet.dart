@@ -34,16 +34,53 @@ Future<GameFullId?> startedGameFullId(WidgetRef ref, BoardEvents events, GameId 
       return ongoing.firstWhereOrNull((game) => game.id == id)?.fullId;
     });
 
-/// Starts a game against the lichess AI (Stockfish on lichess's servers), played live in Knightly.
+/// Starts a game against the lichess AI (Stockfish on lichess's servers), played live in Knightly:
+/// in a sheet (the form under a title).
 class const PlayLichessAiSheet({required final NavigatorState navigator, super.key})
-    extends ConsumerStatefulWidget {
+    extends StatelessWidget {
   @override
-  ConsumerState<PlayLichessAiSheet> createState() => _PlayLichessAiSheetState();
+  Widget build(BuildContext context) {
+    final scheme = ColorScheme.of(context);
+    return SafeArea(
+      child: Padding(
+        padding: Styles.bodyPadding,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Play the lichess AI', style: Styles.title),
+            const SizedBox(height: 4.0),
+            Text(
+              'Stockfish on lichess, played live in Knightly. Casual, it counts for your streak and '
+              'XP.',
+              style: TextStyle(color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 16.0),
+            PlayLichessAiForm(navigator: navigator, inSheet: true),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
-class _PlayLichessAiSheetState() extends ConsumerState<PlayLichessAiSheet> {
+/// The choices of a game against the lichess AI (Minimal Mono): the level 1 to 8 as a segmented
+/// control, the time control (Blitz allowed), the side, and "Play level N". On the Play tab, and in
+/// [PlayLichessAiSheet].
+class const PlayLichessAiForm({
+  required final NavigatorState navigator,
+
+  /// Whether the form is in a sheet, closed once the game starts.
+  final bool inSheet = false,
+  super.key,
+}) extends ConsumerStatefulWidget {
+  @override
+  ConsumerState<PlayLichessAiForm> createState() => _PlayLichessAiFormState();
+}
+
+class _PlayLichessAiFormState() extends ConsumerState<PlayLichessAiForm> {
   int _level = 3;
-  var _clock = kLichessAiClocks[1];
+  var _clock = kLichessAiClocks[2];
 
   /// The side of the user, random when null.
   Side? _color;
@@ -66,7 +103,8 @@ class _PlayLichessAiSheetState() extends ConsumerState<PlayLichessAiSheet> {
       final fullId = await startedGameFullId(ref, events, id);
       if (!mounted) return;
       if (fullId == null) throw StateError('The game $id was not found.');
-      Navigator.of(context).pop();
+      if (widget.inSheet) Navigator.of(context).pop();
+      setState(() => _starting = false);
       await widget.navigator.pushHidingTabBar(
         GameScreen.buildRoute(source: ExistingGameSource(fullId)),
       );
@@ -83,85 +121,71 @@ class _PlayLichessAiSheetState() extends ConsumerState<PlayLichessAiSheet> {
   @override
   Widget build(BuildContext context) {
     final scheme = ColorScheme.of(context);
-    return SafeArea(
-      child: Padding(
-        padding: Styles.bodyPadding,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final label = TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Level', style: label),
+        const SizedBox(height: 6.0),
+        SegmentedButton<int>(
+          key: const ValueKey('ai-level'),
+          showSelectedIcon: false,
+          style: const ButtonStyle(
+            visualDensity: VisualDensity.compact,
+            padding: WidgetStatePropertyAll(EdgeInsets.zero),
+          ),
+          segments: [
+            for (var level = 1; level <= 8; level++)
+              ButtonSegment(value: level, label: Text('$level')),
+          ],
+          selected: {_level},
+          onSelectionChanged: (selection) => setState(() => _level = selection.first),
+        ),
+        const SizedBox(height: 14.0),
+        Text('Time control', style: label),
+        const SizedBox(height: 6.0),
+        Wrap(
+          spacing: 6.0,
+          runSpacing: 6.0,
           children: [
-            const Text('Play the lichess AI', style: Styles.title),
-            const SizedBox(height: 4.0),
-            Text(
-              'Stockfish on lichess, played live in Knightly. Casual, it counts for your streak and '
-              'XP.',
-              style: TextStyle(color: scheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 16.0),
-            const Text('Level', style: Styles.sectionTitle),
-            const SizedBox(height: 8.0),
-            Wrap(
-              spacing: 6.0,
-              runSpacing: 6.0,
-              children: [
-                for (var level = 1; level <= 8; level++)
-                  ChoiceChip(
-                    label: Text('$level'),
-                    selected: _level == level,
-                    onSelected: (_) => setState(() => _level = level),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 16.0),
-            const Text('Time control', style: Styles.sectionTitle),
-            const SizedBox(height: 8.0),
-            Wrap(
-              spacing: 6.0,
-              runSpacing: 6.0,
-              children: [
-                for (final clock in kLichessAiClocks)
-                  ChoiceChip(
-                    label: Text('${clock.minutes}+${clock.increment}'),
-                    selected: _clock == clock,
-                    onSelected: (_) => setState(() => _clock = clock),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 16.0),
-            const Text('Your color', style: Styles.sectionTitle),
-            const SizedBox(height: 8.0),
-            Wrap(
-              spacing: 6.0,
-              children: [
-                for (final (side, label) in [
-                  (Side.white, 'White'),
-                  (null, 'Random'),
-                  (Side.black, 'Black'),
-                ])
-                  ChoiceChip(
-                    label: Text(label),
-                    selected: _color == side,
-                    onSelected: (_) => setState(() => _color = side),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 20.0),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                icon: _starting
-                    ? const SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.play_arrow),
-                label: const Text('Play'),
-                onPressed: _starting ? null : _start,
+            for (final clock in kLichessAiClocks)
+              ChoiceChip(
+                label: Text(
+                  '${clock.minutes}+${clock.increment}'
+                  '${clock.minutes < 8 ? ' Blitz' : ''}',
+                ),
+                selected: _clock == clock,
+                onSelected: (_) => setState(() => _clock = clock),
               ),
-            ),
           ],
         ),
-      ),
+        const SizedBox(height: 14.0),
+        Text('Side', style: label),
+        const SizedBox(height: 6.0),
+        SegmentedButton<Side?>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(value: Side.white, label: Text('White')),
+            ButtonSegment(value: null, label: Text('Random')),
+            ButtonSegment(value: Side.black, label: Text('Black')),
+          ],
+          selected: {_color},
+          onSelectionChanged: (selection) => setState(() => _color = selection.first),
+        ),
+        const SizedBox(height: 16.0),
+        FilledButton.icon(
+          key: const ValueKey('play-ai'),
+          icon: _starting
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.play_arrow),
+          label: Text('Play level $_level'),
+          onPressed: _starting ? null : _start,
+        ),
+      ],
     );
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lichess_mobile/src/model/account/ongoing_game.dart';
 import 'package:lichess_mobile/src/model/account/ongoing_games_notifier.dart';
 import 'package:lichess_mobile/src/styles/icon_extensions.dart';
+import 'package:lichess_mobile/src/styles/knightly_theme.dart';
 import 'package:lichess_mobile/src/styles/styles.dart';
 import 'package:lichess_mobile/src/tab_navigation.dart';
 import 'package:lichess_mobile/src/utils/l10n.dart';
@@ -10,6 +11,7 @@ import 'package:lichess_mobile/src/utils/navigation.dart';
 import 'package:lichess_mobile/src/view/game/game_screen.dart';
 import 'package:lichess_mobile/src/view/game/game_screen_providers.dart';
 import 'package:lichess_mobile/src/widgets/board_preview.dart';
+import 'package:lichess_mobile/src/widgets/board_thumbnail.dart';
 import 'package:lichess_mobile/src/widgets/platform.dart';
 import 'package:lichess_mobile/src/widgets/user.dart';
 import 'package:material_ui/material_ui.dart';
@@ -100,6 +102,89 @@ class const OngoingGamePreview({
           ),
         );
       },
+    );
+  }
+}
+
+/// An ongoing game as a list row (Minimal Mono): a small board, the opponent with a cobalt
+/// "Your turn" tag, the speed, and the time left.
+class const OngoingGameRow({required final OngoingGame game, final VoidCallback? onTap, super.key})
+    extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final scheme = ColorScheme.of(context);
+    final secondsLeft = game.secondsLeft;
+    void openGame() => Navigator.of(context).pushHidingTabBar(
+      GameScreen.buildRoute(
+        source: ExistingGameSource(game.fullId),
+        loadingPosition: (
+          variant: game.variant,
+          fen: game.fen,
+          orientation: game.orientation,
+          lastMove: game.lastMove,
+        ),
+      ),
+    );
+    return ListTile(
+      onTap: onTap ?? openGame,
+      leading: BoardThumbnail(
+        size: 48,
+        orientation: game.orientation,
+        fen: game.fen,
+        lastMove: game.lastMove,
+      ),
+      title: Row(
+        children: [
+          // The user's turn: a cobalt dot before the name.
+          if (game.isMyTurn) ...[const YourTurnDot(), const SizedBox(width: 8.0)],
+          Flexible(
+            child: UserFullNameWidget.player(
+              user: game.opponent,
+              rating: game.opponentRating,
+              aiLevel: game.opponentAiLevel,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+      subtitle: Text(
+        [
+          if (game.isMyTurn) 'Your turn',
+          game.perf.title,
+          if (game.isRealTime) 'live' else if (!game.isMyTurn) 'their move',
+        ].join(' · '),
+      ),
+      trailing: secondsLeft == null
+          ? null
+          : game.isRealTime
+          // The clock, in mono.
+          ? Text(
+              '${secondsLeft ~/ 60}:${(secondsLeft % 60).toString().padLeft(2, '0')}',
+              style: TextStyle(
+                fontFamily: Mono.mono,
+                fontFeatures: const [FontFeature.tabularFigures()],
+                color: scheme.onSurface,
+              ),
+            )
+          : Text(
+              relativeDate(context.l10n, DateTime.now().add(Duration(seconds: secondsLeft))),
+              style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
+            ),
+    );
+  }
+}
+
+/// The user's turn: a small cobalt dot.
+class const YourTurnDot({super.key}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Your turn',
+      child: Container(
+        width: 8,
+        height: 8,
+        decoration: BoxDecoration(color: ColorScheme.of(context).primary, shape: BoxShape.circle),
+      ),
     );
   }
 }

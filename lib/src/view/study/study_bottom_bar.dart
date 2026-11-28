@@ -34,9 +34,17 @@ class const StudyBottomBar({
       studyControllerProvider(options).select((s) => s.requireValue.gamebookActive),
     );
 
+    final chapters = ref.watch(
+      studyControllerProvider(options).select((s) => s.requireValue.study.chapters.length),
+    );
     final menuGroup = BottomBarGroup(
       children: [
-        _StudyMenuButton(options: options),
+        // The chapters, where the menu was (the menu is in the app bar).
+        BottomBarButton(
+          label: context.l10n.studyNbChapters(chapters),
+          icon: Icons.menu_book,
+          onTap: () => showStudyChaptersSheet(context, options),
+        ),
         if (canToggleBoardSize(context))
           BoardSizeToggleButton(smallBoard: smallBoard, onTap: onToggleSmallBoard),
       ],
@@ -255,76 +263,64 @@ class _NextChapterButtonState() extends ConsumerState<_NextChapterButton> {
   }
 }
 
-/// Menu holding the study actions that don't fit in the bottom bar.
-class const _StudyMenuButton({required final StudyOptions options}) extends ConsumerWidget {
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return BottomBarButton(
-      label: context.l10n.menu,
-      icon: Icons.menu,
-      onTap: () => _showStudyMenu(context, ref),
-    );
-  }
+/// The study menu (from the app bar): the study actions that don't fit in the bottom bar.
+Future<void> showStudyMenu(BuildContext context, WidgetRef ref, StudyOptions options) {
+  final state = ref.read(studyControllerProvider(options)).requireValue;
+  final evalPrefs = ref.read(engineEvaluationPreferencesProvider);
+  final isKidMode = ref.read(kidModeProvider).value == true;
 
-  Future<void> _showStudyMenu(BuildContext context, WidgetRef ref) {
-    final state = ref.read(studyControllerProvider(options)).requireValue;
-    final evalPrefs = ref.read(engineEvaluationPreferencesProvider);
-    final isKidMode = ref.read(kidModeProvider).value == true;
+  final chatOptions = state.study.chat != null
+      ? StudyChatOptions(options: options, writeable: state.study.chat!.writeable)
+      : null;
 
-    final chatOptions = state.study.chat != null
-        ? StudyChatOptions(options: options, writeable: state.study.chat!.writeable)
-        : null;
-
-    return showAdaptiveActionSheet(
-      context: context,
-      actions: [
+  return showAdaptiveActionSheet(
+    context: context,
+    actions: [
+      BottomSheetAction(
+        makeLabel: (context) => Text(context.l10n.settingsSettings),
+        onPressed: () => Navigator.of(context).push(StudySettingsScreen.buildRoute(options)),
+      ),
+      BottomSheetAction(
+        makeLabel: (context) => Text(context.l10n.studyMembers),
+        onPressed: () => showStudySheet(
+          context,
+          builder: (context, scrollController) =>
+              _StudyMembersSheet(options: options, scrollController: scrollController),
+        ),
+      ),
+      BottomSheetAction(
+        makeLabel: (context) => Text(context.l10n.flipBoard),
+        onPressed: () => ref.read(studyControllerProvider(options).notifier).toggleBoard(),
+      ),
+      if (chatOptions != null && !isKidMode)
         BottomSheetAction(
-          makeLabel: (context) => Text(context.l10n.settingsSettings),
-          onPressed: () => Navigator.of(context).push(StudySettingsScreen.buildRoute(options)),
+          makeLabel: (context) => Text(context.l10n.chatRoom),
+          onPressed: () => Navigator.of(context).push(ChatScreen.buildRoute(options: chatOptions)),
+        ),
+      if (state.isEngineAvailable(evalPrefs) && state.canShowThreat)
+        BottomSheetAction(
+          makeLabel: (context) => Text(
+            state.engineInThreatMode
+                ? context.l10n.mobileStopShowingThreat
+                : context.l10n.showThreat,
+          ),
+          onPressed: () =>
+              ref.read(studyControllerProvider(options).notifier).toggleEngineThreatMode(),
+        ),
+      if (state.isComputerAnalysisAllowed && state.currentPosition != null) ...[
+        BottomSheetAction(
+          makeLabel: (context) => Text(context.l10n.boardEditor),
+          onPressed: () =>
+              openBoardEditor(context, state.variant, state.currentPosition!.fen, state.pov),
         ),
         BottomSheetAction(
-          makeLabel: (context) => Text(context.l10n.studyMembers),
-          onPressed: () => showStudySheet(
-            context,
-            builder: (context, scrollController) =>
-                _StudyMembersSheet(options: options, scrollController: scrollController),
-          ),
+          makeLabel: (context) => Text(context.l10n.continueFromHere),
+          onPressed: () =>
+              showContinueFromHereMenu(context, state.variant, state.currentPosition!.fen),
         ),
-        BottomSheetAction(
-          makeLabel: (context) => Text(context.l10n.flipBoard),
-          onPressed: () => ref.read(studyControllerProvider(options).notifier).toggleBoard(),
-        ),
-        if (chatOptions != null && !isKidMode)
-          BottomSheetAction(
-            makeLabel: (context) => Text(context.l10n.chatRoom),
-            onPressed: () =>
-                Navigator.of(context).push(ChatScreen.buildRoute(options: chatOptions)),
-          ),
-        if (state.isEngineAvailable(evalPrefs) && state.canShowThreat)
-          BottomSheetAction(
-            makeLabel: (context) => Text(
-              state.engineInThreatMode
-                  ? context.l10n.mobileStopShowingThreat
-                  : context.l10n.showThreat,
-            ),
-            onPressed: () =>
-                ref.read(studyControllerProvider(options).notifier).toggleEngineThreatMode(),
-          ),
-        if (state.isComputerAnalysisAllowed && state.currentPosition != null) ...[
-          BottomSheetAction(
-            makeLabel: (context) => Text(context.l10n.boardEditor),
-            onPressed: () =>
-                openBoardEditor(context, state.variant, state.currentPosition!.fen, state.pov),
-          ),
-          BottomSheetAction(
-            makeLabel: (context) => Text(context.l10n.continueFromHere),
-            onPressed: () =>
-                showContinueFromHereMenu(context, state.variant, state.currentPosition!.fen),
-          ),
-        ],
       ],
-    );
-  }
+    ],
+  );
 }
 
 class const _StudyMembersSheet({

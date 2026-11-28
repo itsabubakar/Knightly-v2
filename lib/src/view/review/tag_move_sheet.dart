@@ -272,7 +272,7 @@ class const _Suggestion({required final String text, final bool isMistake = true
     extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final color = isMistake ? Flare.red : Flare.green;
+    final color = isMistake ? Mono.bad : Mono.good;
     return Padding(
       padding: const EdgeInsets.only(top: 12.0),
       child: Container(

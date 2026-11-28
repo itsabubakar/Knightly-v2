@@ -172,7 +172,7 @@ const kAchievements = [
   ),
   Achievement(
     id: 'apprentice',
-    name: 'Apprentice',
+    name: 'Finding Your Feet',
     description: 'Reach level 5',
     category: .levels,
     metric: .level,
@@ -181,7 +181,7 @@ const kAchievements = [
   ),
   Achievement(
     id: 'practitioner',
-    name: 'Practitioner',
+    name: 'Climbing',
     description: 'Reach level 8',
     category: .levels,
     metric: .level,
@@ -190,7 +190,7 @@ const kAchievements = [
   ),
   Achievement(
     id: 'tactician_title',
-    name: 'Tactician Title',
+    name: 'Double Digits',
     description: 'Reach level 10',
     category: .levels,
     metric: .level,

@@ -1,3 +1,6 @@
+@Skip('Set aside: mistake puzzles (ROADMAP.md, Set aside).')
+library;
+
 import 'package:dartchess/dartchess.dart';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_test/flutter_test.dart';

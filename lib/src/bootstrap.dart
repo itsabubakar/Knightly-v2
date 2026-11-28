@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lichess_mobile/src/app.dart';
@@ -31,13 +32,24 @@ Future<void> bootstrapApp(
     if (defaultTargetPlatform == TargetPlatform.iOS) LiquidGlassWidgets.initialize(),
   ]);
 
-  // Must run before [initializeApp], which uses the system colors to pick the default board theme
-  // on first run.
+  // Loads the system colors (for the "System" board theme) and sets up the display.
   if (defaultTargetPlatform == TargetPlatform.android) {
     await androidDisplayInitialization(widgetsBinding);
   }
 
   final locale = setupIntl(widgetsBinding);
+
+  // The bundled fonts' licences, listed with the packages' ones.
+  LicenseRegistry.addLicense(() async* {
+    for (final (font, file) in [
+      ('Source Serif 4', 'SourceSerif4-OFL.md'),
+      ('JetBrains Mono', 'JetBrainsMono-OFL.txt'),
+    ]) {
+      yield LicenseEntryWithLineBreaks([
+        font,
+      ], await rootBundle.loadString('assets/fonts/licenses/$file'));
+    }
+  });
 
   // Background initialization tasks (non-blocking for first frame)
   unawaited(preloadPieceImages());

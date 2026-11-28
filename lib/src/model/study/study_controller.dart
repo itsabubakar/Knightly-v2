@@ -7,6 +7,7 @@ import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:lichess_mobile/src/binding/binding.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_summary.dart';
 import 'package:lichess_mobile/src/model/analysis/common_analysis_state.dart';
 import 'package:lichess_mobile/src/model/analysis/opening_explorer_mixin.dart';
@@ -35,6 +36,51 @@ import 'package:lichess_mobile/src/utils/rate_limit.dart';
 part 'study_controller.freezed.dart';
 
 typedef StudyOptions = ({StudyId id, StudyChapterId? initialChapter});
+
+/// Where the chapter a study was last on is kept (Knightly's data: backed up).
+String _lastStudyChapterKey(StudyId id) => 'knightly.studyLastChapter.${id.value}';
+
+/// The chapter the user was last on in the study [id], if any.
+StudyChapterId? readLastStudyChapter(StudyId id) {
+  final value = LichessBinding.instance.sharedPreferences.getString(_lastStudyChapterKey(id));
+  return value != null ? StudyChapterId(value) : null;
+}
+
+/// Keeps [chapter] as the chapter the user is on in the study [id].
+Future<void> saveLastStudyChapter(StudyId id, StudyChapterId chapter) =>
+    LichessBinding.instance.sharedPreferences.setString(_lastStudyChapterKey(id), chapter.value);
+
+String _studyLastOpenedKey(StudyId id) => 'knightly.studyLastOpened.${id.value}';
+
+/// When the study was last opened in Knightly, and the index of the chapter it was on.
+typedef StudyLastOpened = ({DateTime openedAt, int chapterIndex});
+
+/// When the study [id] was last opened, if ever.
+StudyLastOpened? readStudyLastOpened(StudyId id) {
+  final value = LichessBinding.instance.sharedPreferences.getString(_studyLastOpenedKey(id));
+  if (value == null) return null;
+  final [openedAt, chapterIndex] = value.split('|');
+  return (openedAt: DateTime.parse(openedAt), chapterIndex: int.parse(chapterIndex));
+}
+
+/// When each bookmarked study was last opened (Home's bookmarks, most recently opened first).
+final studyLastOpenedProvider = Provider.autoDispose.family<StudyLastOpened?, StudyId>(
+  (ref, id) => readStudyLastOpened(id),
+  name: 'StudyLastOpenedProvider',
+);
+
+String _studyChaptersDoneKey(StudyId id) => 'knightly.studyChaptersDone.${id.value}';
+
+/// The chapters of the study [id] the user went through to the end, on this phone.
+final studyChaptersDoneProvider = Provider.autoDispose.family<ISet<StudyChapterId>, StudyId>(
+  (ref, id) => ISet([
+    for (final chapter
+        in LichessBinding.instance.sharedPreferences.getStringList(_studyChaptersDoneKey(id)) ??
+            const <String>[])
+      StudyChapterId(chapter),
+  ]),
+  name: 'StudyChaptersDoneProvider',
+);
 
 final studyControllerProvider = AsyncNotifierProvider.autoDispose
     .family<StudyController, StudyState, StudyOptions>(
@@ -98,9 +144,23 @@ class StudyController(final StudyOptions options)
       _likeDebouncer.cancel();
     });
     final socketPool = ref.watch(socketPoolProvider);
-    final (study, analysisSummary, pgn) = await ref
-        .read(studyRepositoryProvider)
-        .getStudy(id: options.id, chapterId: options.initialChapter);
+    // Knightly: a study reopens on the chapter the user was last on.
+    final savedChapter = options.initialChapter == null ? readLastStudyChapter(options.id) : null;
+    final initialChapter = options.initialChapter ?? savedChapter;
+    Study study;
+    AnalysisSummary? analysisSummary;
+    String pgn;
+    try {
+      (study, analysisSummary, pgn) = await ref
+          .read(studyRepositoryProvider)
+          .getStudy(id: options.id, chapterId: initialChapter);
+    } catch (_) {
+      // The chapter saved may be gone from the study: its first one instead.
+      if (savedChapter == null) rethrow;
+      (study, analysisSummary, pgn) = await ref
+          .read(studyRepositoryProvider)
+          .getStudy(id: options.id, chapterId: null);
+    }
 
     _socketClient = socketPool.open(
       Uri(path: '/study/${options.id}/socket/v6'),
@@ -113,8 +173,10 @@ class StudyController(final StudyOptions options)
       study,
       pgn,
       analysisSummary: analysisSummary,
-      chapterId: options.initialChapter,
+      chapterId: study.chapter.id,
     );
+    unawaited(saveLastStudyChapter(options.id, study.chapter.id));
+    unawaited(_saveOpened(study));
 
     return chapter.copyWith(chatState: await initChat(chapter.study.chat));
   }
@@ -154,12 +216,34 @@ class StudyController(final StudyOptions options)
     }
   }
 
+  /// Records that the user went through [chapter] to its end.
+  Future<void> _saveChapterDone(StudyChapterId chapter) async {
+    final prefs = LichessBinding.instance.sharedPreferences;
+    final key = _studyChaptersDoneKey(options.id);
+    final done = prefs.getStringList(key) ?? const <String>[];
+    if (done.contains(chapter.value)) return;
+    await prefs.setStringList(key, [...done, chapter.value]);
+    ref.invalidate(studyChaptersDoneProvider(options.id));
+  }
+
+  /// Records that [study] is open now, on its chapter.
+  Future<void> _saveOpened(Study study) async {
+    final index = study.chapters.indexWhere((c) => c.id == study.chapter.id);
+    await LichessBinding.instance.sharedPreferences.setString(
+      _studyLastOpenedKey(options.id),
+      '${DateTime.now().toIso8601String()}|${index < 0 ? 0 : index}',
+    );
+    ref.invalidate(studyLastOpenedProvider(options.id));
+  }
+
   Future<void> goToChapter(StudyChapterId chapterId) async {
     final (study, analysisSummary, pgn) = await ref
         .read(studyRepositoryProvider)
         .getStudy(id: options.id, chapterId: chapterId);
 
     await _loadChapter(study, pgn, chapterId: chapterId, analysisSummary: analysisSummary);
+    unawaited(saveLastStudyChapter(options.id, chapterId));
+    unawaited(_saveOpened(study));
     // Switching chapters does not re-run [runBuild], so fetch the new mainline's
     // openings explicitly here.
     if (state.hasValue) initMainlineOpenings();
@@ -589,6 +673,12 @@ class StudyController(final StudyOptions options)
           root: rootView,
         ),
       );
+    }
+
+    // The end of the chapter reached: it's done.
+    final newState = this.state.value;
+    if (pathChange && newState != null && newState.isAtEndOfChapter) {
+      unawaited(_saveChapterDone(newState.currentChapter.id));
     }
 
     if (pathChange) {

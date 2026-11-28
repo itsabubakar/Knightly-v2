@@ -6,9 +6,11 @@ import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lichess_mobile/src/model/account/account_preferences.dart';
+import 'package:lichess_mobile/src/model/analysis/analysis_report.dart';
 import 'package:lichess_mobile/src/model/common/node.dart';
 import 'package:lichess_mobile/src/model/common/uci.dart';
 import 'package:lichess_mobile/src/model/local_analysis/move_comments.dart';
+import 'package:lichess_mobile/src/styles/knightly_theme.dart';
 import 'package:lichess_mobile/src/styles/lichess_colors.dart';
 import 'package:lichess_mobile/src/styles/styles.dart';
 import 'package:lichess_mobile/src/utils/duration.dart';
@@ -30,6 +32,12 @@ const kCommentVerticalPadding = 8.0;
 
 Color? _nagColor(BuildContext context, int nag) {
   final colorScheme = ColorScheme.of(context);
+  // Knightly (Minimal Mono, Android): ?!, ? and ?? in the judgement colours.
+  if (Theme.of(context).platform != TargetPlatform.iOS) {
+    if (MoveCategory.fromNag(nag) case final category?) {
+      return judgementColor(category, Theme.of(context).brightness);
+    }
+  }
   return switch (nag) {
     1 => Colors.lightGreen.harmonizeWith(colorScheme.primary),
     2 => context.lichessColors.brag,
@@ -1486,7 +1494,8 @@ class _MoveCommentSheetState() extends State<MoveCommentSheet> {
   }
 }
 
-/// The comments shown after a move; the user's own are in italics, with a pen before them.
+/// The comments shown after a move: the user's own in italics with a pen before them, the others
+/// in italic serif.
 List<InlineSpan> _comments(
   Iterable<({String text, bool isUser})> comments, {
   required TextStyle textStyle,
@@ -1504,6 +1513,10 @@ List<InlineSpan> _comments(
           style: style.copyWith(fontStyle: FontStyle.italic),
         ),
       ] else
-        TextSpan(text: comment.text, style: style),
+        // Minimal Mono: in italic serif.
+        TextSpan(
+          text: comment.text,
+          style: style.copyWith(fontFamily: Mono.serif, fontStyle: FontStyle.italic),
+        ),
   ];
 }

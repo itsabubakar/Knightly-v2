@@ -37,6 +37,7 @@ class const AnalysisSettingsScreen(final AnalysisOptions options) extends Consum
         AsyncData(:final value) => ListView(
           children: [
             ListSection(
+              header: const SettingsSectionTitle('Display'),
               children: [
                 SwitchSettingTile(
                   title: Text(context.l10n.sound),
@@ -47,6 +48,7 @@ class const AnalysisSettingsScreen(final AnalysisOptions options) extends Consum
                 ),
                 SwitchSettingTile(
                   title: Text(context.l10n.inlineNotation),
+                  subtitle: const Text('Moves as a paragraph instead of a table'),
                   value: prefs.inlineNotation,
                   onChanged: (value) =>
                       ref.read(analysisPreferencesProvider.notifier).toggleInlineNotation(),
@@ -54,12 +56,14 @@ class const AnalysisSettingsScreen(final AnalysisOptions options) extends Consum
                 // Knightly: the user's own comments, apart from the computer's.
                 SwitchSettingTile(
                   title: const Text('Show my comments'),
+                  subtitle: const Text('Your notes and lessons learned on moves'),
                   value: prefs.showUserComments,
                   onChanged: (_) =>
                       ref.read(analysisPreferencesProvider.notifier).toggleUserComments(),
                 ),
                 SwitchSettingTile(
                   title: Text(context.l10n.mobileShowEngineLines),
+                  subtitle: const Text('The lines panel under the board'),
                   value: prefs.showEngineLines,
                   onChanged: (value) =>
                       ref.read(analysisPreferencesProvider.notifier).toggleShowEngineLines(),
@@ -81,6 +85,7 @@ class const AnalysisSettingsScreen(final AnalysisOptions options) extends Consum
                 children: [
                   SwitchSettingTile(
                     title: Text(context.l10n.mobileServerAnalysis),
+                    subtitle: const Text('The analysis of the whole game'),
                     value: prefs.enableServerAnalysis,
                     onChanged: (_) {
                       ref.read(analysisPreferencesProvider.notifier).toggleServerAnalysis();
@@ -94,6 +99,7 @@ class const AnalysisSettingsScreen(final AnalysisOptions options) extends Consum
                   ),
                   SwitchSettingTile(
                     title: Text(context.l10n.toggleGlyphAnnotations),
+                    subtitle: const Text('?!, ?, ?? and ! next to moves'),
                     value: prefs.showAnnotations,
                     onChanged: (_) =>
                         ref.read(analysisPreferencesProvider.notifier).toggleAnnotations(),

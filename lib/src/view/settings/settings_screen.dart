@@ -7,6 +7,7 @@ import 'package:lichess_mobile/src/db/database.dart';
 import 'package:lichess_mobile/src/model/account/account_repository.dart';
 import 'package:lichess_mobile/src/model/auth/auth_controller.dart';
 import 'package:lichess_mobile/src/model/common/preloaded_data.dart';
+import 'package:lichess_mobile/src/model/daily_training/daily_goals.dart';
 import 'package:lichess_mobile/src/model/settings/general_preferences.dart';
 import 'package:lichess_mobile/src/model/user/user.dart';
 import 'package:lichess_mobile/src/network/connectivity.dart';
@@ -24,6 +25,7 @@ import 'package:lichess_mobile/src/view/settings/engine_settings_screen.dart';
 import 'package:lichess_mobile/src/view/settings/http_log_screen.dart';
 import 'package:lichess_mobile/src/view/settings/sound_settings_screen.dart';
 import 'package:lichess_mobile/src/view/settings/theme_settings_screen.dart';
+import 'package:lichess_mobile/src/view/settings/training_goals_screen.dart';
 import 'package:lichess_mobile/src/widgets/adaptive_action_sheet.dart';
 import 'package:lichess_mobile/src/widgets/adaptive_choice_picker.dart';
 import 'package:lichess_mobile/src/widgets/feedback.dart';
@@ -53,6 +55,61 @@ class const SettingsScreen({super.key}) extends ConsumerWidget {
       appBar: PlatformAppBar(title: Text(context.l10n.settingsSettings), largeTitle: true),
       body: ListView(
         children: [
+          // Appearance: light, dark, or the device's.
+          ListSection(
+            header: const Text('Appearance'),
+            children: [
+              ListTile(
+                title: Text(context.l10n.mobileTheme),
+                subtitle: Padding(
+                  padding: const EdgeInsets.only(top: 8.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SegmentedButton<BackgroundThemeMode>(
+                        key: const ValueKey('theme-mode'),
+                        showSelectedIcon: false,
+                        segments: [
+                          ButtonSegment(
+                            value: BackgroundThemeMode.light,
+                            label: Text(context.l10n.light),
+                          ),
+                          ButtonSegment(
+                            value: BackgroundThemeMode.dark,
+                            label: Text(context.l10n.dark),
+                          ),
+                          const ButtonSegment(
+                            value: BackgroundThemeMode.system,
+                            label: Text('System'),
+                          ),
+                        ],
+                        // Black (AMOLED) is chosen in the theme settings: none is selected here.
+                        selected: {
+                          if (generalPrefs.themeMode != BackgroundThemeMode.amoled)
+                            generalPrefs.themeMode,
+                        },
+                        emptySelectionAllowed: true,
+                        onSelectionChanged: (selection) {
+                          if (selection.isEmpty) return;
+                          ref
+                              .read(generalPreferencesProvider.notifier)
+                              .setBackgroundThemeMode(selection.first);
+                        },
+                      ),
+                      if (generalPrefs.themeMode == BackgroundThemeMode.system)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6.0),
+                          child: Text(
+                            'Follows your device. Now: '
+                            '${MediaQuery.platformBrightnessOf(context) == Brightness.dark ? 'dark' : 'light'}.',
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
           if (authUser != null)
             ListSection(
               hasLeading: true,
@@ -162,6 +219,24 @@ class const SettingsScreen({super.key}) extends ConsumerWidget {
               ),
             ],
           ),
+          // Knightly: the daily training goals (Today's training and the streak), per account.
+          if (authUser != null)
+            ListSection(
+              hasLeading: true,
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.track_changes_outlined),
+                  title: const Text('Daily training goals'),
+                  subtitle: Text(dailyGoalsSummary(ref.watch(dailyGoalsProvider))),
+                  trailing: Theme.of(context).platform == TargetPlatform.iOS
+                      ? const CupertinoListTileChevron()
+                      : null,
+                  onTap: () {
+                    showDailyGoalsSheet(context);
+                  },
+                ),
+              ],
+            ),
           ListSection(
             hasLeading: true,
             children: [

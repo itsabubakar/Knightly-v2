@@ -65,11 +65,24 @@ void main() {
       const level = PlayerLevel(totalXp: 1240);
       expect(level.number, 8);
       expect(level.roman, 'VIII');
-      expect(level.title, 'The Practitioner');
+      expect(level.title, 'The Newcomer');
       expect(level.xpToNextLevel, 260);
       expect(const PlayerLevel(totalXp: 0).number, 1);
       expect(const PlayerLevel(totalXp: 99).number, 1);
       expect(const PlayerLevel(totalXp: 100).number, 2);
+    });
+
+    test('a new title every 10 levels, Grandmaster at 100', () {
+      expect(levelTitle(1), 'The Newcomer');
+      expect(levelTitle(9), 'The Newcomer');
+      expect(levelTitle(10), 'The Learner');
+      expect(levelTitle(39), 'The Practitioner');
+      expect(levelTitle(99), 'The Sage');
+      expect(levelTitle(100), 'The Grandmaster');
+      expect(levelTitle(250), 'The Grandmaster');
+      expect(isNewTitleLevel(10), isTrue);
+      expect(isNewTitleLevel(11), isFalse);
+      expect(xpAtLevelStart(100), 131175);
     });
 
     test('writes Roman numerals', () {

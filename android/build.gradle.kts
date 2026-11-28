@@ -53,6 +53,27 @@ gradle.afterProject {
     }
 }
 
+// The Stockfish engines (multistockfish_*) are compiled from C++ for 3 ABIs each (arm64-v8a,
+// armeabi-v7a, x86_64). When the build targets one platform (Knightly's releases: --target-platform
+// android-arm64; flutter run on a phone), compile them for its ABI only: the same engines, a third of
+// the native build time.
+val targetAbi = when (rootProject.findProperty("target-platform")) {
+    "android-arm64" -> "arm64-v8a"
+    "android-arm" -> "armeabi-v7a"
+    "android-x64" -> "x86_64"
+    else -> null
+}
+if (targetAbi != null) {
+    gradle.afterProject {
+        if (project.name.startsWith("multistockfish")) {
+            extensions.findByType(com.android.build.gradle.LibraryExtension::class.java)?.apply {
+                defaultConfig.ndk.abiFilters.clear()
+                defaultConfig.ndk.abiFilters.add(targetAbi)
+            }
+        }
+    }
+}
+
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }

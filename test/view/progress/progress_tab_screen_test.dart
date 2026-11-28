@@ -9,6 +9,6 @@ void main() {
     await tester.pumpWidget(app);
     await tester.pump();
 
-    expect(find.textContaining('Sign in to see your ratings'), findsOneWidget);
+    expect(find.textContaining('Sign in to see your level'), findsOneWidget);
   });
 }

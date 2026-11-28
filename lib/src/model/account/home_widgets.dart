@@ -1,3 +1,4 @@
+import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:lichess_mobile/l10n/l10n.dart';
 
 /// Enum representing the editable widgets on the home screen.
@@ -14,18 +15,62 @@ enum HomeEditableWidget(
   blogCarousel(false),
   quickPairing(false),
   featuredTournaments(false),
-  recentGames(false);
+  recentGames(false),
+
+  /// Knightly: games today, streak, level, this week's study and analysis time.
+  today(false),
+
+  /// Knightly: today's training (puzzle, game, review, study).
+  dailyTraining(false),
+
+  /// Lichess's puzzle of the day.
+  dailyPuzzle(false),
+
+  /// The bookmarked studies.
+  bookmarkedStudies(false);
+
+  /// The widgets the user orders on the phone's Home, in their default order.
+  static const defaultOrder = IListConst<HomeEditableWidget>([
+    today,
+    dailyTraining,
+    quickPairing,
+    dailyPuzzle,
+    ongoingGames,
+    bookmarkedStudies,
+    friends,
+    recentGames,
+    blogCarousel,
+  ]);
 
   String label(AppLocalizations l10n) => switch (this) {
     // not shown in the UI, so no need to localize
-    HomeEditableWidget.ongoingGames => 'Ongoing Games',
+    HomeEditableWidget.ongoingGames => 'Ongoing games',
     HomeEditableWidget.hello => l10n.mobileHello,
     // not shown in the UI, so no need to localize
     HomeEditableWidget.perfCards => 'Performance Cards',
-    HomeEditableWidget.friends => l10n.friends,
+    HomeEditableWidget.friends => 'Friends online',
     HomeEditableWidget.quickPairing => l10n.quickPairing,
     HomeEditableWidget.featuredTournaments => l10n.openTournaments,
     HomeEditableWidget.recentGames => l10n.recentGames,
     HomeEditableWidget.blogCarousel => l10n.blog,
+    HomeEditableWidget.today => 'Today',
+    HomeEditableWidget.dailyTraining => "Today's training",
+    HomeEditableWidget.dailyPuzzle => l10n.puzzlePuzzleOfTheDay,
+    HomeEditableWidget.bookmarkedStudies => 'Bookmarked studies',
+  };
+
+  /// What the widget shows, under its name in the customize screen.
+  String get description => switch (this) {
+    HomeEditableWidget.today => 'Games, streak, level, this week',
+    HomeEditableWidget.dailyTraining => 'Puzzle, game, review, study',
+    HomeEditableWidget.quickPairing => 'Rapid and Classical seeks',
+    HomeEditableWidget.dailyPuzzle => "Lichess's daily puzzle",
+    HomeEditableWidget.ongoingGames => 'Live and correspondence',
+    HomeEditableWidget.bookmarkedStudies => 'Your saved lichess studies',
+    HomeEditableWidget.friends => 'Watch or challenge',
+    HomeEditableWidget.recentGames => 'Your last finished games',
+    HomeEditableWidget.blogCarousel => 'Lichess blog posts',
+    HomeEditableWidget.featuredTournaments => 'Featured lichess arenas',
+    HomeEditableWidget.hello || HomeEditableWidget.perfCards => '',
   };
 }

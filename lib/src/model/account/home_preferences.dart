@@ -43,6 +43,21 @@ class HomePreferences() extends Notifier<HomePrefs> with SessionPreferencesStora
     return save(newState);
   }
 
+  /// Moves the widget at [oldIndex] of [visible] (the widgets shown on Home, in order) to
+  /// [newIndex] (its index once moved).
+  Future<void> reorder(IList<HomeEditableWidget> visible, int oldIndex, int newIndex) {
+    final moved = visible[oldIndex];
+    final reordered = visible.removeAt(oldIndex).insert(newIndex, moved);
+    // The hidden widgets keep their place after the visible ones.
+    final hidden = state.orderedWidgets.where((w) => !visible.contains(w));
+    return save(state.copyWith(order: reordered.addAll(hidden)));
+  }
+
+  /// Back to the default order, and the default widgets shown.
+  Future<void> resetOrder() {
+    return save(state.copyWith(order: const IListConst([]), disabledWidgets: _defaultList));
+  }
+
   Future<void> setTimeControlConfig({
     required IList<TimeIncrement> disabledTimeControls,
     required bool customButtonEnabled,
@@ -70,6 +85,10 @@ sealed class HomePrefs with _$HomePrefs implements Serializable {
     @_TimeIncrementIListConverter()
     IList<TimeIncrement> disabledTimeControls,
     @Default(true) bool customButtonEnabled,
+
+    /// The order of the widgets on Home; empty for the default order
+    /// ([HomeEditableWidget.defaultOrder]).
+    @Default(IListConst<HomeEditableWidget>([])) IList<HomeEditableWidget> order,
   }) = _HomePrefs;
 
   static const defaults = HomePrefs(disabledWidgets: _defaultList);
@@ -83,7 +102,20 @@ sealed class HomePrefs with _$HomePrefs implements Serializable {
   }
 }
 
-const _defaultList = IListConst<HomeEditableWidget>([HomeEditableWidget.quickPairing]);
+const _defaultList = IListConst<HomeEditableWidget>([HomeEditableWidget.blogCarousel]);
+
+extension HomePrefsOrder on HomePrefs {
+  /// The widgets of the phone's Home in the user's order, shown or not; the ones added since the
+  /// order was saved come last.
+  IList<HomeEditableWidget> get orderedWidgets {
+    final saved = order.where(HomeEditableWidget.defaultOrder.contains);
+    return [...saved, ...HomeEditableWidget.defaultOrder.where((w) => !order.contains(w))].lock;
+  }
+
+  /// Whether [widget] is shown on Home.
+  bool isShown(HomeEditableWidget widget) =>
+      widget.alwaysEnabled || !disabledWidgets.contains(widget);
+}
 
 class const _TimeIncrementIListConverter()
     implements JsonConverter<IList<TimeIncrement>, List<dynamic>> {

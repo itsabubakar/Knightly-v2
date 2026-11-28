@@ -37,7 +37,12 @@ const kTestSurfaces = [
 /// iPhone 14 screen size.
 const kTestSurfaceSize = Size(_kTestScreenWidth, _kTestScreenHeight);
 
-const kPlatformVariant = TargetPlatformVariant({TargetPlatform.android, TargetPlatform.iOS});
+/// The platforms the platform tests run on: Knightly ships on Android only, so not iOS (add
+/// `TargetPlatform.iOS` back, and set [kSkipIOSTests] to false, to test iOS again).
+const kPlatformVariant = TargetPlatformVariant({TargetPlatform.android});
+
+/// Whether the iOS-only tests are skipped (Knightly ships on Android only).
+const kSkipIOSTests = true;
 
 /// Checks that the bottom bar of a screen with an analysis layout floats over its tab view on iOS,
 /// with thick glass buttons over the blurred bottom edge of the tab view.

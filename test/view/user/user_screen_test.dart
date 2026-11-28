@@ -2,10 +2,12 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
+import 'package:lichess_mobile/src/model/account/account_preferences.dart';
 import 'package:lichess_mobile/src/model/common/id.dart';
 import 'package:lichess_mobile/src/model/user/user.dart';
 import 'package:lichess_mobile/src/network/http.dart';
 import 'package:lichess_mobile/src/view/user/user_screen.dart';
+import 'package:lichess_mobile/src/widgets/stat_strip.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../model/auth/fake_auth_storage.dart';
@@ -74,13 +76,57 @@ void main() {
       // wait for recent games and activity
       await tester.pump(const Duration(milliseconds: 50));
 
-      // below the profile, stats and perf cards
+      // The ratings, stats and activity: behind "Rating history and stats", under the games.
       await tester.scrollUntilVisible(
-        find.text('Activity').hitTestable(),
+        find.text('Rating history and stats').hitTestable(),
         300,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.tap(find.text('Rating history and stats'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Activity').hitTestable(),
+        300,
+        // The stats screen's list (the rating cards scroll sideways).
+        scrollable: find
+            .byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down)
+            .last,
+      );
       expect(find.text('Activity'), findsOneWidget);
+    }, variant: kPlatformVariant);
+
+    Future<void> pumpWithRatings(WidgetTester tester, ShowRatings showRatings) async {
+      final app = await makeTestProviderScopeApp(
+        tester,
+        home: const UserScreen(user: testUser),
+        overrides: {
+          showRatingsPrefProvider: showRatingsPrefProvider.overrideWith((ref) => showRatings),
+          lichessClientProvider: lichessClientProvider.overrideWith(
+            (ref) => LichessClient(client, ref),
+          ),
+        },
+      );
+      await tester.pumpWidget(app);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    Finder inStrip(Finder finder) => find.descendant(of: find.byType(StatStrip), matching: finder);
+
+    testWidgets('the header: the ratings by time control and the hours played', (
+      WidgetTester tester,
+    ) async {
+      await pumpWithRatings(tester, ShowRatings.yes);
+      expect(inStrip(find.text('1512')), findsOneWidget);
+      expect(find.textContaining('h played ·'), findsOneWidget);
+    }, variant: kPlatformVariant);
+
+    testWidgets('the header with ratings hidden: games and hours instead', (
+      WidgetTester tester,
+    ) async {
+      await pumpWithRatings(tester, ShowRatings.no);
+      expect(inStrip(find.text('1512')), findsNothing);
+      expect(inStrip(find.text('h played')), findsOneWidget);
     }, variant: kPlatformVariant);
 
     testWidgets('Challenge action is hidden when canChallenge is null (own profile case)', (

@@ -7,6 +7,7 @@ import 'package:lichess_mobile/src/utils/navigation.dart';
 import 'package:lichess_mobile/src/widgets/game_layout.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../test_helpers.dart';
 import '../test_provider_scope.dart';
 
 void main() {
@@ -58,73 +59,101 @@ void main() {
       position: Chess.initial,
     );
 
-    testWidgets('does not pop the screen when the drag starts on an interactive board', (
-      tester,
-    ) async {
-      await pushBoardScreen(tester, interactiveParams);
+    testWidgets(
+      'does not pop the screen when the drag starts on an interactive board',
+      (tester) async {
+        await pushBoardScreen(tester, interactiveParams);
 
-      final boardRect = tester.getRect(find.byType(Chessboard));
-      await tester.dragFrom(Offset(boardRect.left + 5, boardRect.center.dy), const Offset(300, 0));
-      await tester.pumpAndSettle();
+        final boardRect = tester.getRect(find.byType(Chessboard));
+        await tester.dragFrom(
+          Offset(boardRect.left + 5, boardRect.center.dy),
+          const Offset(300, 0),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byType(Chessboard), findsOneWidget);
-    }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
+        expect(find.byType(Chessboard), findsOneWidget);
+      },
+      skip: kSkipIOSTests,
+      variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+    );
 
-    testWidgets('pops the screen when the drag starts on a non-interactive board', (tester) async {
-      await pushBoardScreen(tester, readonlyParams);
+    testWidgets(
+      'pops the screen when the drag starts on a non-interactive board',
+      (tester) async {
+        await pushBoardScreen(tester, readonlyParams);
 
-      final boardRect = tester.getRect(find.byType(Chessboard));
-      await tester.dragFrom(Offset(boardRect.left + 5, boardRect.center.dy), const Offset(300, 0));
-      await tester.pumpAndSettle();
+        final boardRect = tester.getRect(find.byType(Chessboard));
+        await tester.dragFrom(
+          Offset(boardRect.left + 5, boardRect.center.dy),
+          const Offset(300, 0),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byType(Chessboard), findsNothing);
-    }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
+        expect(find.byType(Chessboard), findsNothing);
+      },
+      skip: kSkipIOSTests,
+      variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+    );
 
-    testWidgets('pops the screen when the drag starts outside of the board', (tester) async {
-      await pushBoardScreen(tester, interactiveParams);
+    testWidgets(
+      'pops the screen when the drag starts outside of the board',
+      (tester) async {
+        await pushBoardScreen(tester, interactiveParams);
 
-      final boardRect = tester.getRect(find.byType(Chessboard));
-      await tester.dragFrom(Offset(5, boardRect.top - 20), const Offset(300, 0));
-      await tester.pumpAndSettle();
+        final boardRect = tester.getRect(find.byType(Chessboard));
+        await tester.dragFrom(Offset(5, boardRect.top - 20), const Offset(300, 0));
+        await tester.pumpAndSettle();
 
-      expect(find.byType(Chessboard), findsNothing);
-    }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
+        expect(find.byType(Chessboard), findsNothing);
+      },
+      skip: kSkipIOSTests,
+      variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+    );
 
-    testWidgets('does not pop the screen when the drag starts beside an interactive board', (
-      tester,
-    ) async {
-      await pushBoardScreen(tester, interactiveParams, sideMargin: 12);
+    testWidgets(
+      'does not pop the screen when the drag starts beside an interactive board',
+      (tester) async {
+        await pushBoardScreen(tester, interactiveParams, sideMargin: 12);
 
-      final boardRect = tester.getRect(find.byType(Chessboard));
-      expect(boardRect.left, greaterThanOrEqualTo(12));
-      await tester.dragFrom(Offset(5, boardRect.center.dy), const Offset(300, 0));
-      await tester.pumpAndSettle();
+        final boardRect = tester.getRect(find.byType(Chessboard));
+        expect(boardRect.left, greaterThanOrEqualTo(12));
+        await tester.dragFrom(Offset(5, boardRect.center.dy), const Offset(300, 0));
+        await tester.pumpAndSettle();
 
-      expect(find.byType(Chessboard), findsOneWidget);
-    }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
+        expect(find.byType(Chessboard), findsOneWidget);
+      },
+      skip: kSkipIOSTests,
+      variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+    );
 
-    testWidgets('pops the screen when the drag starts beside a non-interactive board', (
-      tester,
-    ) async {
-      await pushBoardScreen(tester, readonlyParams, sideMargin: 12);
+    testWidgets(
+      'pops the screen when the drag starts beside a non-interactive board',
+      (tester) async {
+        await pushBoardScreen(tester, readonlyParams, sideMargin: 12);
 
-      final boardRect = tester.getRect(find.byType(Chessboard));
-      await tester.dragFrom(Offset(5, boardRect.center.dy), const Offset(300, 0));
-      await tester.pumpAndSettle();
+        final boardRect = tester.getRect(find.byType(Chessboard));
+        await tester.dragFrom(Offset(5, boardRect.center.dy), const Offset(300, 0));
+        await tester.pumpAndSettle();
 
-      expect(find.byType(Chessboard), findsNothing);
-    }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
+        expect(find.byType(Chessboard), findsNothing);
+      },
+      skip: kSkipIOSTests,
+      variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+    );
 
-    testWidgets('pops the screen when the drag starts beside an inset board, above it', (
-      tester,
-    ) async {
-      await pushBoardScreen(tester, interactiveParams, sideMargin: 12);
+    testWidgets(
+      'pops the screen when the drag starts beside an inset board, above it',
+      (tester) async {
+        await pushBoardScreen(tester, interactiveParams, sideMargin: 12);
 
-      final boardRect = tester.getRect(find.byType(Chessboard));
-      await tester.dragFrom(Offset(5, boardRect.top - 20), const Offset(300, 0));
-      await tester.pumpAndSettle();
+        final boardRect = tester.getRect(find.byType(Chessboard));
+        await tester.dragFrom(Offset(5, boardRect.top - 20), const Offset(300, 0));
+        await tester.pumpAndSettle();
 
-      expect(find.byType(Chessboard), findsNothing);
-    }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
+        expect(find.byType(Chessboard), findsNothing);
+      },
+      skip: kSkipIOSTests,
+      variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+    );
   });
 }

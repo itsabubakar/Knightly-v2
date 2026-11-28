@@ -3,6 +3,7 @@ import 'package:lichess_mobile/src/constants.dart';
 import 'package:lichess_mobile/src/model/account/account_preferences.dart';
 import 'package:lichess_mobile/src/model/user/user.dart';
 import 'package:lichess_mobile/src/network/http.dart';
+import 'package:lichess_mobile/src/styles/knightly_theme.dart';
 import 'package:lichess_mobile/src/styles/lichess_icons.dart';
 import 'package:lichess_mobile/src/styles/styles.dart';
 import 'package:lichess_mobile/src/utils/http_network_image.dart';
@@ -349,6 +350,25 @@ class _AccountAvatarState() extends ConsumerState<AccountAvatar> {
 
   @override
   Widget build(BuildContext context) {
+    // Knightly (Minimal Mono, Android): black and white, the initial in the serif on ink.
+    if (Theme.of(context).platform != TargetPlatform.iOS) {
+      final scheme = ColorScheme.of(context);
+      final name = widget.account.username;
+      return CircleAvatar(
+        radius: widget.radius,
+        backgroundColor: scheme.onSurface,
+        foregroundColor: scheme.surface,
+        child: Text(
+          name.isEmpty ? '?' : name.characters.first.toUpperCase(),
+          style: TextStyle(
+            fontFamily: Mono.serif,
+            fontSize: widget.radius * 0.95,
+            height: 1.0,
+            color: scheme.surface,
+          ),
+        ),
+      );
+    }
     final client = ref.watch(imageClientProvider);
     final flair = widget.account.flair;
     final showFlair = flair != null && !_errorLoadingFlair;

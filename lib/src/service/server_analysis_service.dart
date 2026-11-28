@@ -18,7 +18,6 @@ import 'package:lichess_mobile/src/model/game/game_repository.dart';
 import 'package:lichess_mobile/src/model/game/game_socket_events.dart';
 import 'package:lichess_mobile/src/model/local_analysis/local_analysis.dart';
 import 'package:lichess_mobile/src/model/local_analysis/local_analysis_runner.dart';
-import 'package:lichess_mobile/src/model/training/mistake_puzzles.dart';
 import 'package:lichess_mobile/src/network/http.dart';
 import 'package:lichess_mobile/src/network/socket.dart';
 import 'package:logging/logging.dart';
@@ -91,6 +90,12 @@ class ServerAnalysisService(final Ref ref) {
   /// The last analysis progress event received from the server.
   ValueListenable<(ServerAnalysisSource, ServerEvalEvent)?> get lastAnalysisEvent =>
       _analysisProgress;
+
+  final _localDepth = ValueNotifier<(ServerAnalysisSource, bool)?>(null);
+
+  /// The game whose analysis Knightly last showed (made on the phone), and whether it's the deep
+  /// one: the quick one offers to go deeper.
+  ValueListenable<(ServerAnalysisSource, bool)?> get localAnalysisDepth => _localDepth;
 
   SocketClient? _socketClient;
 
@@ -209,7 +214,8 @@ class ServerAnalysisService(final Ref ref) {
     });
   }
 
-  /// Shows the analysis Knightly saved for [gameId], if any, and finishes its deep pass if it didn't.
+  /// Shows the analysis Knightly saved for [gameId], if any (quick or deep: a quick one isn't made
+  /// deeper on its own, see [requestDeepAnalysis]).
   Future<void> restoreLocalAnalysis(GameId gameId) async {
     if (!ref.read(useBoardApiProvider) || _localGameId == gameId) return;
     final db = await ref.read(knightlyDatabaseProvider.future);
@@ -217,10 +223,18 @@ class ServerAnalysisService(final Ref ref) {
     await _requestLocalAnalysis(gameId);
   }
 
+  /// Makes Knightly's analysis of the game of [source] deeper: it refines the quick one (about a
+  /// second a position), and the deep one replaces it.
+  Future<void> requestDeepAnalysis(ServerAnalysisSource source) async {
+    if (source case _GameServerAnalysisSource(:final gameId)) {
+      await _requestLocalAnalysis(gameId, deep: true);
+    }
+  }
+
   /// Knightly's computer analysis of [gameId], made on the phone: a quick pass shows the
-  /// judgements within seconds, then a deep one refines them in the background. Each step is sent
-  /// as lichess's server analysis progress is, and the analysis is saved.
-  Future<void> _requestLocalAnalysis(GameId gameId) async {
+  /// judgements within seconds; the deep one, which refines them, runs when asked for ([deep]).
+  /// Each step is sent as lichess's server analysis progress is, and the analysis is saved.
+  Future<void> _requestLocalAnalysis(GameId gameId, {bool deep = false}) async {
     if (_localGameId == gameId) return;
     _cancelAnalysis();
     final source = ServerAnalysisSource.game(gameId: gameId);
@@ -254,8 +268,12 @@ class ServerAnalysisService(final Ref ref) {
       if (lastEmit == null || DateTime.now().difference(lastEmit!) >= every) emit(evals);
     };
 
-    if (saved != null) emit(saved.evals);
-    if (saved != null && saved.deep) return;
+    if (saved != null) {
+      emit(saved.evals);
+      _localDepth.value = (source, saved.deep);
+      // Deep already, or only shown: nothing to run.
+      if (saved.deep || !deep) return;
+    }
 
     final runner = LocalAnalysisRunner(
       ref: ref,
@@ -278,17 +296,19 @@ class ServerAnalysisService(final Ref ref) {
           if (evals == null) return;
           emit(evals);
           await saveLocalAnalysis(db, gameId, evals, deep: false);
+          _localDepth.value = (source, false);
+          // The deep pass when asked for.
+          if (!deep) return;
         }
-        final deep = await runner.run(
+        final deepEvals = await runner.run(
           kDeepAnalysisTime,
           previous: evals,
           onProgress: throttled(kDeepAnalysisUpdates),
         );
-        if (deep == null) return;
-        emit(deep);
-        await saveLocalAnalysis(db, gameId, deep, deep: true);
-        // The user's mistakes in it become puzzles.
-        unawaited(ref.read(mistakePuzzleServiceProvider).scanGame(gameId, evals: deep));
+        if (deepEvals == null) return;
+        emit(deepEvals);
+        await saveLocalAnalysis(db, gameId, deepEvals, deep: true);
+        _localDepth.value = (source, true);
       } catch (e, st) {
         _logger.warning('Could not analyse $gameId', e, st);
       } finally {
@@ -402,6 +422,33 @@ class ServerAnalysisService(final Ref ref) {
         mergeOngoingAnalysis(n1.childById(UciCharPair.fromUci(uci))!, n2child);
       }
     }
+  }
+}
+
+/// Whether Knightly's analysis of [source] shown is the deep one (null when it isn't Knightly's).
+final localAnalysisIsDeepProvider = NotifierProvider.autoDispose
+    .family<LocalAnalysisIsDeep, bool?, ServerAnalysisSource>(
+      LocalAnalysisIsDeep.new,
+      name: 'LocalAnalysisIsDeepProvider',
+    );
+
+class LocalAnalysisIsDeep(final ServerAnalysisSource source) extends Notifier<bool?> {
+  @override
+  bool? build() {
+    final listenable = ref.watch(serverAnalysisServiceProvider).localAnalysisDepth;
+    listenable.addListener(_listener);
+    ref.onDispose(() => listenable.removeListener(_listener));
+    return _read();
+  }
+
+  bool? _read() {
+    final value = ref.read(serverAnalysisServiceProvider).localAnalysisDepth.value;
+    return value != null && value.$1 == source ? value.$2 : null;
+  }
+
+  void _listener() {
+    final next = _read();
+    if (state != next) state = next;
   }
 }
 

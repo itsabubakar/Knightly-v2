@@ -89,7 +89,7 @@ class const AchievementBadge(final AchievementProgress progress, {super.key})
               height: 44,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: isEarned ? Flare.orange : scheme.surfaceContainerHighest,
+                color: isEarned ? Mono.cobalt : scheme.surfaceContainerHighest,
               ),
               child: Icon(
                 achievementIcon(achievement.category),

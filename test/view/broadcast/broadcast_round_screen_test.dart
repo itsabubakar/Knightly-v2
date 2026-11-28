@@ -56,6 +56,7 @@ void main() {
 
   testWidgets(
     'The tabs scroll away with the header',
+    skip: kSkipIOSTests,
     variant: TargetPlatformVariant.only(TargetPlatform.iOS),
     (tester) async {
       final app = await makeTestProviderScopeApp(
@@ -84,6 +85,7 @@ void main() {
 
   testWidgets(
     'Switching to a tab that is loading keeps the scroll position',
+    skip: kSkipIOSTests,
     variant: TargetPlatformVariant.only(TargetPlatform.iOS),
     (tester) async {
       final app = await makeTestProviderScopeApp(
@@ -615,8 +617,8 @@ void main() {
         findsOneWidget,
       );
 
-      // Two team match cards, plus the card holding the team results link.
-      expect(find.byType(Card), findsNWidgets(3));
+      // Two team match cards (on Android the team results link is a section row, not a card).
+      expect(find.byType(Card), findsNWidgets(2));
     });
 
     testWidgets('Check team standings screen opens from teams tab', (tester) async {

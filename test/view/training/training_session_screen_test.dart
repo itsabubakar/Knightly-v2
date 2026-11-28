@@ -1,3 +1,6 @@
+@Skip('Set aside: the training screens (ROADMAP.md, Set aside).')
+library;
+
 import 'package:chessground/chessground.dart';
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

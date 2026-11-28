@@ -1,8 +1,14 @@
+import 'package:collection/collection.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:dartchess/dartchess.dart';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lichess_mobile/src/model/account/account_preferences.dart';
+import 'package:lichess_mobile/src/model/account/account_repository.dart';
 import 'package:lichess_mobile/src/model/auth/auth_controller.dart';
+import 'package:lichess_mobile/src/model/common/perf.dart';
+import 'package:lichess_mobile/src/model/daily_training/daily_training.dart';
+import 'package:lichess_mobile/src/model/progression/progression.dart';
 import 'package:lichess_mobile/src/model/puzzle/puzzle.dart';
 import 'package:lichess_mobile/src/model/puzzle/puzzle_angle.dart';
 import 'package:lichess_mobile/src/model/puzzle/puzzle_providers.dart';
@@ -10,6 +16,7 @@ import 'package:lichess_mobile/src/model/puzzle/puzzle_theme.dart';
 import 'package:lichess_mobile/src/model/puzzle/streak_storage.dart';
 import 'package:lichess_mobile/src/network/connectivity.dart';
 import 'package:lichess_mobile/src/service/puzzle_service.dart';
+import 'package:lichess_mobile/src/styles/knightly_theme.dart';
 import 'package:lichess_mobile/src/styles/lichess_icons.dart';
 import 'package:lichess_mobile/src/styles/puzzle_icons.dart';
 import 'package:lichess_mobile/src/styles/styles.dart';
@@ -172,16 +179,13 @@ Widget _buildMainListItem(
 ) {
   switch (index) {
     case 0:
-      return const _PuzzleMenu();
+      return const _PuzzleHeadline();
     case 1:
-      return const LearnMenu();
+      return const Padding(padding: Styles.bodySectionPadding, child: DailyPuzzle());
     case 2:
-      return Padding(
-        padding: Styles.horizontalBodyPadding,
-        child: Text(context.l10n.puzzleDesc, style: Styles.sectionTitle),
-      );
+      return const _PuzzleMenu();
     case 3:
-      return const DailyPuzzle();
+      return const LearnMenu();
     case 4:
       return PuzzleAnglePreview(
         angle: const PuzzleTheme(PuzzleThemeKey.mix),
@@ -373,68 +377,130 @@ class const PuzzleHistoryWidget({final bool showHeader = true}) extends Consumer
   }
 }
 
-TextStyle _puzzlePreviewSubtitleStyle(BuildContext context) {
-  return TextStyle(
-    fontSize: 14.0,
-    color: DefaultTextStyle.of(context).style.color?.withValues(alpha: 0.6),
-  );
+/// A widget that displays the daily puzzle.
+/// The top of Train: the puzzle rating in large serif (with ratings hidden: the puzzles solved).
+class const _PuzzleHeadline() extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ColorScheme.of(context);
+    final rating = ref.watch(accountProvider).value?.perfs[Perf.puzzle];
+    final showRatings = switch (ref.watch(showRatingsPrefProvider)) {
+      AsyncData(:final value) => value != ShowRatings.no,
+      _ => false,
+    };
+    final solved = ref.watch(progressionProvider).value?.puzzlesSolved;
+    final (value, label) = showRatings && rating != null
+        ? ('${rating.rating}', 'puzzle rating')
+        : solved != null
+        ? ('$solved', 'puzzles solved')
+        : (null, null);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16.0, 8.0, 16.0, 0.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'PUZZLES',
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.6,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          if (value != null)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontFamily: Mono.serif,
+                    fontSize: 44,
+                    height: 1.1,
+                    color: scheme.onSurface,
+                  ),
+                ),
+                const SizedBox(width: 8.0),
+                Text(label!, style: TextStyle(color: scheme.onSurfaceVariant)),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
 }
 
-/// A widget that displays the daily puzzle.
+/// Lichess's puzzle of the day: the position, whose move it is, whether it's solved, and Solve.
 class const DailyPuzzle({super.key}) extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isOnline = ref.watch(isDeviceOnlineProvider);
     final puzzle = ref.watch(dailyPuzzleProvider);
+    // Solved today: checked by Today's training (lichess's puzzle activity).
+    final isSolved =
+        ref
+            .watch(dailyTrainingProvider)
+            .value
+            ?.firstWhereOrNull((task) => task.task == DailyTask.puzzle)
+            ?.isDone ??
+        false;
 
     return puzzle.when(
       data: (data) {
         final preview = PuzzlePreview.fromPuzzle(data);
-        return SmallBoardPreview(
-          orientation: preview.orientation,
-          fen: preview.initialFen,
-          lastMove: preview.initialMove,
-          description: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
+        final scheme = ColorScheme.of(context);
+        void open() {
+          if (!context.mounted) return;
+          Navigator.of(context).pushHidingTabBar(
+            PuzzleScreen.buildRoute(angle: const PuzzleTheme(PuzzleThemeKey.mix), puzzle: data),
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ListSectionHeader(
+              title: Text(context.l10n.puzzlePuzzleOfTheDay),
+              trailing: Text('Rating ${data.puzzle.rating}'),
+            ),
+            SmallBoardPreview(
+              padding: const EdgeInsets.symmetric(vertical: 10.0),
+              orientation: preview.orientation,
+              fen: preview.initialFen,
+              lastMove: preview.initialMove,
+              description: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(context.l10n.puzzlePuzzleOfTheDay, style: Styles.boardPreviewTitle),
                   Text(
-                    context.l10n.puzzlePlayedXTimes(data.puzzle.plays).localizeNumbers(),
-                    style: _puzzlePreviewSubtitleStyle(context),
+                    data.puzzle.sideToMove == Side.white
+                        ? context.l10n.whitePlays
+                        : context.l10n.blackPlays,
+                    style: TextTheme.of(context).headlineSmall?.copyWith(height: 1.1),
                   ),
-                ],
-              ),
-              Row(
-                children: [
-                  Icon(
-                    Icons.today,
-                    size: 32,
-                    color: context.lichessColors.brag.withValues(alpha: 0.7),
+                  const SizedBox(height: 4.0),
+                  Text(
+                    isSolved
+                        ? 'Solved'
+                        : context.l10n.puzzlePlayedXTimes(data.puzzle.plays).localizeNumbers(),
+                    style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      data.puzzle.sideToMove == Side.white
-                          ? context.l10n.whitePlays
-                          : context.l10n.blackPlays,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: textShade(context, 0.8)),
+                  const SizedBox(height: 10.0),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(72, 36),
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
                     ),
+                    onPressed: open,
+                    child: Text(isSolved ? 'See again' : 'Solve'),
                   ),
                 ],
               ),
-            ],
-          ),
-          onTap: () {
-            if (!context.mounted) return;
-            Navigator.of(context).pushHidingTabBar(
-              PuzzleScreen.buildRoute(angle: const PuzzleTheme(PuzzleThemeKey.mix), puzzle: data),
-            );
-          },
+              onTap: open,
+            ),
+          ],
         );
       },
       loading: () => isOnline

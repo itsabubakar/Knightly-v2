@@ -64,11 +64,19 @@ void main() {
       expect(frameMaterial.color!.a, 1.0);
     }
 
-    // The section card is opaque.
-    final cardMaterial = tester.widget<Material>(
-      find.descendant(of: find.byType(ListSection), matching: find.byType(Material)).first,
-    );
-    expect(cardMaterial.color!.a, 1.0);
+    if (isIOS) {
+      // The section card is opaque.
+      final cardMaterial = tester.widget<Material>(
+        find.descendant(of: find.byType(ListSection), matching: find.byType(Material)).first,
+      );
+      expect(cardMaterial.color!.a, 1.0);
+    } else {
+      // Android sections have no card: their rows lie on the sheet, which is opaque.
+      final sheetMaterial = tester.widget<Material>(
+        find.ancestor(of: find.byType(ListSection), matching: find.byType(Material)).last,
+      );
+      expect(sheetMaterial.color!.a, 1.0);
+    }
   });
 
   testWidgets('shows an expandable sheet', variant: kPlatformVariant, (tester) async {

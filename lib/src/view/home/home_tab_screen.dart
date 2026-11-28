@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/experimental/mutation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:lichess_mobile/src/binding/binding.dart';
 import 'package:lichess_mobile/src/model/account/account_repository.dart';
 import 'package:lichess_mobile/src/model/account/home_preferences.dart';
@@ -21,6 +21,7 @@ import 'package:lichess_mobile/src/model/progression/progression.dart';
 import 'package:lichess_mobile/src/model/relation/following_user.dart';
 import 'package:lichess_mobile/src/model/user/user.dart';
 import 'package:lichess_mobile/src/network/connectivity.dart';
+import 'package:lichess_mobile/src/styles/knightly_theme.dart';
 import 'package:lichess_mobile/src/styles/lichess_icons.dart';
 import 'package:lichess_mobile/src/styles/styles.dart';
 import 'package:lichess_mobile/src/tab_navigation.dart';
@@ -34,19 +35,18 @@ import 'package:lichess_mobile/src/view/account/profile_screen.dart';
 import 'package:lichess_mobile/src/view/auth/sign_in_error.dart';
 import 'package:lichess_mobile/src/view/auth/sign_in_options.dart';
 import 'package:lichess_mobile/src/view/correspondence/offline_correspondence_game_screen.dart';
-import 'package:lichess_mobile/src/view/game/game_screen.dart';
-import 'package:lichess_mobile/src/view/game/game_screen_providers.dart';
 import 'package:lichess_mobile/src/view/game/offline_correspondence_games_screen.dart';
 import 'package:lichess_mobile/src/view/home/blog_carousel.dart';
+import 'package:lichess_mobile/src/view/home/daily_training_card.dart';
 import 'package:lichess_mobile/src/view/home/following_carousel.dart';
-import 'package:lichess_mobile/src/view/home/games_carousel.dart';
 import 'package:lichess_mobile/src/view/home/today_card.dart';
 import 'package:lichess_mobile/src/view/play/ongoing_games_screen.dart';
 import 'package:lichess_mobile/src/view/play/play_menu.dart';
 import 'package:lichess_mobile/src/view/play/quick_game_matrix.dart';
 import 'package:lichess_mobile/src/view/progress/celebration_dialog.dart';
+import 'package:lichess_mobile/src/view/progress/monthly_report_screen.dart';
+import 'package:lichess_mobile/src/view/puzzle/puzzle_tab_screen.dart' show DailyPuzzle;
 import 'package:lichess_mobile/src/view/study/study_bookmarks_view.dart';
-import 'package:lichess_mobile/src/view/training/training_home_card.dart';
 import 'package:lichess_mobile/src/view/user/challenge_requests_screen.dart';
 import 'package:lichess_mobile/src/view/user/recent_games.dart';
 import 'package:lichess_mobile/src/widgets/buttons.dart';
@@ -74,24 +74,6 @@ class const HomeTabScreen({super.key, final bool editModeEnabled = false})
 
   @override
   ConsumerState<HomeTabScreen> createState() => _HomeScreenState();
-}
-
-class const _IsEditingHome({required super.child, required final bool isEditingWidgets})
-    extends InheritedWidget {
-  @override
-  bool updateShouldNotify(_IsEditingHome oldWidget) {
-    return isEditingWidgets != oldWidget.isEditingWidgets;
-  }
-
-  static _IsEditingHome? maybeOf(BuildContext context) {
-    return context.dependOnInheritedWidgetOfExactType<_IsEditingHome>();
-  }
-
-  @override
-  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
-    super.debugFillProperties(properties);
-    properties.add(DiagnosticsProperty<bool>('isEditingWidgets', isEditingWidgets));
-  }
 }
 
 const String kHideHomeWidgetCustomizationTip = 'app_hide_home_widget_customization_tip';
@@ -260,18 +242,16 @@ class _HomeScreenState() extends ConsumerState<HomeTabScreen> {
                     child: TodayCard(recentGames: recentGames),
                   ),
                 if (authUser != null && !widget.editModeEnabled)
-                  const Padding(padding: Styles.bodySectionPadding, child: TrainingHomeCard()),
+                  const Padding(padding: Styles.bodySectionPadding, child: DailyTrainingCard()),
+                // Knightly: lichess's puzzle of the day, on Home.
+                if (!widget.editModeEnabled)
+                  const Padding(padding: Styles.bodySectionPadding, child: DailyPuzzle()),
                 if (hasServerContent)
                   _EditableWidget(
-                    widget: HomeEditableWidget.perfCards,
-                    shouldShow: authUser != null,
-                    child: const AccountPerfCards(padding: Styles.bodySectionPadding),
+                    widget: HomeEditableWidget.friends,
+                    shouldShow: authUser != null && hasServerContent && hasFollowing,
+                    child: FollowingCarousel(followingAsync),
                   ),
-                _EditableWidget(
-                  widget: HomeEditableWidget.friends,
-                  shouldShow: authUser != null && hasServerContent && hasFollowing,
-                  child: FollowingCarousel(followingAsync),
-                ),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -322,62 +302,59 @@ class _HomeScreenState() extends ConsumerState<HomeTabScreen> {
                         data: (data) => data.isNotEmpty,
                         orElse: () => false,
                       ));
-              // Knightly's dashboard: today, what to continue, then quick play.
+              // Knightly's dashboard: the widgets in the user's order (customize mode).
+              final homePrefs = ref.watch(homePreferencesProvider);
               widgets = [
-                if (!widget.editModeEnabled) ...[const _HomeCustomizationTip()],
+                const _HomeCustomizationTip(),
                 if (showOutage) const ServerOutageDisplay(),
-                if (authUser != null && !widget.editModeEnabled)
-                  Padding(
-                    padding: Styles.bodySectionPadding,
-                    child: TodayCard(recentGames: recentGames),
-                  ),
-                _EditableWidget(
-                  widget: HomeEditableWidget.ongoingGames,
-                  shouldShow: hasOngoingGames,
-                  child: hasServerContent
-                      ? _OngoingGamesCarousel(ongoingGames, maxGamesToShow: 20)
-                      : _OfflineCorrespondenceCarousel(offlineCorresGames, maxGamesToShow: 20),
-                ),
-                if (authUser != null && !widget.editModeEnabled)
-                  const Padding(padding: Styles.bodySectionPadding, child: TrainingHomeCard()),
-                _EditableWidget(
-                  widget: HomeEditableWidget.quickPairing,
-                  shouldShow: hasServerContent,
-                  child: const Padding(
-                    padding: Styles.bodySectionPadding,
-                    child: QuickGameMatrix(),
-                  ),
-                ),
-                if (!widget.editModeEnabled) const BookmarkedStudiesSection(),
-                _EditableWidget(
-                  widget: HomeEditableWidget.perfCards,
-                  shouldShow: authUser != null && hasServerContent,
-                  child: const AccountPerfCards(padding: Styles.bodySectionPadding),
-                ),
-                _EditableWidget(
-                  widget: HomeEditableWidget.friends,
-                  shouldShow: authUser != null && hasServerContent && hasFollowing,
-                  child: FollowingCarousel(followingAsync),
-                ),
-                if (_worker != null && !isKidMode)
-                  _EditableWidget(
-                    widget: HomeEditableWidget.blogCarousel,
-                    shouldShow: hasServerContent,
-                    child: _BlogCarouselWidget(blogPosts, _worker!),
-                  ),
-                _EditableWidget(
-                  widget: HomeEditableWidget.recentGames,
-                  shouldShow: true,
-                  child: RecentGamesWidget(
-                    recentGames: recentGames,
-                    nbOfGames: nbOfGames,
-                    user: null,
-                  ),
-                ),
+                // A month's report ready: until it's opened or dismissed.
+                if (authUser != null) const MonthlyReportNotice(),
+                for (final homeWidget in homePrefs.orderedWidgets)
+                  if (homePrefs.isShown(homeWidget))
+                    ?switch (homeWidget) {
+                      .today when authUser != null => Padding(
+                        padding: Styles.bodySectionPadding,
+                        child: TodayCard(recentGames: recentGames),
+                      ),
+                      .dailyTraining when authUser != null => const Padding(
+                        padding: Styles.bodySectionPadding,
+                        child: DailyTrainingCard(),
+                      ),
+                      .quickPairing when hasServerContent => const Padding(
+                        padding: Styles.bodySectionPadding,
+                        child: QuickGameMatrix(),
+                      ),
+                      .dailyPuzzle => const Padding(
+                        padding: Styles.bodySectionPadding,
+                        child: DailyPuzzle(),
+                      ),
+                      .ongoingGames when hasOngoingGames =>
+                        hasServerContent
+                            ? _OngoingGamesList(ongoingGames)
+                            : _OfflineCorrespondenceList(offlineCorresGames),
+                      .bookmarkedStudies => const BookmarkedStudiesSection(),
+                      .friends when authUser != null && hasServerContent && hasFollowing =>
+                        FollowingCarousel(followingAsync),
+                      .recentGames => RecentGamesWidget(
+                        recentGames: recentGames,
+                        nbOfGames: nbOfGames,
+                        user: null,
+                      ),
+                      .blogCarousel when _worker != null && !isKidMode && hasServerContent =>
+                        _BlogCarouselWidget(blogPosts, _worker!),
+                      _ => null,
+                    },
               ];
             }
 
-            final content = ListView(controller: homeScrollController, children: widgets);
+            final content = ListView(
+              controller: homeScrollController,
+              children: [
+                if (Theme.of(context).platform != TargetPlatform.iOS)
+                  _HomeHeadline(authUser?.user, isOnline: isOnline),
+                ...widgets,
+              ],
+            );
 
             return FocusDetector(
               onFocusLost: () {
@@ -392,36 +369,55 @@ class _HomeScreenState() extends ConsumerState<HomeTabScreen> {
                   _refreshData(isOnline: isOnline);
                 }
               },
-              child: _IsEditingHome(
-                isEditingWidgets: widget.editModeEnabled,
-                child: PlatformScaffold(
-                  appBar: widget.editModeEnabled
-                      ? PlatformAppBar(
-                          title: Text(context.l10n.mobileSettingsHomeWidgets),
-                          leading: TextButton(
-                            onPressed: () => Navigator.of(context).pop(),
-                            child: Text(context.l10n.ok),
+              child: PlatformScaffold(
+                appBar: widget.editModeEnabled
+                    ? PlatformAppBar(
+                        title: const Text('Customize Home'),
+                        leading: TextButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          child: Text(context.l10n.ok),
+                        ),
+                        leadingWidth: 80.0,
+                        automaticallyImplyLeading: false,
+                      )
+                    : PlatformAppBar(
+                        // Android (Minimal Mono): the wordmark, the greeting being the page's
+                        // headline. iOS: the greeting, without a name when logged out.
+                        title: Theme.of(context).platform == TargetPlatform.iOS
+                            ? _GreetingWidget(authUser?.user, isOnline: isOnline)
+                            : const Text(
+                                'Knightly',
+                                style: TextStyle(
+                                  fontFamily: Mono.serif,
+                                  fontStyle: FontStyle.italic,
+                                  fontSize: 22,
+                                ),
+                              ),
+                        centerTitle: false,
+                        actions: [
+                          const _ChallengeScreenButton(),
+                          // Customize mode: the order of the widgets and which are shown.
+                          SemanticIconButton(
+                            icon: const Icon(Icons.edit_outlined),
+                            semanticsLabel: 'Customize Home',
+                            onPressed: () => Navigator.of(
+                              context,
+                              rootNavigator: true,
+                            ).push(HomeTabScreen.buildRoute(editModeEnabled: true)),
                           ),
-                          leadingWidth: 80.0,
-                          automaticallyImplyLeading: false,
-                        )
-                      : PlatformAppBar(
-                          // A greeting without a name when logged out.
-                          title: _GreetingWidget(authUser?.user, isOnline: isOnline),
-                          centerTitle: false,
-                          actions: const [_ChallengeScreenButton(), AccountMenuButton()],
-                        ),
-                  body: widget.editModeEnabled
-                      ? content
-                      : HapticRefreshIndicator(
-                          key: _refreshKey,
-                          // Not gated on the connectivity status: the device may be marked
-                          // offline while its network is back, and the responses to these
-                          // requests are what tell the connectivity check to run again.
-                          onRefresh: () => _refreshData(isOnline: true),
-                          child: content,
-                        ),
-                ),
+                          const AccountMenuButton(),
+                        ],
+                      ),
+                body: widget.editModeEnabled
+                    ? const _CustomizeHome()
+                    : HapticRefreshIndicator(
+                        key: _refreshKey,
+                        // Not gated on the connectivity status: the device may be marked
+                        // offline while its network is back, and the responses to these
+                        // requests are what tell the connectivity check to run again.
+                        onRefresh: () => _refreshData(isOnline: true),
+                        child: content,
+                      ),
               ),
             );
           },
@@ -465,19 +461,10 @@ class const _SignInWidget() extends ConsumerWidget {
   }
 }
 
-/// A widget that can be enabled or disabled by the user.
+/// A widget of Home shown unless the user switched it off (customize mode).
 ///
-/// This widget is used to show or hide certain sections of the home screen.
-///
-/// The [homePreferencesProvider] provides a list of enabled widgets.
-///
-/// * The [widget] parameter is the widget that can be enabled or disabled.
-///
-/// * The [shouldShow] parameter is useful when the widget should be shown only
-///   when certain conditions are met. For example, we only want to show the quick
-///   pairing matrix when the user is online.
-///   This parameter is only active when the user is not in edit mode, as we
-///   always want to display the widget in edit mode.
+/// [shouldShow] is false when there's nothing to show (e.g. the quick pairing matrix while
+/// offline).
 class const _EditableWidget({
   required final Widget child,
   required final HomeEditableWidget widget,
@@ -485,47 +472,108 @@ class const _EditableWidget({
 }) extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final disabledWidgets = ref.watch(homePreferencesProvider).disabledWidgets;
-    final isEditing = _IsEditingHome.maybeOf(context)?.isEditingWidgets ?? false;
-    final isEnabled = !disabledWidgets.contains(widget);
+    final isShown = ref.watch(homePreferencesProvider).isShown(widget);
+    return shouldShow && isShown ? child : const SizedBox.shrink();
+  }
+}
 
-    if (!shouldShow) {
-      return const SizedBox.shrink();
-    }
+/// Customize mode: the widgets of Home, dragged by their handle to reorder them and switched off
+/// to hide them (they then move to the Hidden group).
+class const _CustomizeHome() extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final homePrefs = ref.watch(homePreferencesProvider);
+    final notifier = ref.read(homePreferencesProvider.notifier);
+    final shown = homePrefs.orderedWidgets.where(homePrefs.isShown).toIList();
+    final hidden = homePrefs.orderedWidgets.where((w) => !homePrefs.isShown(w)).toIList();
+    final muted = TextStyle(color: ColorScheme.of(context).onSurfaceVariant);
 
-    return isEditing
-        ? Row(
-            mainAxisSize: MainAxisSize.max,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(left: 8.0),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Checkbox.adaptive(
-                      value: isEnabled,
-                      onChanged: widget.alwaysEnabled
-                          ? null
-                          : (_) {
-                              ref.read(homePreferencesProvider.notifier).toggleWidget(widget);
-                            },
-                    ),
-                  ],
+    return ListView(
+      key: const ValueKey('customize-home'),
+      padding: const EdgeInsets.only(bottom: 32.0),
+      children: [
+        Padding(
+          padding: Styles.bodySectionPadding,
+          child: Text(
+            "Drag to reorder. Switch off what you don't use; you can turn it back on here at any "
+            'time.',
+            style: muted,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16.0, 8.0, 16.0, 0.0),
+          child: ListSectionHeader(title: Text('Shown on Home · ${shown.length}')),
+        ),
+        ReorderableListView(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          buildDefaultDragHandles: false,
+          onReorderItem: (oldIndex, newIndex) => notifier.reorder(shown, oldIndex, newIndex),
+          children: [
+            for (final (index, homeWidget) in shown.indexed)
+              ListTile(
+                key: ValueKey(homeWidget),
+                leading: ReorderableDragStartListener(
+                  index: index,
+                  child: const Icon(Icons.drag_handle),
                 ),
+                title: Text(homeWidget.label(context.l10n)),
+                subtitle: Text(homeWidget.description),
+                trailing: _CustomizeRowTrailing(homeWidget),
               ),
-              Expanded(
-                child: IgnorePointer(ignoring: isEditing, child: child),
-              ),
-              if (widget == HomeEditableWidget.quickPairing)
-                IconButton(
-                  icon: const Icon(Icons.settings),
-                  onPressed: () => showTimeControlPicker(context, ref),
-                ),
-            ],
-          )
-        : widget.alwaysEnabled || isEnabled
-        ? child
-        : const SizedBox.shrink();
+          ],
+        ),
+        if (hidden.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 0.0),
+            child: ListSectionHeader(title: Text('Hidden · ${hidden.length}')),
+          ),
+          for (final homeWidget in hidden)
+            ListTile(
+              key: ValueKey(homeWidget),
+              leading: const Icon(Icons.visibility_off_outlined),
+              title: Text(homeWidget.label(context.l10n)),
+              subtitle: Text(homeWidget.description),
+              trailing: _CustomizeRowTrailing(homeWidget),
+            ),
+        ],
+        Padding(
+          padding: Styles.bodySectionPadding,
+          child: TextButton(
+            onPressed: notifier.resetOrder,
+            child: const Text('Reset to the default order'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The switch of a widget in customize mode ("Always" if it can't be hidden), with the time
+/// controls button for the quick pairing.
+class const _CustomizeRowTrailing(final HomeEditableWidget homeWidget) extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isShown = ref.watch(homePreferencesProvider.select((p) => p.isShown(homeWidget)));
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (homeWidget == HomeEditableWidget.quickPairing)
+          IconButton(
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: 'Time controls',
+            onPressed: () => showTimeControlPicker(context, ref),
+          ),
+        if (homeWidget.alwaysEnabled)
+          Text('Always', style: TextStyle(color: ColorScheme.of(context).onSurfaceVariant))
+        else
+          Switch.adaptive(
+            key: ValueKey('switch-${homeWidget.name}'),
+            value: isShown,
+            onChanged: (_) => ref.read(homePreferencesProvider.notifier).toggleWidget(homeWidget),
+          ),
+      ],
+    );
   }
 }
 
@@ -605,6 +653,62 @@ class const _GreetingWidget(
   }
 }
 
+/// The top of Home on Android: the date, and the greeting in the serif ("Good evening."), with
+/// "No network" while offline. Opens the profile when logged in.
+class const _HomeHeadline(final LightUser? user, {required final bool isOnline})
+    extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isDayTime = ref.watch(_isDayTimeProvider);
+    final scheme = ColorScheme.of(context);
+    final user = this.user;
+    final greeting = user != null
+        ? (isDayTime ? context.l10n.mobileGoodDay : context.l10n.mobileGoodEvening)(user.name)
+        : isDayTime
+        ? context.l10n.mobileGoodDayWithoutName
+        : context.l10n.mobileGoodEveningWithoutName;
+    return InkWell(
+      onTap: user != null ? () => Navigator.of(context).push(ProfileScreen.buildRoute()) : null,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16.0, 8.0, 16.0, 0.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'TODAY · ${DateFormat('EEEE d MMMM').format(DateTime.now()).toUpperCase()}',
+              style: TextStyle(
+                color: scheme.onSurfaceVariant,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.6,
+              ),
+            ),
+            const SizedBox(height: 6.0),
+            Text(
+              '$greeting.',
+              style: TextStyle(
+                fontFamily: Mono.serif,
+                fontSize: 32,
+                height: 1.1,
+                letterSpacing: -0.3,
+                color: scheme.onSurface,
+              ),
+            ),
+            if (!isOnline)
+              Padding(
+                padding: const EdgeInsets.only(top: 4.0),
+                child: Text(
+                  context.l10n.noNetwork,
+                  style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class const _TabletCreateAGameSection() extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -653,87 +757,69 @@ class const _BlogCarouselWidget(
   }
 }
 
-class const _OngoingGamesCarousel(
-  final AsyncValue<IList<OngoingGame>> games, {
-  required final int maxGamesToShow,
-}) extends ConsumerWidget {
+/// The ongoing games, as rows: the live ones, then correspondence (your turn first).
+class const _OngoingGamesList(final AsyncValue<IList<OngoingGame>> games) extends StatelessWidget {
+  static const _maxGamesToShow = 5;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    switch (games) {
-      case AsyncData(:final value):
-        if (value.isEmpty) {
-          return const SizedBox.shrink();
-        }
-        final realTime = value.where((game) => game.isRealTime);
-        final correspondence = value.where((game) => !game.isRealTime);
-        final list = [...realTime, ...correspondence].lock;
-        return GamesCarousel<OngoingGame>(
-          list: list,
-          onTap: (index) {
-            final game = list[index];
-            Navigator.of(context).pushHidingTabBar(
-              GameScreen.buildRoute(
-                source: ExistingGameSource(game.fullId),
-                loadingPosition: (
-                  variant: game.variant,
-                  fen: game.fen,
-                  orientation: game.orientation,
-                  lastMove: game.lastMove,
-                ),
-              ),
-            );
-          },
-          builder: (game) => OngoingGameCarouselItem(game: game),
-          moreScreenRouteBuilder: (context) => OngoingGamesScreen.buildRoute(),
-          maxGamesToShow: maxGamesToShow,
-        );
-      case _:
-        return const SizedBox.shrink();
-    }
+  Widget build(BuildContext context) {
+    final value = games.value;
+    if (value == null || value.isEmpty) return const SizedBox.shrink();
+    final list = [
+      ...value.where((game) => game.isRealTime),
+      ...value.where((game) => !game.isRealTime && game.isMyTurn),
+      ...value.where((game) => !game.isRealTime && !game.isMyTurn),
+    ];
+    return ListSection(
+      header: const Text('Ongoing games'),
+      headerTrailing: Text(context.l10n.nbGamesInPlay(list.length)),
+      onHeaderTap: list.length > _maxGamesToShow
+          ? () => Navigator.of(context).push(OngoingGamesScreen.buildRoute())
+          : null,
+      children: [for (final game in list.take(_maxGamesToShow)) OngoingGameRow(game: game)],
+    );
   }
 }
 
-class const _OfflineCorrespondenceCarousel(
-  final AsyncValue<IList<(DateTime, OfflineCorrespondenceGame)>> offlineCorresGames, {
-  required final int maxGamesToShow,
-}) extends ConsumerWidget {
+/// The correspondence games saved on the phone, as rows (offline).
+class const _OfflineCorrespondenceList(
+  final AsyncValue<IList<(DateTime, OfflineCorrespondenceGame)>> offlineCorresGames,
+) extends StatelessWidget {
+  static const _maxGamesToShow = 5;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return offlineCorresGames.maybeWhen(
-      data: (data) {
-        if (data.isEmpty) {
-          return const SizedBox.shrink();
-        }
-        return GamesCarousel(
-          list: data,
-          onTap: (index) {
-            final el = data[index];
-            Navigator.of(context).pushHidingTabBar(
-              OfflineCorrespondenceGameScreen.buildRoute(initialGame: (el.$1, el.$2)),
-            );
-          },
-          builder: (el) => OngoingGameCarouselItem(
+  Widget build(BuildContext context) {
+    final data = offlineCorresGames.value;
+    if (data == null || data.isEmpty) return const SizedBox.shrink();
+    return ListSection(
+      header: const Text('Ongoing games'),
+      headerTrailing: Text(context.l10n.nbGamesInPlay(data.length)),
+      onHeaderTap: data.length > _maxGamesToShow
+          ? () => Navigator.of(context).push(OfflineCorrespondenceGamesScreen.buildRoute())
+          : null,
+      children: [
+        for (final (lastModified, game) in data.take(_maxGamesToShow))
+          OngoingGameRow(
             game: OngoingGame(
-              id: el.$2.id,
-              fullId: el.$2.fullId,
-              orientation: el.$2.orientation,
-              fen: el.$2.lastPosition.fen,
-              perf: el.$2.perf,
-              speed: el.$2.speed,
-              variant: el.$2.variant,
-              opponent: el.$2.opponent!.user,
-              isMyTurn: el.$2.isMyTurn,
-              opponentRating: el.$2.opponent!.rating,
-              opponentAiLevel: el.$2.opponent!.aiLevel,
-              lastMove: el.$2.lastMove,
-              secondsLeft: el.$2.myTimeLeft(el.$1)?.inSeconds,
+              id: game.id,
+              fullId: game.fullId,
+              orientation: game.orientation,
+              fen: game.lastPosition.fen,
+              perf: game.perf,
+              speed: game.speed,
+              variant: game.variant,
+              opponent: game.opponent!.user,
+              isMyTurn: game.isMyTurn,
+              opponentRating: game.opponent!.rating,
+              opponentAiLevel: game.opponent!.aiLevel,
+              lastMove: game.lastMove,
+              secondsLeft: game.myTimeLeft(lastModified)?.inSeconds,
+            ),
+            onTap: () => Navigator.of(context).pushHidingTabBar(
+              OfflineCorrespondenceGameScreen.buildRoute(initialGame: (lastModified, game)),
             ),
           ),
-          moreScreenRouteBuilder: (context) => OfflineCorrespondenceGamesScreen.buildRoute(),
-          maxGamesToShow: maxGamesToShow,
-        );
-      },
-      orElse: () => const SizedBox.shrink(),
+      ],
     );
   }
 }

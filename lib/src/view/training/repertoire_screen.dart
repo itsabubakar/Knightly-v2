@@ -282,7 +282,7 @@ class const _MovesPanel({
             for (final move in moves)
               InputChip(
                 label: Text(move.san, style: const TextStyle(fontWeight: FontWeight.w700)),
-                avatar: mine ? const Icon(Icons.star, size: 16, color: Flare.orange) : null,
+                avatar: mine ? const Icon(Icons.star, size: 16, color: Mono.cobalt) : null,
                 onPressed: () => onFollow(move),
                 onDeleted: () => onRemove(move),
                 deleteButtonTooltipMessage: 'Remove ${move.san}',

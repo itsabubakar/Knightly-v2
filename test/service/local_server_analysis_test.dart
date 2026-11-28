@@ -73,4 +73,43 @@ void main() {
     // lichess was not asked to analyse.
     expect(requests, isNot(contains('/game/abcdefgh/request-analysis')));
   });
+
+  test(
+    'a quick analysis is shown without going deeper on its own; the deep pass when asked',
+    () async {
+      final client = MockClient((request) {
+        if (request.url.path == '/game/export/abcdefgh') return mockResponse(_game, 200);
+        return mockResponse('', 404);
+      });
+      final container = await makeContainer(
+        authUser: fakeAuthUser,
+        overrides: {
+          useBoardApiProvider: useBoardApiProvider.overrideWithValue(true),
+          httpClientFactoryProvider: httpClientFactoryProvider.overrideWith(
+            (ref) => FakeHttpClientFactory(() => client),
+          ),
+        },
+      );
+      final db = await container.read(knightlyDatabaseProvider.future);
+      await saveLocalAnalysis(db, _gameId, [
+        (cp: 20, mate: null, pv: ['e2e4']),
+        (cp: -50, mate: null, pv: ['e7e5']),
+        (cp: -40, mate: null, pv: ['e2e4', 'd8h4']),
+        (cp: null, mate: -1, pv: ['d8h4']),
+        (cp: null, mate: -1, pv: []),
+      ], deep: false);
+      const source = ServerAnalysisSource.game(gameId: _gameId);
+      final service = container.read(serverAnalysisServiceProvider);
+
+      await service.requestAnalysis(source);
+      expect(service.lastAnalysisEvent.value?.$1, source);
+      // Shown, quick, and nothing running.
+      expect(service.localAnalysisDepth.value, (source, false));
+      expect(service.currentAnalysis.value, isNull);
+
+      // Asked to go deeper: it runs.
+      await service.requestDeepAnalysis(source);
+      expect(service.currentAnalysis.value, source);
+    },
+  );
 }

@@ -1,4 +1,5 @@
 import 'package:chessground/chessground.dart';
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:lichess_mobile/l10n/l10n.dart';
@@ -153,7 +154,7 @@ sealed class const BoardPrefs._() with _$BoardPrefs implements Serializable {
   const factory({
     @JsonKey(defaultValue: PieceSet.cburnett, unknownEnumValue: PieceSet.cburnett)
     required PieceSet pieceSet,
-    @JsonKey(defaultValue: BoardTheme.brown, unknownEnumValue: BoardTheme.brown)
+    @JsonKey(defaultValue: BoardTheme.stone, unknownEnumValue: BoardTheme.stone)
     required BoardTheme boardTheme,
     bool? immersiveModeWhilePlaying,
     required bool hapticFeedback,
@@ -205,7 +206,7 @@ sealed class const BoardPrefs._() with _$BoardPrefs implements Serializable {
 
   static const defaults = BoardPrefs(
     pieceSet: PieceSet.cburnett,
-    boardTheme: BoardTheme.brown,
+    boardTheme: BoardTheme.stone,
     immersiveModeWhilePlaying: false,
     hapticFeedback: true,
     showLegalMoves: true,
@@ -296,6 +297,9 @@ enum ShapeColor() {
 /// The chessboard theme.
 enum BoardTheme(final String label, final String gifApiName) {
   system('System', 'system'),
+
+  /// Knightly's board (Minimal Mono): warm greys, the last move in cobalt.
+  stone('Stone', 'stone'),
   brown('Brown', 'brown'),
   wood('Wood', 'wood'),
   wood2('Wood 2', 'wood2'),
@@ -326,6 +330,8 @@ enum BoardTheme(final String label, final String gifApiName) {
     switch (this) {
       case BoardTheme.system:
         return getBoardColorScheme() ?? ChessboardColorScheme.brown;
+      case BoardTheme.stone:
+        return _stoneColors;
       case BoardTheme.blue:
         return ChessboardColorScheme.blue;
       case BoardTheme.blue2:
@@ -395,6 +401,19 @@ enum BoardTheme(final String label, final String gifApiName) {
         ],
       ),
     ),
+    BoardTheme.stone => SizedBox(
+      height: 44,
+      width: 44 * 6,
+      child: Row(
+        children: [
+          for (final c in const [1, 2, 3, 4, 5, 6])
+            Container(
+              width: 44,
+              color: c.isEven ? _stoneColors.darkSquare : _stoneColors.lightSquare,
+            ),
+        ],
+      ),
+    ),
     BoardTheme.ic => SizedBox(
       height: 44,
       width: 44 * 6,
@@ -415,6 +434,33 @@ enum BoardTheme(final String label, final String gifApiName) {
     ),
   };
 }
+
+const _stoneLight = Color(0xFFEDEBE5);
+const _stoneDark = Color(0xFFB4B0A6);
+
+/// The "Stone" board of the Minimal Mono design; dark mode darkens it with "Dim the board in dark
+/// mode".
+const _stoneColors = ChessboardColorScheme(
+  lightSquare: _stoneLight,
+  darkSquare: _stoneDark,
+  background: SolidColorChessboardBackground(lightSquare: _stoneLight, darkSquare: _stoneDark),
+  whiteCoordBackground: SolidColorChessboardBackground(
+    lightSquare: _stoneLight,
+    darkSquare: _stoneDark,
+    coordinates: true,
+  ),
+  blackCoordBackground: SolidColorChessboardBackground(
+    lightSquare: _stoneLight,
+    darkSquare: _stoneDark,
+    coordinates: true,
+    orientation: Side.black,
+  ),
+  // The cobalt accent at 22 %, as in the spec.
+  lastMove: HighlightDetails(solidColor: Color(0x382A49D8)),
+  selected: HighlightDetails(solidColor: Color(0x552A49D8)),
+  validMoves: Color(0x40141413),
+  validPremoves: Color(0x402A49D8),
+);
 
 enum MaterialDifferenceFormat() {
   materialDifference,

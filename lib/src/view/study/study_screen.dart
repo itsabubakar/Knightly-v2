@@ -29,7 +29,6 @@ import 'package:lichess_mobile/src/view/engine/engine_gauge.dart';
 import 'package:lichess_mobile/src/view/engine/engine_lines.dart';
 import 'package:lichess_mobile/src/view/explorer/explorer_view.dart';
 import 'package:lichess_mobile/src/view/study/study_bottom_bar.dart';
-import 'package:lichess_mobile/src/view/study/study_chapters_sheet.dart';
 import 'package:lichess_mobile/src/view/study/study_gamebook.dart';
 import 'package:lichess_mobile/src/view/study/study_tree_view.dart';
 import 'package:lichess_mobile/src/view/study_tracker/session_clock.dart';
@@ -112,10 +111,11 @@ class _StudyScreenState() extends ConsumerState<StudyScreen> {
         },
         actions: [
           if (studyState != null) ...[
+            // The study menu (the chapters are in the bottom bar).
             SemanticIconButton(
-              semanticsLabel: context.l10n.studyNbChapters(studyState.study.chapters.length),
-              icon: const Icon(Icons.menu_book),
-              onPressed: () => showStudyChaptersSheet(context, widget.options),
+              semanticsLabel: context.l10n.menu,
+              icon: const Icon(Icons.menu),
+              onPressed: () => showStudyMenu(context, ref, widget.options),
             ),
             ContextMenuIconButton(
               semanticsLabel: 'Study menu',

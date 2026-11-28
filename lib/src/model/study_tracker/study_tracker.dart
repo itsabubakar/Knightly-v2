@@ -294,3 +294,24 @@ class StudyTimerNotifier() extends Notifier<StudyTimer?> {
     }
   }
 }
+
+/// This week's time (from Monday): the studies (lichess studies, sessions logged) and the analysis
+/// board, apart.
+typedef WeeklyStudy = ({Duration study, Duration analysis});
+
+final weeklyStudyProvider = FutureProvider.autoDispose<WeeklyStudy>((Ref ref) async {
+  final sessions = await ref.watch(studySessionsProvider.future);
+  final now = DateTime.now();
+  final monday = DateTime(now.year, now.month, now.day).subtract(Duration(days: now.weekday - 1));
+  var study = Duration.zero;
+  var analysis = Duration.zero;
+  for (final session in sessions) {
+    if (session.startedAt.isBefore(monday)) continue;
+    if (session.category == Discipline.analysis) {
+      analysis += session.duration;
+    } else {
+      study += session.duration;
+    }
+  }
+  return (study: study, analysis: analysis);
+}, name: 'WeeklyStudyProvider');

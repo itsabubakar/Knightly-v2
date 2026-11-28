@@ -92,6 +92,11 @@ class const GameListTile({
         ? context.lichessColors.green
         : context.lichessColors.red;
 
+    // Knightly (Minimal Mono, Android): the result in a box at the start of the row (W filled
+    // with ink, L outlined, D in grey), the rating change in the subtitle.
+    final isMono = Theme.of(context).platform != TargetPlatform.iOS;
+    final scheme = ColorScheme.of(context);
+
     // The rating change when there is one, else a symbol of the result.
     final result = ratingDiff != null && !isAborted
         ? ratingDiff > 0
@@ -125,20 +130,53 @@ class const GameListTile({
               GameContextMenu(game: game, mySide: youAre, onPressedBookmark: onPressedBookmark),
         );
       },
-      leading: Icon(
-        game.isImported
-            ? Icons.cloud_upload_outlined
-            : isTournament
-            ? LichessIcons.tournament_cup
-            : game.perf.icon,
-        color: perfIconColor(context),
-      ),
+      leading: isMono && !game.isImported
+          ? Container(
+              width: 28,
+              height: 28,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: !isAborted && game.winner == youAre ? scheme.onSurface : null,
+                border: Border.all(
+                  color: isAborted || game.winner == null ? scheme.outline : scheme.onSurface,
+                ),
+                borderRadius: const BorderRadius.all(Radius.circular(2.0)),
+              ),
+              child: Text(
+                isAborted
+                    ? '✕'
+                    : game.winner == null
+                    ? 'D'
+                    : game.winner == youAre
+                    ? 'W'
+                    : 'L',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: !isAborted && game.winner == youAre
+                      ? scheme.surface
+                      : isAborted || game.winner == null
+                      ? scheme.onSurfaceVariant
+                      : scheme.onSurface,
+                ),
+              ),
+            )
+          : Icon(
+              game.isImported
+                  ? Icons.cloud_upload_outlined
+                  : isTournament
+                  ? LichessIcons.tournament_cup
+                  : game.perf.icon,
+              color: perfIconColor(context),
+            ),
       title: title,
       subtitle: Text.rich(
         TextSpan(
           children: [
+            // The speed, the result box taking the place of its icon.
+            if (isMono && !game.isImported) TextSpan(text: '${game.perf.title} · '),
             // The leading icon shows the tournament, so show the speed next to the date.
-            if (isTournament) ...[
+            if (isTournament && !isMono) ...[
               WidgetSpan(
                 alignment: .middle,
                 child: Icon(
@@ -150,11 +188,15 @@ class const GameListTile({
               const TextSpan(text: ' '),
             ],
             TextSpan(text: date),
-            if (!game.isImported) ...[
+            // On Android the box shows the result: only the rating change, if any.
+            if (!game.isImported && (!isMono || (ratingDiff != null && !isAborted))) ...[
               const TextSpan(text: '  '),
               TextSpan(
                 text: result,
-                style: TextStyle(color: resultColor, fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  color: isMono ? scheme.onSurface : resultColor,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ],
           ],

@@ -31,7 +31,13 @@ typedef AcplChartParams = ({
 ///
 /// This widget shows the evaluation curve for the chess game, with lines indicating
 /// for game phases (opening, middlegame, endgame) and the current position.
-class const AcplChart({required final AcplChartParams params, super.key}) extends StatelessWidget {
+class const AcplChart({
+  required final AcplChartParams params,
+
+  /// A dot on the curve in this colour for each move that has one (the judged moves).
+  final IList<Color?>? dotColors,
+  super.key,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mainLineColor = Theme.of(context).colorScheme.secondary;
@@ -91,7 +97,16 @@ class const AcplChart({required final AcplChartParams params, super.key}) extend
                           color: belowLineColor,
                           applyCutOffY: true,
                         ),
-                        dotData: const FlDotData(show: false),
+                        dotData: FlDotData(
+                          show: dotColors != null,
+                          checkToShowDot: (spot, _) =>
+                              dotColors?.elementAtOrNull(spot.x.toInt()) != null,
+                          getDotPainter: (spot, _, _, _) => FlDotCirclePainter(
+                            radius: 3.5,
+                            color: dotColors?.elementAtOrNull(spot.x.toInt()) ?? mainLineColor,
+                            strokeWidth: 0,
+                          ),
+                        ),
                       ),
                     ],
                     extraLinesData: ExtraLinesData(

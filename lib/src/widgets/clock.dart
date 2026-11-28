@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:clock/clock.dart';
 import 'package:lichess_mobile/src/constants.dart';
 import 'package:lichess_mobile/src/model/account/account_preferences.dart';
+import 'package:lichess_mobile/src/styles/knightly_theme.dart';
 import 'package:lichess_mobile/src/styles/styles.dart';
 import 'package:lichess_mobile/src/utils/screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _kClockFontSize = 26.0;
+const _kMonoClockFontSize = 22.0;
 const _kClockTenthFontSize = 20.0;
 const _kClockHundredsFontSize = 18.0;
 
@@ -54,15 +56,23 @@ class const Clock({
 
     final brightness = Theme.of(context).brightness;
     final colorScheme = ColorScheme.of(context);
+    // Knightly (Minimal Mono, Android): the clock in the mono font; idle in grey on a hairline,
+    // running in ink, the alert colour under the emergency threshold (the only red of the app).
+    final isMono = Theme.of(context).platform != TargetPlatform.iOS;
     final effectiveClockStyle =
-        clockStyle ?? ClockStyle.defaultStyle(brightness, colorScheme, context.lichessColors);
+        clockStyle ??
+        (isMono
+            ? ClockStyle.mono(colorScheme)
+            : ClockStyle.defaultStyle(brightness, colorScheme, context.lichessColors));
+    final isIdle = timeLeft > Duration.zero && !active && !isEmergency;
     final emergencyBackgroundColor = effectiveClockStyle.emergencyBackgroundColor.withValues(
       alpha: effectiveClockStyle.emergencyBackgroundColor.a * (active ? 1.0 : 0.5),
     );
 
     return Container(
       decoration: BoxDecoration(
-        borderRadius: const BorderRadius.all(Radius.circular(5.0)),
+        borderRadius: BorderRadius.all(Radius.circular(isMono ? 4.0 : 5.0)),
+        border: isMono && isIdle ? Border.all(color: colorScheme.outlineVariant) : null,
         color: timeLeft > Duration.zero
             ? active || isEmergency
                   ? isEmergency
@@ -72,7 +82,9 @@ class const Clock({
             : effectiveClockStyle.emergencyBackgroundColor,
       ),
       child: Padding(
-        padding: padding,
+        padding: isMono && clockStyle == null
+            ? const EdgeInsets.symmetric(vertical: 4.0, horizontal: 10.0)
+            : padding,
         // The clock must stay on one line: wrapping (e.g. when tenths show up below 10 seconds
         // with a large text size) makes it taller and pushes away the widgets below it, such as
         // the crazyhouse pockets. Shrink it to fit the available width instead.
@@ -93,7 +105,8 @@ class const Clock({
                                   : effectiveClockStyle.activeTextColor
                             : effectiveClockStyle.textColor
                       : effectiveClockStyle.emergencyTextColor,
-                  fontSize: _kClockFontSize,
+                  fontFamily: isMono ? Mono.mono : null,
+                  fontSize: isMono ? _kMonoClockFontSize : _kClockFontSize,
                   height: isShortVerticalScreen(context) ? 1.0 : null,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
@@ -129,6 +142,17 @@ class const ClockStyle({
   required final Color activeBackgroundColor,
   required final Color emergencyBackgroundColor,
 }) {
+  /// Minimal Mono (Android): idle grey on the background (with a hairline, drawn by [Clock]),
+  /// running ink, emergency in the alert colour.
+  factory mono(ColorScheme colorScheme) => ClockStyle(
+    backgroundColor: colorScheme.surface,
+    textColor: colorScheme.onSurfaceVariant,
+    activeBackgroundColor: colorScheme.onSurface,
+    activeTextColor: colorScheme.surface,
+    emergencyBackgroundColor: colorScheme.error,
+    emergencyTextColor: colorScheme.onError,
+  );
+
   factory defaultStyle(
     Brightness brightness,
     ColorScheme colorScheme,

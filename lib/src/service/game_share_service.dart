@@ -70,9 +70,11 @@ class GameShareService(final Ref _ref) {
     bool chessClock = false,
   }) async {
     final boardPreferences = _ref.read(boardPreferencesProvider);
-    final boardTheme = boardPreferences.boardTheme == BoardTheme.system
-        ? BoardTheme.brown
-        : boardPreferences.boardTheme;
+    // Lichess draws the GIF: it doesn't know the system and Stone boards.
+    final boardTheme = switch (boardPreferences.boardTheme) {
+      BoardTheme.system || BoardTheme.stone => BoardTheme.brown,
+      final theme => theme,
+    };
     final pieceTheme = boardPreferences.pieceSet;
 
     // Fetch metadata first
@@ -97,9 +99,11 @@ class GameShareService(final Ref _ref) {
   /// Fetches the GIF animation of a study chapter.
   Future<XFile> chapterGif(StringId id, StringId chapterId) async {
     final boardPreferences = _ref.read(boardPreferencesProvider);
-    final boardTheme = boardPreferences.boardTheme == BoardTheme.system
-        ? BoardTheme.brown
-        : boardPreferences.boardTheme;
+    // Lichess draws the GIF: it doesn't know the system and Stone boards.
+    final boardTheme = switch (boardPreferences.boardTheme) {
+      BoardTheme.system || BoardTheme.stone => BoardTheme.brown,
+      final theme => theme,
+    };
     final pieceTheme = boardPreferences.pieceSet;
 
     final resp = await _ref

@@ -22,6 +22,9 @@ class const PlayMenu({
   /// In a sheet on the root navigator, the navigator of the screen that presents it, so that the
   /// screens are pushed in the current tab and hide the tab bar there.
   final NavigatorState? navigator,
+
+  /// The lichess AI's choices in the menu (the Play tab) rather than a row opening its sheet.
+  final bool inlineAi = false,
   super.key,
 }) extends ConsumerWidget {
   @override
@@ -36,26 +39,51 @@ class const PlayMenu({
           child: CreateGameWidget(navigator: navigator),
         ),
         _Section(
+          header: 'Play the AI',
           children: [
             // Knightly: a live game against Stockfish on lichess, through the Board API.
+            if (inlineAi)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8.0),
+                child:
+                    ref.watch(authControllerProvider) != null &&
+                        connectionStatus == LichessConnectionStatus.online
+                    ? PlayLichessAiForm(navigator: navigator)
+                    : const Text('Sign in and go online to play the lichess AI.'),
+              )
+            else
+              ListTile(
+                enabled:
+                    connectionStatus == LichessConnectionStatus.online &&
+                    ref.watch(authControllerProvider) != null,
+                onTap: () {
+                  // Pops the play bottom sheet
+                  Navigator.of(context).popUntil((route) => route is! PopupRoute);
+                  showAdaptiveBottomSheet<void>(
+                    context: context,
+                    isScrollControlled: true,
+                    useRootNavigator: true,
+                    builder: (_) => PlayLichessAiSheet(navigator: navigator),
+                  );
+                },
+                leading: const Icon(Icons.smart_toy_outlined),
+                title: const Text('Play the lichess AI'),
+                subtitle: const Text('Live, levels 1 to 8'),
+              ),
             ListTile(
-              enabled:
-                  connectionStatus == LichessConnectionStatus.online &&
-                  ref.watch(authControllerProvider) != null,
               onTap: () {
                 // Pops the play bottom sheet
                 Navigator.of(context).popUntil((route) => route is! PopupRoute);
-                showAdaptiveBottomSheet<void>(
-                  context: context,
-                  isScrollControlled: true,
-                  useRootNavigator: true,
-                  builder: (_) => PlayLichessAiSheet(navigator: navigator),
-                );
+                navigator.pushHidingTabBar(OfflineComputerGameScreen.buildRoute());
               },
-              leading: const Icon(Icons.smart_toy_outlined),
-              title: const Text('Play the lichess AI'),
-              subtitle: const Text('Live, levels 1 to 8'),
+              leading: const Icon(Icons.memory),
+              title: Text(context.l10n.playAgainstComputer),
             ),
+          ],
+        ),
+        _Section(
+          header: 'Play a friend',
+          children: [
             ListTile(
               enabled: connectionStatus == LichessConnectionStatus.online,
               onTap: () {
@@ -71,6 +99,20 @@ class const PlayMenu({
               leading: const Icon(Icons.person),
               title: Text(context.l10n.challengeAFriend),
             ),
+            ListTile(
+              onTap: () {
+                // Pops the play bottom sheet
+                Navigator.of(context).popUntil((route) => route is! PopupRoute);
+                navigator.pushHidingTabBar(OverTheBoardScreen.buildRoute());
+              },
+              leading: const Icon(Icons.table_restaurant_outlined),
+              title: Text(context.l10n.mobileOverTheBoard),
+            ),
+          ],
+        ),
+        _Section(
+          header: 'Correspondence and tournaments',
+          children: [
             ListTile(
               enabled: connectionStatus == LichessConnectionStatus.online,
               onTap: () {
@@ -92,24 +134,6 @@ class const PlayMenu({
               leading: Icon(Perf.correspondence.icon),
               title: Text(context.l10n.correspondence),
             ),
-            ListTile(
-              onTap: () {
-                // Pops the play bottom sheet
-                Navigator.of(context).popUntil((route) => route is! PopupRoute);
-                navigator.pushHidingTabBar(OfflineComputerGameScreen.buildRoute());
-              },
-              leading: const Icon(Icons.memory),
-              title: Text(context.l10n.playAgainstComputer),
-            ),
-            ListTile(
-              onTap: () {
-                // Pops the play bottom sheet
-                Navigator.of(context).popUntil((route) => route is! PopupRoute);
-                navigator.pushHidingTabBar(OverTheBoardScreen.buildRoute());
-              },
-              leading: const Icon(Icons.table_restaurant_outlined),
-              title: Text(context.l10n.mobileOverTheBoard),
-            ),
           ],
         ),
       ],
@@ -117,9 +141,15 @@ class const PlayMenu({
   }
 }
 
-class const _Section({required final List<Widget> children}) extends StatelessWidget {
+class const _Section({required final String header, required final List<Widget> children})
+    extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return ListSection(hasLeading: true, materialFilledCard: true, children: children);
+    return ListSection(
+      header: Text(header),
+      hasLeading: true,
+      materialFilledCard: true,
+      children: children,
+    );
   }
 }

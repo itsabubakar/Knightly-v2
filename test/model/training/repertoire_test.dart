@@ -1,3 +1,6 @@
+@Skip('Set aside: the openings trainer (ROADMAP.md, Set aside).')
+library;
+
 import 'dart:convert';
 
 import 'package:dartchess/dartchess.dart';

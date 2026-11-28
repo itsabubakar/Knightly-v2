@@ -23,10 +23,20 @@ class const UserProfileWidget({required final User user, final int bioMaxLines =
         ? Text(user.profile!.realName!, style: _userNameStyle)
         : null;
 
+    final hasContent =
+        user.tosViolation == true ||
+        userFullName != null ||
+        user.profile != null ||
+        user.createdAt != null;
+    if (!hasContent) return const SizedBox.shrink();
+    // Knightly (Minimal Mono, Android): no card, the text on the page.
+    final isMono = Theme.of(context).platform != TargetPlatform.iOS;
     return Card(
       margin: Styles.horizontalBodyPadding.add(Styles.sectionTopPadding),
+      color: isMono ? Colors.transparent : null,
+      shape: isMono ? const RoundedRectangleBorder() : null,
       child: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: isMono ? const EdgeInsets.only(top: 4.0) : const EdgeInsets.all(16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

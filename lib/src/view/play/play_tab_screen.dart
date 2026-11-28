@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lichess_mobile/src/styles/knightly_theme.dart';
 import 'package:lichess_mobile/src/styles/styles.dart';
 import 'package:lichess_mobile/src/tab_navigation.dart';
 import 'package:lichess_mobile/src/utils/l10n_context.dart';
@@ -27,9 +28,22 @@ class const PlayTabScreen({super.key}) extends ConsumerWidget {
         ),
         body: ListView(
           controller: playScrollController,
-          children: const [
-            Padding(padding: Styles.bodySectionPadding, child: QuickGameMatrix()),
-            PlayMenu(),
+          children: [
+            // Minimal Mono: the headline in the serif.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16.0, 8.0, 16.0, 0.0),
+              child: Text(
+                'Start a game.',
+                style: TextStyle(
+                  fontFamily: Mono.serif,
+                  fontSize: 32,
+                  height: 1.1,
+                  color: ColorScheme.of(context).onSurface,
+                ),
+              ),
+            ),
+            const Padding(padding: Styles.bodySectionPadding, child: QuickGameMatrix()),
+            const PlayMenu(inlineAi: true),
           ],
         ),
       ),

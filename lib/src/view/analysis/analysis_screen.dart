@@ -3,6 +3,8 @@ import 'package:dartchess/dartchess.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_controller.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_preferences.dart';
+import 'package:lichess_mobile/src/model/analysis/analysis_report.dart';
+import 'package:lichess_mobile/src/model/analysis/analysis_source.dart';
 import 'package:lichess_mobile/src/model/auth/auth_controller.dart';
 import 'package:lichess_mobile/src/model/common/chess.dart';
 import 'package:lichess_mobile/src/model/engine/evaluation_preferences.dart';
@@ -10,6 +12,7 @@ import 'package:lichess_mobile/src/model/game/exported_game.dart';
 import 'package:lichess_mobile/src/model/game/player.dart';
 import 'package:lichess_mobile/src/model/progression/xp_rules.dart';
 import 'package:lichess_mobile/src/model/review/game_review.dart';
+import 'package:lichess_mobile/src/service/server_analysis_service.dart';
 import 'package:lichess_mobile/src/tab_navigation.dart';
 import 'package:lichess_mobile/src/utils/focus_detector.dart';
 import 'package:lichess_mobile/src/utils/immersive_mode.dart';
@@ -286,6 +289,19 @@ class const _Body({
 
     final ctrlProvider = analysisControllerProvider(options);
     final analysisState = ref.watch(ctrlProvider).requireValue;
+    // Knightly's analysis and lichess's: which the game has, and which is shown.
+    final gameId = analysisState.gameId;
+    final lichessHasAnalysis = analysisState.archivedGame?.white.analysis != null;
+    final hasLocalAnalysis =
+        gameId != null &&
+        ((ref.watch(hasLocalAnalysisProvider(gameId)).value ?? false) ||
+            (analysisState.serverAnalysisSource != null &&
+                ref.watch(localAnalysisIsDeepProvider(analysisState.serverAnalysisSource!)) !=
+                    null));
+    final hasBothAnalyses = lichessHasAnalysis && hasLocalAnalysis;
+    final shownSource = !hasBothAnalyses
+        ? null
+        : ref.watch(analysisSourceChoiceProvider(gameId)) ?? AnalysisSource.knightly;
 
     final isEngineAvailable = analysisState.isEngineAvailable(enginePrefs);
     final currentNode = analysisState.currentNode;
@@ -418,6 +434,34 @@ class const _Body({
                     )
                   : null,
               onRequestServerAnalysis: ref.read(ctrlProvider.notifier).requestServerAnalysis,
+              report: buildAnalysisReport(analysisState.root, division: analysisState.division),
+              onJumpToMove: ref.read(ctrlProvider.notifier).jumpToNthNodeOnMainline,
+              shownSource: shownSource,
+              onSwitchSource: hasBothAnalyses
+                  ? (source) {
+                      final gameId = analysisState.gameId!;
+                      ref.read(analysisSourceChoiceProvider(gameId).notifier).choose(source);
+                      if (source == AnalysisSource.lichess) {
+                        // lichess's analysis again: the game as lichess exports it.
+                        ref.invalidate(analysisControllerProvider(options));
+                      } else {
+                        ref.read(serverAnalysisServiceProvider).restoreLocalAnalysis(gameId);
+                      }
+                    }
+                  : null,
+              onAnalyseOnPhone:
+                  lichessHasAnalysis &&
+                      !hasLocalAnalysis &&
+                      analysisState.serverAnalysisSource != null
+                  ? () {
+                      ref
+                          .read(analysisSourceChoiceProvider(analysisState.gameId!).notifier)
+                          .choose(AnalysisSource.knightly);
+                      ref
+                          .read(serverAnalysisServiceProvider)
+                          .requestAnalysis(analysisState.serverAnalysisSource!);
+                    }
+                  : null,
             ),
           if (tabs.contains(AnalysisTab.moveTimes))
             ListView(
@@ -590,30 +634,28 @@ class const _BottomBar({
       context: context,
       actions: [
         BottomSheetAction(
+          leading: const Icon(Icons.settings_outlined),
           makeLabel: (context) => Text(context.l10n.settingsSettings),
           onPressed: () =>
               Navigator.of(context).push(AnalysisSettingsScreen.buildRoute(options: options)),
         ),
         BottomSheetAction(
+          leading: const Icon(Icons.swap_vert),
           makeLabel: (context) => Text(context.l10n.flipBoard),
           onPressed: () => ref.read(analysisControllerProvider(options).notifier).toggleBoard(),
         ),
         if (analysisState.archivedGame case final game? when mySide != null)
           BottomSheetAction(
+            leading: const Icon(Icons.edit_note),
             makeLabel: (context) => const Text('Lessons learned'),
             onPressed: () =>
                 showReviewNoteDialog(context, ref, reviewedGameInfo(context, game, mySide)),
           ),
         if (options case Standalone()) ...[
-          BottomSheetAction(
-            makeLabel: (context) => Text(context.l10n.clearLocalData),
-            onPressed: () => ref
-                .read(analysisControllerProvider(options).notifier)
-                .clearSavedStandaloneAnalysis(),
-          ),
           // Only allow changing the variant if this is standalone analysis entered from the home screen,
           // but not for any other case like puzzle analysis or an active correspondence game.
           BottomSheetAction(
+            leading: const Icon(Icons.category_outlined),
             makeLabel: (context) => Text(context.l10n.variant),
             onPressed: () => showChoicePicker<Variant>(
               context,
@@ -643,6 +685,7 @@ class const _BottomBar({
         ],
         if (analysisState.isEngineAvailable(evalPrefs) && analysisState.canShowThreat)
           BottomSheetAction(
+            leading: const Icon(Icons.gpp_maybe_outlined),
             makeLabel: (context) => Text(
               analysisState.engineInThreatMode
                   ? context.l10n.mobileStopShowingThreat
@@ -654,6 +697,7 @@ class const _BottomBar({
         if (options case ArchivedGame())
           if (analysisState.canRequestServerAnalysis)
             BottomSheetAction(
+              leading: const Icon(Icons.memory_outlined),
               makeLabel: (context) => Text(context.l10n.requestAComputerAnalysis),
               onPressed: () {
                 if (authUser == null) {
@@ -675,6 +719,7 @@ class const _BottomBar({
           if (analysisState.isComputerAnalysisAllowed)
             if (mySide != null)
               BottomSheetAction(
+                leading: const Icon(Icons.school_outlined),
                 makeLabel: (context) => Text(context.l10n.learnFromYourMistakes),
                 onPressed: () => Navigator.of(context).push(
                   RetroScreen.buildRoute((id: options.gameId!, initialSide: analysisState.pov)),
@@ -682,11 +727,13 @@ class const _BottomBar({
               )
             else ...[
               BottomSheetAction(
+                leading: const Icon(Icons.school_outlined),
                 makeLabel: (context) => Text(context.l10n.reviewWhiteMistakes),
                 onPressed: () => Navigator.of(context)
                     .push(RetroScreen.buildRoute((id: options.gameId!, initialSide: Side.white))),
               ),
               BottomSheetAction(
+                leading: const Icon(Icons.school_outlined),
                 makeLabel: (context) => Text(context.l10n.reviewBlackMistakes),
                 onPressed: () => Navigator.of(context)
                     .push(RetroScreen.buildRoute((id: options.gameId!, initialSide: Side.black))),
@@ -695,6 +742,7 @@ class const _BottomBar({
         // board editor can be used to quickly analyze a position, so engine must be allowed to access
         if (analysisState.isComputerAnalysisAllowed) ...[
           BottomSheetAction(
+            leading: const Icon(Icons.edit_outlined),
             makeLabel: (context) => Text(context.l10n.boardEditor),
             onPressed: () => openBoardEditor(
               context,
@@ -704,6 +752,7 @@ class const _BottomBar({
             ),
           ),
           BottomSheetAction(
+            leading: const Icon(Icons.play_arrow_outlined),
             makeLabel: (context) => Text(context.l10n.continueFromHere),
             onPressed: () => showContinueFromHereMenu(
               context,
@@ -713,6 +762,7 @@ class const _BottomBar({
           ),
           if (authUser != null)
             BottomSheetAction(
+              leading: const Icon(Icons.library_add_outlined),
               makeLabel: (context) => Text(context.l10n.mobileAddToStudy),
               onPressed: () => Navigator.of(context).push(
                 AddPgnToStudyScreen.buildRoute(
@@ -722,6 +772,36 @@ class const _BottomBar({
               ),
             ),
         ],
+        // On its own, last: it can't be undone.
+        if (options case Standalone())
+          BottomSheetAction(
+            leading: const Icon(Icons.delete_outline),
+            makeLabel: (context) => Text(context.l10n.clearLocalData),
+            onPressed: () async {
+              final confirmed = await showAdaptiveDialog<bool>(
+                context: context,
+                builder: (context) => AlertDialog.adaptive(
+                  title: Text('${context.l10n.clearLocalData}?'),
+                  content: const Text('The moves and comments of this board are deleted.'),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(false),
+                      child: Text(context.l10n.cancel),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(true),
+                      child: Text(context.l10n.clearLocalData),
+                    ),
+                  ],
+                ),
+              );
+              if (confirmed == true) {
+                ref
+                    .read(analysisControllerProvider(options).notifier)
+                    .clearSavedStandaloneAnalysis();
+              }
+            },
+          ),
       ],
     );
   }

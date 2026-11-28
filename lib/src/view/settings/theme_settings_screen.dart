@@ -117,7 +117,7 @@ class _BodyState() extends ConsumerState<_Body> {
                 ListSection(
                   hasLeading: true,
                   children: [
-                    // Knightly's Flare colors replace the system colors on Android.
+                    // Knightly's Minimal Mono colors replace the system colors on Android.
                     if (getSystemCorePalettes() != null &&
                         Theme.of(context).platform == TargetPlatform.iOS)
                       SwitchSettingTile(

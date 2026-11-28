@@ -37,10 +37,14 @@ Future<T?> showAdaptiveBottomSheet<T>({
   bool showDragHandle = false,
   bool useSafeArea = false,
   BoxConstraints? constraints,
+
+  /// The scrim over the screen; the default one when null.
+  Color? barrierColor,
 }) {
   final isIOS = Theme.of(context).platform == TargetPlatform.iOS;
   return showModalBottomSheet<T>(
     context: context,
+    barrierColor: barrierColor,
     isDismissible: isDismissible,
     isScrollControlled: isScrollControlled,
     // The root navigator is only needed to cover the tab bar: a screen hiding it presents its

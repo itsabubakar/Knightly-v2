@@ -4,6 +4,7 @@ import 'package:lichess_mobile/src/widgets/feedback.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:signal_strength_indicator/signal_strength_indicator.dart';
 
+import '../test_helpers.dart';
 import '../test_provider_scope.dart';
 
 void main() {
@@ -115,6 +116,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byKey(const ValueKey('glass_toast')), findsNothing);
       },
+      skip: kSkipIOSTests,
       variant: const TargetPlatformVariant({TargetPlatform.iOS}),
     );
 

@@ -242,7 +242,7 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.check_circle_outline, size: 56, color: Flare.green),
+                    const Icon(Icons.check_circle_outline, size: 56, color: Mono.good),
                     const SizedBox(height: 12.0),
                     Text(
                       _reviewed == 0 ? 'Nothing to review right now' : 'Session done',
@@ -303,7 +303,7 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
                     boardParams: board,
                     // After a wrong move: the right one.
                     shapes: _answer == _Answer.wrong && viewPly == null && answer is NormalMove
-                        ? ISet({Arrow(color: Flare.green, orig: answer.from, dest: answer.to)})
+                        ? ISet({Arrow(color: Mono.good, orig: answer.from, dest: answer.to)})
                         : null,
                     topTable: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16.0),
@@ -354,8 +354,8 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
                                   ? scheme.onSurfaceVariant
                                   : switch (_answer) {
                                       _Answer.waiting => null,
-                                      _Answer.correct || _Answer.corrected => Flare.green,
-                                      _Answer.wrong => Flare.red,
+                                      _Answer.correct || _Answer.corrected => Mono.good,
+                                      _Answer.wrong => Mono.bad,
                                     },
                             ),
                           ),
@@ -446,12 +446,12 @@ class const _MistakeEvals({
                 TextSpan(text: '${_evalText(before, side)} → '),
                 TextSpan(
                   text: _evalText(played, side),
-                  style: const TextStyle(color: Flare.red, fontWeight: FontWeight.w800),
+                  style: const TextStyle(color: Mono.bad, fontWeight: FontWeight.w800),
                 ),
                 if (loss != null)
                   TextSpan(
                     text: '  (${loss.toStringAsFixed(1)})',
-                    style: const TextStyle(color: Flare.red),
+                    style: const TextStyle(color: Mono.bad),
                   ),
               ],
             ),
@@ -467,12 +467,12 @@ class const _MistakeEvals({
                   ),
                   TextSpan(
                     text: _evalText(best, side),
-                    style: const TextStyle(color: Flare.green, fontWeight: FontWeight.w800),
+                    style: const TextStyle(color: Mono.good, fontWeight: FontWeight.w800),
                   ),
                   if (gain != null)
                     TextSpan(
                       text: '  (+${gain.toStringAsFixed(1)} on your move)',
-                      style: const TextStyle(color: Flare.green),
+                      style: const TextStyle(color: Mono.good),
                     ),
                 ],
               ),

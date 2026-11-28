@@ -202,7 +202,7 @@ class const ReviewedGameTile({
             Text(
               '${moveLabel(tag.ply, tag.san)} · ${tagList.byId(tag.tagId)?.label ?? tag.tagId}',
               style: TextStyle(
-                color: tagList.byId(tag.tagId)?.kind == TagKind.good ? Flare.green : Flare.red,
+                color: tagList.byId(tag.tagId)?.kind == TagKind.good ? Mono.good : Mono.bad,
               ),
             ),
           if (game.note.isNotEmpty)

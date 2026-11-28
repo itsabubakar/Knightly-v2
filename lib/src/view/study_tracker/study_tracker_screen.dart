@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:lichess_mobile/src/model/progression/xp_rules.dart';
 import 'package:lichess_mobile/src/model/study_tracker/study_tracker.dart';
-import 'package:lichess_mobile/src/styles/knightly_theme.dart';
 import 'package:lichess_mobile/src/styles/styles.dart';
 import 'package:lichess_mobile/src/tab_navigation.dart';
 import 'package:lichess_mobile/src/utils/navigation.dart';
@@ -103,7 +102,8 @@ class _StudyTrackerScreenState() extends ConsumerState<StudyTrackerScreen> {
                       formatClock(timer.remaining(now) ?? timer.elapsed(now)),
                       style: const TextStyle(fontSize: 56, fontWeight: FontWeight.w900),
                     ),
-                    if (timer.isPaused) const Text('Paused', style: TextStyle(color: Flare.orange)),
+                    if (timer.isPaused)
+                      Text('Paused', style: TextStyle(color: ColorScheme.of(context).primary)),
                     const SizedBox(height: 16.0),
                     Row(
                       children: [

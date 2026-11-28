@@ -110,7 +110,7 @@ class _ReviewCardState() extends ConsumerState<ReviewCard> {
                 _InsightTile(
                   value: insights.gamesWithMistakes,
                   label: 'Games with mistakes',
-                  color: Flare.red,
+                  color: Mono.bad,
                 ),
               ],
             ),
@@ -119,11 +119,7 @@ class _ReviewCardState() extends ConsumerState<ReviewCard> {
               children: [
                 _InsightTile(value: insights.timeTroubleGames, label: 'Time trouble games'),
                 const SizedBox(width: 8.0),
-                _InsightTile(
-                  value: insights.strongGames,
-                  label: 'Strong games',
-                  color: Flare.green,
-                ),
+                _InsightTile(value: insights.strongGames, label: 'Strong games', color: Mono.good),
               ],
             ),
             const SizedBox(height: 20.0),
@@ -155,8 +151,8 @@ class _ReviewCardState() extends ConsumerState<ReviewCard> {
                           value: count / maxCount,
                           minHeight: 8,
                           color: tagList.byId(tagId)?.kind == TagKind.good
-                              ? Flare.green
-                              : Flare.orange,
+                              ? Mono.good
+                              : Mono.cobalt,
                           backgroundColor: scheme.surfaceContainerHighest,
                         ),
                       ),
