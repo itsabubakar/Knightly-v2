@@ -1,5 +1,8 @@
 import 'package:dartchess/dartchess.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lichess_mobile/src/db/knightly_database.dart';
+import 'package:lichess_mobile/src/model/analysis/analysis_source.dart';
 import 'package:lichess_mobile/src/model/common/chess.dart';
 import 'package:lichess_mobile/src/model/common/id.dart';
 import 'package:lichess_mobile/src/model/common/perf.dart';
@@ -8,6 +11,7 @@ import 'package:lichess_mobile/src/model/game/exported_game.dart';
 import 'package:lichess_mobile/src/model/game/game.dart';
 import 'package:lichess_mobile/src/model/game/game_status.dart';
 import 'package:lichess_mobile/src/model/game/player.dart';
+import 'package:lichess_mobile/src/model/local_analysis/local_analysis_runner.dart';
 import 'package:lichess_mobile/src/model/user/user.dart';
 import 'package:lichess_mobile/src/view/game/game_list_tile.dart';
 import 'package:material_ui/material_ui.dart';
@@ -92,6 +96,43 @@ void main() {
       // No rating change in a casual game: the result, in its box (Android).
       expect(find.text('W'), findsOneWidget);
       expect(find.textContaining('▲'), findsNothing);
+    });
+
+    testWidgets('a game analysed on the phone is marked as analysed', (tester) async {
+      Widget tile() => Scaffold(
+        body: GameListTile(
+          item: (
+            game: makeGame(
+              source: GameSource.lobby,
+              white: const Player(
+                user: LightUser(id: UserId('white'), name: 'White'),
+              ),
+              black: const Player(
+                user: LightUser(id: UserId('black'), name: 'Black'),
+              ),
+            ),
+            pov: Side.white,
+          ),
+        ),
+      );
+      final app = await makeTestProviderScopeApp(tester, home: tile());
+      await tester.pumpWidget(app);
+      await tester.pump();
+      expect(find.byKey(const ValueKey('analysed')), findsNothing);
+
+      final container = ProviderScope.containerOf(tester.element(find.byType(GameListTile)));
+      final db = await tester.runAsync(() => container.read(knightlyDatabaseProvider.future));
+      await tester.runAsync(
+        () => saveLocalAnalysis(db!, const GameId('qVChCOTc'), [
+          (cp: 20, mate: null, pv: const ['e2e4']),
+        ], deep: false),
+      );
+      container.invalidate(hasLocalAnalysisProvider(const GameId('qVChCOTc')));
+      await tester.runAsync(
+        () => container.read(hasLocalAnalysisProvider(const GameId('qVChCOTc')).future),
+      );
+      await tester.pump();
+      expect(find.byKey(const ValueKey('analysed')), findsOneWidget);
     });
   });
 }

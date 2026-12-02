@@ -7,6 +7,7 @@ import 'package:lichess_mobile/src/db/knightly_database.dart';
 import 'package:lichess_mobile/src/model/account/account_preferences.dart';
 import 'package:lichess_mobile/src/model/progression/progression.dart';
 import 'package:lichess_mobile/src/model/review/game_tags.dart';
+import 'package:lichess_mobile/src/model/review/verdict_tags.dart';
 import 'package:lichess_mobile/src/model/study/study_bookmarks.dart';
 import 'package:lichess_mobile/src/model/study_tracker/study_tracker.dart';
 import 'package:logging/logging.dart';
@@ -121,6 +122,7 @@ class KnightlyBackup(final Ref _ref) {
     _ref.invalidate(studySessionsProvider);
     _ref.invalidate(studyTimerProvider);
     _ref.invalidate(tagListProvider);
+    _ref.invalidate(verdictTagListProvider);
   }
 
   /// Writes [export] to a new file in the temporary directory, to share it.

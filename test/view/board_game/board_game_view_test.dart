@@ -20,11 +20,13 @@ import 'package:lichess_mobile/src/view/game/correspondence_clock_widget.dart';
 import 'package:lichess_mobile/src/view/game/game_screen.dart';
 import 'package:lichess_mobile/src/view/game/game_screen_providers.dart';
 import 'package:lichess_mobile/src/view/settings/board_settings_screen.dart';
+import 'package:lichess_mobile/src/view/study_tracker/session_clock.dart';
 import 'package:lichess_mobile/src/view/user/user_screen.dart';
 import 'package:lichess_mobile/src/widgets/bottom_bar.dart';
 import 'package:lichess_mobile/src/widgets/clock.dart';
 import 'package:lichess_mobile/src/widgets/game_layout.dart';
 import 'package:lichess_mobile/src/widgets/material_diff.dart';
+import 'package:lichess_mobile/src/widgets/platform_context_menu_button.dart';
 import 'package:lichess_mobile/src/widgets/settings.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -45,9 +47,9 @@ Future<void> _closeResult(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 300));
 }
 
-/// Opens the game menu (the bottom bar's Menu).
+/// Opens the game menu (in the app bar).
 Future<void> _openMenu(WidgetTester tester) async {
-  await tester.tap(_button('Menu'));
+  await tester.tap(find.byTooltip('Menu'));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 300));
 }
@@ -158,6 +160,18 @@ void main() {
     await closeGame(tester);
   });
 
+  testWidgets("the opponent's presence: a dot, online or not", (tester) async {
+    api.getResponses['/api/users/status'] = [
+      {'id': 'opponent', 'name': 'opponent', 'online': true},
+    ];
+    await openGame(tester);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const ValueKey('opponent-online')), findsOneWidget);
+    // Not for the user.
+    expect(find.byKey(const ValueKey('opponent-offline')), findsNothing);
+    await closeGame(tester);
+  });
+
   testWidgets('a correspondence game shows the time left to move', (tester) async {
     await openGame(
       tester,
@@ -201,13 +215,13 @@ void main() {
   testWidgets('zen mode hides the names, the chat and the moves', (tester) async {
     await openGame(tester);
     expect(find.textContaining('opponent', findRichText: true), findsOneWidget);
-    expect(find.byTooltip('Chat'), findsOneWidget);
+    expect(_button('Chat'), findsOneWidget);
 
     await openSettings(tester);
     await tester.tap(settingSwitch('Zen mode'));
     await tester.pump();
     expect(find.textContaining('opponent', findRichText: true), findsNothing);
-    expect(find.byTooltip('Chat'), findsNothing);
+    expect(_button('Chat'), findsNothing);
     expect(tester.widget<GameLayout>(find.byType(GameLayout)).zenMode, isTrue);
     await closeGame(tester);
   });
@@ -234,7 +248,7 @@ void main() {
       tester.widget<GameLayout>(find.byType(GameLayout)).boardSettingsOverrides?.blindfoldMode,
       isTrue,
     );
-    expect(find.byTooltip('Chat'), findsNothing);
+    expect(_button('Chat'), findsNothing);
     await closeGame(tester);
   });
 
@@ -277,6 +291,7 @@ void main() {
 
   testWidgets('a real-time game has no analysis board or notes while it goes on', (tester) async {
     await openGame(tester);
+    expect(_button('Analysis board'), findsNothing);
     await _openMenu(tester);
     expect(find.text('Analysis board'), findsNothing);
     expect(find.text('Notes'), findsNothing);
@@ -284,15 +299,23 @@ void main() {
     await closeGame(tester);
   });
 
-  testWidgets('a correspondence game has an analysis board without engine', (tester) async {
+  testWidgets('a correspondence game has an analysis board in its bottom bar, without engine or '
+      'session clock', (tester) async {
     await openGame(tester, gameFull: gameFullJson(moves: 'e2e4 e7e5', daysPerTurn: 3));
-    await _openMenu(tester);
-    await tester.tap(find.text('Analysis board'));
+    await tester.tap(_button('Analysis board'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(AnalysisScreen), findsOneWidget);
     final screen = tester.widget<AnalysisScreen>(find.byType(AnalysisScreen));
-    expect(screen.options, isA<Pgn>().having((o) => o.isComputerAnalysisAllowed, 'engine', false));
+    expect(
+      screen.options,
+      isA<Pgn>()
+          .having((o) => o.isComputerAnalysisAllowed, 'engine', false)
+          .having((o) => o.countsAnalysisTime, 'counts time', false),
+    );
+    expect(find.byType(SessionClock), findsNothing);
+    // Nothing to bookmark or share: no menu in the app bar.
+    expect(find.byType(ContextMenuIconButton), findsNothing);
     await closeGame(tester);
   });
 
@@ -430,7 +453,7 @@ void main() {
 
   testWidgets('chat: unread badge, messages, quick phrases', (tester) async {
     await openGame(tester);
-    expect(find.byTooltip('Chat'), findsOneWidget);
+    expect(_button('Chat'), findsOneWidget);
 
     api.gameLines.add({
       'type': 'chatLine',
@@ -446,9 +469,9 @@ void main() {
       'text': 'Nice game',
     });
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.descendant(of: find.byTooltip('Chat'), matching: find.text('1')), findsOneWidget);
+    expect(find.descendant(of: _button('Chat'), matching: find.text('1')), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Chat'));
+    await tester.tap(_button('Chat'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Hi there'), findsOneWidget);
@@ -774,7 +797,7 @@ void main() {
       gameFull: gameFullJson(moves: 'e2e4', tournamentId: 'arena123'),
       sounds: sounds,
     );
-    expect(find.byTooltip('Chat'), findsNothing);
+    expect(_button('Chat'), findsNothing);
 
     // The opponent goes berserk.
     api.gameLines.add(gameStateJson(moves: 'e2e4', bberserk: true));

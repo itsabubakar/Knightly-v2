@@ -183,14 +183,26 @@ class StudyController(final StudyOptions options)
 
   @override
   void onCurrentPathEvalChanged(bool isSameEvalString) {
-    _refreshCurrentNode(recomputeRootView: !isSameEvalString);
+    _refreshCurrentNode(recomputeCurrentEval: !isSameEvalString);
   }
 
-  void _refreshCurrentNode({bool recomputeRootView = false}) {
+  @override
+  void onAllEvalsChanged() => _refreshCurrentNode(recomputeRootView: true);
+
+  /// Refreshes the current node, and the view of the tree: the whole of it with
+  /// [recomputeRootView], or only the eval of the current node with [recomputeCurrentEval] (the
+  /// engine's updates: copying the whole tree for each made long analysed games freeze).
+  void _refreshCurrentNode({bool recomputeRootView = false, bool recomputeCurrentEval = false}) {
+    final current = state.requireValue;
+    final node = _root.nodeAt(current.currentPath);
     state = AsyncData(
-      state.requireValue.copyWith(
-        root: recomputeRootView ? _root.view : state.requireValue.root,
-        currentNode: StudyCurrentNode.fromNode(_root.nodeAt(state.requireValue.currentPath)),
+      current.copyWith(
+        root: recomputeRootView
+            ? _root.view
+            : recomputeCurrentEval
+            ? current.root?.withEvalAt(current.currentPath, node.eval)
+            : current.root,
+        currentNode: StudyCurrentNode.fromNode(node),
       ),
     );
   }

@@ -1,3 +1,7 @@
+import 'package:lichess_mobile/src/view/analysis/review_lock.dart';
+import 'package:lichess_mobile/src/model/review/game_review.dart';
+import 'package:lichess_mobile/src/model/auth/auth_controller.dart';
+import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_controller.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_preferences.dart';
@@ -17,6 +21,11 @@ class const AnalysisTreeView(final AnalysisOptions options) extends ConsumerWidg
     final enableServerAnalysis = !options.isLichessGameAnalysis || prefs.enableServerAnalysis;
     final currentNode =
         analysisState.root.branchesOn(analysisState.currentPath).lastOrNull ?? analysisState.root;
+    // Knightly: the moves the user tagged in their own game.
+    final reviewGameId = ownReviewedGameId(analysisState, ref.watch(authControllerProvider));
+    final taggedPlies = reviewGameId != null
+        ? ref.watch(gameReviewProvider(reviewGameId)).value?.tags.map((tag) => tag.ply).toISet()
+        : null;
     return MovesWithVariationsBar(
       currentNode: currentNode,
       currentPath: analysisState.currentPath,
@@ -43,6 +52,7 @@ class const AnalysisTreeView(final AnalysisOptions options) extends ConsumerWidg
               shouldShowAnnotations: enableServerAnalysis && prefs.showAnnotations,
               premovePaths: analysisState.forecast?.lines,
               displayMode: prefs.inlineNotation ? .inlineNotation : .twoColumn,
+              taggedPlies: taggedPlies,
             ),
             if (analysisState.archivedGame != null)
               Padding(

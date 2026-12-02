@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:lichess_mobile/src/db/knightly_database.dart';
+import 'package:lichess_mobile/src/model/analysis/analysis_source.dart';
 import 'package:lichess_mobile/src/model/auth/auth_controller.dart';
 import 'package:lichess_mobile/src/model/board_api/board_api.dart';
 import 'package:lichess_mobile/src/model/common/chess.dart';
@@ -82,10 +83,18 @@ class ServerAnalysisService(final Ref ref) {
 
   Completer<void>? _analysisCompleter;
 
-  final _analysisProgress = ValueNotifier<(ServerAnalysisSource, ServerEvalEvent)?>(null);
+  // Knightly: not a ValueNotifier, which compares the new event with the last one before
+  // notifying: an event holds the whole analysis tree, compared map by map (each map hashing all
+  // it holds), which took seconds on a long game and froze the app ("Deep analysis").
+  final _analysisProgress = _EventNotifier<(ServerAnalysisSource, ServerEvalEvent)?>(null);
 
   /// The current game being analyzed.
   ValueListenable<ServerAnalysisSource?> get currentAnalysis => _currentAnalysis;
+
+  /// Whether the analysis of [source] is made on the phone (a game: no lichess account needed),
+  /// rather than by lichess (a study chapter).
+  bool analysesOnPhone(ServerAnalysisSource source) =>
+      source is _GameServerAnalysisSource && ref.read(useBoardApiProvider);
 
   /// The last analysis progress event received from the server.
   ValueListenable<(ServerAnalysisSource, ServerEvalEvent)?> get lastAnalysisEvent =>
@@ -269,7 +278,10 @@ class ServerAnalysisService(final Ref ref) {
     };
 
     if (saved != null) {
-      emit(saved.evals);
+      // Asked to go deeper on the quick analysis shown: it's on the board already.
+      final isShown =
+          deep && _localDepth.value == (source, false) && _analysisProgress.value?.$1 == source;
+      if (!isShown) emit(saved.evals);
       _localDepth.value = (source, saved.deep);
       // Deep already, or only shown: nothing to run.
       if (saved.deep || !deep) return;
@@ -296,6 +308,8 @@ class ServerAnalysisService(final Ref ref) {
           if (evals == null) return;
           emit(evals);
           await saveLocalAnalysis(db, gameId, evals, deep: false);
+          // The game lists mark the analysed games.
+          ref.invalidate(hasLocalAnalysisProvider(gameId));
           _localDepth.value = (source, false);
           // The deep pass when asked for.
           if (!deep) return;
@@ -478,5 +492,18 @@ class CurrentAnalysis() extends Notifier<ServerAnalysisSource?> {
     if (state != source) {
       state = source;
     }
+  }
+}
+
+/// A [ValueListenable] that notifies its listeners whenever its value is set to another object,
+/// without comparing the two (see [ServerAnalysisService._analysisProgress]).
+class _EventNotifier<T>(var T _value) extends ChangeNotifier implements ValueListenable<T> {
+  @override
+  T get value => _value;
+
+  set value(T value) {
+    if (identical(_value, value)) return;
+    _value = value;
+    notifyListeners();
   }
 }

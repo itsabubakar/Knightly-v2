@@ -4,9 +4,12 @@ import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_controller.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_preferences.dart';
+import 'package:lichess_mobile/src/model/auth/auth_controller.dart';
 import 'package:lichess_mobile/src/model/engine/position_evaluator.dart';
+import 'package:lichess_mobile/src/model/review/review_progress.dart';
 import 'package:lichess_mobile/src/model/settings/board_preferences.dart';
 import 'package:lichess_mobile/src/view/analysis/analysis_board.dart';
+import 'package:lichess_mobile/src/view/analysis/review_lock.dart';
 
 class const GameAnalysisBoard({
   required final AnalysisOptions options,
@@ -43,6 +46,15 @@ class _GameAnalysisBoardState()
 
   @override
   AnalysisPrefs get analysisPrefs => ref.watch(analysisPreferencesProvider);
+
+  /// The user's own game: no arrow until they have been through it (it may have been turned on in
+  /// another board below this one).
+  @override
+  bool get hideBestMoveArrow {
+    final gameId = ownReviewedGameId(analysisState, ref.watch(authControllerProvider));
+    if (gameId == null) return false;
+    return !(ref.watch(reviewProgressProvider(gameId)).value?.unlocked ?? false);
+  }
 
   @override
   bool get showAnnotations =>

@@ -32,7 +32,8 @@ class const ConnectedIcon({
       message: label,
       child: Icon(
         isConnected ? Symbols.circle : Symbols.wifi_off,
-        color: isConnected ? context.lichessColors.green : textShade(context, 0.3),
+        // Knightly: online in the accent blue, like the other presence dots.
+        color: isConnected ? ColorScheme.of(context).primary : textShade(context, 0.3),
         size: size,
         fill: 1,
       ),

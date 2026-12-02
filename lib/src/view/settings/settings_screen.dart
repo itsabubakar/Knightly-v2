@@ -8,6 +8,7 @@ import 'package:lichess_mobile/src/model/account/account_repository.dart';
 import 'package:lichess_mobile/src/model/auth/auth_controller.dart';
 import 'package:lichess_mobile/src/model/common/preloaded_data.dart';
 import 'package:lichess_mobile/src/model/daily_training/daily_goals.dart';
+import 'package:lichess_mobile/src/model/notifications/reminders.dart';
 import 'package:lichess_mobile/src/model/settings/general_preferences.dart';
 import 'package:lichess_mobile/src/model/user/user.dart';
 import 'package:lichess_mobile/src/network/connectivity.dart';
@@ -23,6 +24,7 @@ import 'package:lichess_mobile/src/view/settings/board_settings_screen.dart';
 import 'package:lichess_mobile/src/view/settings/broadcast_settings_screen.dart';
 import 'package:lichess_mobile/src/view/settings/engine_settings_screen.dart';
 import 'package:lichess_mobile/src/view/settings/http_log_screen.dart';
+import 'package:lichess_mobile/src/view/settings/reminder_settings_screen.dart';
 import 'package:lichess_mobile/src/view/settings/sound_settings_screen.dart';
 import 'package:lichess_mobile/src/view/settings/theme_settings_screen.dart';
 import 'package:lichess_mobile/src/view/settings/training_goals_screen.dart';
@@ -234,6 +236,16 @@ class const SettingsScreen({super.key}) extends ConsumerWidget {
                   onTap: () {
                     showDailyGoalsSheet(context);
                   },
+                ),
+                // Knightly: its own notifications (correspondence deadlines, reminders).
+                ListTile(
+                  leading: const Icon(Icons.notifications_outlined),
+                  title: const Text('Notifications'),
+                  subtitle: Text(reminderPrefsSummary(ref.watch(reminderPrefsProvider))),
+                  trailing: Theme.of(context).platform == TargetPlatform.iOS
+                      ? const CupertinoListTileChevron()
+                      : null,
+                  onTap: () => Navigator.of(context).push(ReminderSettingsScreen.buildRoute()),
                 ),
               ],
             ),

@@ -24,6 +24,7 @@ import 'package:lichess_mobile/src/model/common/speed.dart';
 import 'package:lichess_mobile/src/model/game/game_board_params.dart';
 import 'package:lichess_mobile/src/model/game/game_preferences.dart';
 import 'package:lichess_mobile/src/model/game/game_repository.dart';
+import 'package:lichess_mobile/src/model/game/game_start.dart';
 import 'package:lichess_mobile/src/model/game/game_status.dart';
 import 'package:lichess_mobile/src/model/game/material_diff.dart';
 import 'package:lichess_mobile/src/model/lobby/game_seek.dart';
@@ -32,6 +33,7 @@ import 'package:lichess_mobile/src/model/settings/board_preferences.dart';
 import 'package:lichess_mobile/src/model/settings/general_preferences.dart';
 import 'package:lichess_mobile/src/model/tournament/tournament_repository.dart';
 import 'package:lichess_mobile/src/model/user/user.dart';
+import 'package:lichess_mobile/src/model/user/user_online.dart';
 import 'package:lichess_mobile/src/model/user/user_repository_providers.dart';
 import 'package:lichess_mobile/src/network/http.dart';
 import 'package:lichess_mobile/src/service/create_game_service.dart';
@@ -462,6 +464,7 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
           pgn: game.pgn,
           variant: game.variant,
           isComputerAnalysisAllowed: false,
+          countsAnalysisTime: false,
           initialMoveCursor: game.sans.length,
         ),
       ),
@@ -918,13 +921,11 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
               position: position,
               side: bottomSide,
               timeLeft: game.timeLeft(bottomSide, now),
+              // Correspondence: when the last move was played, in the bar.
+              subtitle: game.isCorrespondence && !game.isOver && _lastMoveAt != null
+                  ? 'Last move ${relativeDate(context.l10n, _lastMoveAt!)}'
+                  : null,
             ),
-            // Correspondence: when the last move was played, under the clocks.
-            if (game.isCorrespondence && !game.isOver && _lastMoveAt != null)
-              Text(
-                'Last move ${relativeDate(context.l10n, _lastMoveAt!)}',
-                style: TextStyle(color: ColorScheme.of(context).onSurfaceVariant, fontSize: 12),
-              ),
           ],
         ),
         moves: game.sans.toList(),
@@ -1001,6 +1002,14 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
                         _controller.proposeOrAcceptTakeback,
                         'Could not propose a takeback.',
                       ),
+              ),
+            // A correspondence game going on: its moves on the analysis board, to try lines.
+            if (game.isCorrespondence && game.mySide != null && !game.isOver)
+              BottomBarButton(
+                key: const ValueKey('correspondence-analysis'),
+                label: 'Analysis board',
+                icon: Icons.biotech_outlined,
+                onTap: () => _openCorrespondenceAnalysis(game),
               ),
             // The chat, with its unread count (the menu is in the app bar).
             if (canChat)
@@ -1080,6 +1089,8 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
                 ],
               ),
         actions: [
+          // The connection: lichess's lag bars (grey while the game stream reconnects).
+          if (value != null) const SocketPingRatingIcon(),
           if (value != null)
             IconButton(
               tooltip: 'Menu',
@@ -1177,7 +1188,6 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
           ),
         ),
         if (isOngoingCorrespondence) ...[
-          action(Icons.biotech_outlined, 'Analysis board', () => _openCorrespondenceAnalysis(game)),
           action(
             Icons.edit_note,
             'Notes',
@@ -1224,7 +1234,15 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
         : game.daysPerTurn != null
         ? '${game.daysPerTurn} days'
         : 'Unlimited';
-    return '$control · ${game.rated ? 'Rated' : 'Casual'}';
+    // Knightly: how long a correspondence game has run.
+    final startedAt = game.clock == null && !game.isOver
+        ? ref.watch(gameStartProvider(game.id)).value
+        : null;
+    return [
+      control,
+      if (game.rated) 'Rated' else 'Casual',
+      if (startedAt != null) 'Day ${correspondenceDay(startedAt, DateTime.now())}',
+    ].join(' · ');
   }
 }
 
@@ -1344,6 +1362,9 @@ class const BoardGamePlayer({
   required final Position position,
   required final Side side,
   required final Duration? timeLeft,
+
+  /// A line under the name (the last move of a correspondence game).
+  final String? subtitle,
   super.key,
 }) extends ConsumerWidget {
   @override
@@ -1359,11 +1380,16 @@ class const BoardGamePlayer({
       _ => false,
     };
     final scheme = ColorScheme.of(context);
-    // Knightly (Minimal Mono, Android): the name in the serif, the rating small and grey, no
-    // colour dot (the board says which side is whose).
+    // Knightly (Minimal Mono, Android): the name in the sans (so that the clock never crowds it),
+    // the rating small and grey, no colour dot (the board says which side is whose).
     final isMono = Theme.of(context).platform != TargetPlatform.iOS;
     final active = !game.isOver && game.sideToMove == side;
     final userId = player.id;
+    // The opponent's presence: a dot, blue when online, dark yellow when not.
+    final isOpponent = game.mySide != null && side != game.mySide;
+    final online = isOpponent && userId != null && !game.isAgainstAi && !game.isOver
+        ? ref.watch(userOnlineProvider(userId))
+        : null;
     // The patron wings and the flair, from the player's profile.
     final profile = userId != null && !zenMode ? ref.watch(userProvider(userId)).value : null;
     // The score of the player against the other, in their games together.
@@ -1448,10 +1474,30 @@ class const BoardGamePlayer({
                                 fontWeight: player.title == 'BOT' ? null : FontWeight.w800,
                               ),
                             ),
+                          if (online != null)
+                            WidgetSpan(
+                              alignment: PlaceholderAlignment.middle,
+                              child: Padding(
+                                padding: const EdgeInsets.only(right: 6.0),
+                                child: Container(
+                                  key: ValueKey(online ? 'opponent-online' : 'opponent-offline'),
+                                  width: 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: online
+                                        ? scheme.primary
+                                        : Theme.of(context).brightness == Brightness.dark
+                                        ? const Color(0xFFD9B13B)
+                                        : const Color(0xFF9A7B0A),
+                                  ),
+                                ),
+                              ),
+                            ),
                           TextSpan(
                             text: player.name,
                             style: isMono
-                                ? const TextStyle(fontFamily: Mono.serif, fontSize: 19)
+                                ? const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)
                                 : const TextStyle(fontWeight: FontWeight.w700),
                           ),
                           if (profile?.flair case final flair?)
@@ -1513,6 +1559,13 @@ class const BoardGamePlayer({
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                  if (subtitle != null)
+                    Text(
+                      subtitle!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 11.5),
+                    ),
                   if (materialFormat.visible)
                     MaterialDifferenceDisplay(
                       materialDiff: MaterialDiff.fromPosition(position).bySide(side),

@@ -1,4 +1,3 @@
-import 'package:collection/collection.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:dartchess/dartchess.dart';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
@@ -438,14 +437,10 @@ class const DailyPuzzle({super.key}) extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isOnline = ref.watch(isDeviceOnlineProvider);
     final puzzle = ref.watch(dailyPuzzleProvider);
-    // Solved today: checked by Today's training (lichess's puzzle activity).
-    final isSolved =
-        ref
-            .watch(dailyTrainingProvider)
-            .value
-            ?.firstWhereOrNull((task) => task.task == DailyTask.puzzle)
-            ?.isDone ??
-        false;
+    // Solved: this puzzle, not the day's task (a puzzle of the day still shown the next day was
+    // marked solved once the day's task was done).
+    final shownId = puzzle.value?.puzzle.id;
+    final isSolved = shownId != null && (ref.watch(puzzleSolvedProvider(shownId)).value ?? false);
 
     return puzzle.when(
       data: (data) {

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lichess_mobile/src/model/analysis/best_move_arrow.dart';
 import 'package:lichess_mobile/src/model/broadcast/broadcast_analysis_controller.dart';
 import 'package:lichess_mobile/src/model/broadcast/broadcast_preferences.dart';
 import 'package:lichess_mobile/src/model/common/id.dart';
@@ -97,9 +98,9 @@ class const BroadcastGameSettingsScreen(
               ),
               SwitchSettingTile(
                 title: Text(context.l10n.bestMoveArrow),
-                value: broadcastPrefs.showBestMoveArrow,
-                onChanged: (value) =>
-                    ref.read(broadcastPreferencesProvider.notifier).toggleShowBestMoveArrow(),
+                // Not saved: off each time the board opens.
+                value: ref.watch(bestMoveArrowProvider),
+                onChanged: (_) => ref.read(bestMoveArrowProvider.notifier).toggle(),
               ),
             ],
           ),

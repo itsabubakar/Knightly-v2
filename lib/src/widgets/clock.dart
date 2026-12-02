@@ -9,7 +9,7 @@ import 'package:lichess_mobile/src/utils/screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _kClockFontSize = 26.0;
-const _kMonoClockFontSize = 22.0;
+const _kMonoClockFontSize = 20.0;
 const _kClockTenthFontSize = 20.0;
 const _kClockHundredsFontSize = 18.0;
 

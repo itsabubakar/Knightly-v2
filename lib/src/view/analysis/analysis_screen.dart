@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,13 +7,16 @@ import 'package:lichess_mobile/src/model/analysis/analysis_controller.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_preferences.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_report.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_source.dart';
+import 'package:lichess_mobile/src/model/analysis/best_move_arrow.dart';
 import 'package:lichess_mobile/src/model/auth/auth_controller.dart';
 import 'package:lichess_mobile/src/model/common/chess.dart';
+import 'package:lichess_mobile/src/model/common/uci.dart';
 import 'package:lichess_mobile/src/model/engine/evaluation_preferences.dart';
 import 'package:lichess_mobile/src/model/game/exported_game.dart';
 import 'package:lichess_mobile/src/model/game/player.dart';
 import 'package:lichess_mobile/src/model/progression/xp_rules.dart';
 import 'package:lichess_mobile/src/model/review/game_review.dart';
+import 'package:lichess_mobile/src/model/review/review_progress.dart';
 import 'package:lichess_mobile/src/service/server_analysis_service.dart';
 import 'package:lichess_mobile/src/tab_navigation.dart';
 import 'package:lichess_mobile/src/utils/focus_detector.dart';
@@ -28,6 +33,7 @@ import 'package:lichess_mobile/src/view/analysis/board_size_toggle_button.dart';
 import 'package:lichess_mobile/src/view/analysis/conditional_premoves.dart';
 import 'package:lichess_mobile/src/view/analysis/game_analysis_board.dart';
 import 'package:lichess_mobile/src/view/analysis/retro_screen.dart';
+import 'package:lichess_mobile/src/view/analysis/review_lock.dart';
 import 'package:lichess_mobile/src/view/analysis/server_analysis.dart';
 import 'package:lichess_mobile/src/view/analysis/tree_view.dart';
 import 'package:lichess_mobile/src/view/engine/engine_button.dart';
@@ -88,6 +94,33 @@ class const _AnalysisScreen({required final AnalysisOptions options})
 
 class _AnalysisScreenState() extends ConsumerState<_AnalysisScreen> {
   @override
+  void initState() {
+    super.initState();
+    // Knightly: how far the user goes through their own game (the best move arrow unlocks at the
+    // last move). The position the board opens on doesn't count, only where the user goes.
+    ref.listenManual<UciPath?>(
+      analysisControllerProvider(widget.options).select((s) => s.value?.currentPath),
+      (previous, next) {
+        if (previous != null && next != null) unawaited(_onReviewMove());
+      },
+    );
+  }
+
+  Future<void> _onReviewMove() async {
+    final state = ref.read(analysisControllerProvider(widget.options)).value;
+    if (state == null || !state.isOnMainline) return;
+    final gameId = ownReviewedGameId(state, ref.read(authControllerProvider));
+    if (gameId == null) return;
+    final snackBar = SnackBarPresenter.of(context);
+    final unlocked = await ref
+        .read(reviewProgressProvider(gameId).notifier)
+        .reached(state.currentPosition.ply, mainlineLastPly(state));
+    if (unlocked && snackBar.mounted) {
+      snackBar.show('Review done. The best move arrow is unlocked.');
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final ctrlProvider = analysisControllerProvider(widget.options);
     // Only the fields shown by the screen and its app bar: the screen is not rebuilt on every move,
@@ -146,7 +179,8 @@ class _AnalysisScreenState() extends ConsumerState<_AnalysisScreen> {
             null => const ExportedGameTitleLoading(),
           },
           actions: [
-            if (value != null)
+            // Nothing to bookmark or share (a correspondence game going on): no empty menu.
+            if (value != null && (value.archivedGame != null || shareActions.isNotEmpty))
               ContextMenuIconButton(
                 icon: const Icon(Icons.more_horiz),
                 semanticsLabel: context.l10n.menu,
@@ -374,11 +408,15 @@ class const _Body({
             GameAnalysisBoard(options: options, boardSize: boardSize, boardRadius: borderRadius),
         smallBoard: smallBoard,
         boardHeader: boardHeader,
-        // Knightly: the time on the analysis board, counted while it's open.
-        boardFooter: BoardFooterWithClock(
-          footer: boardFooter,
-          clock: const SessionClock(category: Discipline.analysis),
-        ),
+        // Knightly: the time on the analysis board, counted while it's open (not while trying moves
+        // in a correspondence game going on).
+        boardFooter: switch (options) {
+          Pgn(countsAnalysisTime: false) || ActiveCorrespondenceGame() => boardFooter,
+          _ => BoardFooterWithClock(
+            footer: boardFooter,
+            clock: const SessionClock(category: Discipline.analysis),
+          ),
+        },
         engineGaugeBuilder: showEvaluationGauge && analysisState.hasAvailableEval(enginePrefs)
             ? (context) {
                 return EngineGauge(params: analysisState.engineGaugeParams(enginePrefs));
@@ -518,9 +556,7 @@ class const _BottomBar({
   Widget build(BuildContext context, WidgetRef ref) {
     final ctrlProvider = analysisControllerProvider(options);
     final analysisState = ref.watch(ctrlProvider).requireValue;
-    final showBestMoveArrow = ref.watch(
-      analysisPreferencesProvider.select((prefs) => prefs.showBestMoveArrow),
-    );
+    final showBestMoveArrow = ref.watch(bestMoveArrowProvider);
 
     // Knightly: the moves of the user's own finished games can be tagged (an archived game is
     // finished: no tagging during a live game).
@@ -530,9 +566,19 @@ class const _BottomBar({
     final san = analysisState.currentNode.sanMove?.san;
     final ply = analysisState.currentPosition.ply;
     final canTag = archivedGame != null && mySide != null && analysisState.isOnMainline;
-    final isTagged =
-        canTag &&
-        (ref.watch(gameReviewProvider(archivedGame.id)).value?.tagsAt(ply).isNotEmpty ?? false);
+    final review = canTag ? ref.watch(gameReviewProvider(archivedGame.id)).value : null;
+    final isTagged = review?.tagsAt(ply).isNotEmpty ?? false;
+    // A cobalt dot on the Tag button: the game has game tags.
+    final hasVerdict = review?.verdicts.isNotEmpty ?? false;
+
+    // Knightly: the user's own game locks the best move arrow until they have been through it.
+    final reviewGameId = ownReviewedGameId(analysisState, authUser);
+    final reviewProgress = reviewGameId != null
+        ? ref.watch(reviewProgressProvider(reviewGameId)).value
+        : null;
+    final lastPly = mainlineLastPly(analysisState);
+    // Locked while the progress is loading too.
+    final arrowLocked = reviewGameId != null && !(reviewProgress?.unlocked ?? false);
 
     return BottomBar(
       cupertinoGlass: true,
@@ -547,34 +593,78 @@ class const _BottomBar({
               icon: Icons.menu,
             ),
             if (analysisState.isComputerAnalysisAllowed)
-              BottomBarButton(
-                key: const ValueKey('toggle-best-move-arrow'),
-                label: context.l10n.bestMoveArrow,
-                icon: Icons.arrow_outward,
-                highlighted: showBestMoveArrow,
-                onTap: () =>
-                    ref.read(analysisPreferencesProvider.notifier).toggleShowBestMoveArrow(),
-              ),
+              if (arrowLocked)
+                BottomBarButton(
+                  key: const ValueKey('locked-best-move-arrow'),
+                  label: context.l10n.bestMoveArrow,
+                  icon: Icons.arrow_outward,
+                  iconWidget: ReviewRingIcon(progress: reviewProgress?.fraction(lastPly) ?? 0.0),
+                  onTap: () async {
+                    final showAnyway = await showReviewLockDialog(
+                      context,
+                      furthestPly: reviewProgress?.furthestPly ?? 0,
+                      lastPly: lastPly,
+                    );
+                    if (showAnyway) {
+                      await ref.read(reviewProgressProvider(reviewGameId).notifier).unlock();
+                      ref.read(bestMoveArrowProvider.notifier).show();
+                    }
+                  },
+                )
+              else
+                BottomBarButton(
+                  key: const ValueKey('toggle-best-move-arrow'),
+                  label: context.l10n.bestMoveArrow,
+                  icon: Icons.arrow_outward,
+                  highlighted: showBestMoveArrow,
+                  onTap: () => ref.read(bestMoveArrowProvider.notifier).toggle(),
+                ),
             if (canTag)
               BottomBarButton(
                 key: const ValueKey('tag-move'),
                 label: 'Tag move',
                 icon: Symbols.sell,
+                iconWidget: hasVerdict
+                    ? Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Icon(
+                            Symbols.sell,
+                            color: isTagged ? ColorScheme.of(context).primary : null,
+                          ),
+                          Positioned(
+                            key: const ValueKey('game-tagged-dot'),
+                            top: -2.0,
+                            right: -4.0,
+                            child: Container(
+                              width: 7.0,
+                              height: 7.0,
+                              decoration: BoxDecoration(
+                                color: ColorScheme.of(context).primary,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : null,
                 highlighted: isTagged,
-                onTap: san == null
-                    ? null
-                    : () => showAdaptiveBottomSheet<void>(
-                        context: context,
-                        isScrollControlled: true,
-                        builder: (_) => TagMoveSheet(
-                          info: reviewedGameInfo(context, archivedGame, mySide),
-                          ply: ply,
-                          san: san,
-                          options: options,
-                          path: analysisState.currentPath,
-                          verdict: analysisVerdict(analysisState.currentNode.nags),
-                        ),
-                      ),
+                // At the start or the end of the game, the sheet opens on the Game tab.
+                onTap: () => showAdaptiveBottomSheet<void>(
+                  context: context,
+                  isScrollControlled: true,
+                  builder: (_) => TagMoveSheet(
+                    info: reviewedGameInfo(context, archivedGame, mySide),
+                    ply: san != null ? ply : null,
+                    san: san,
+                    options: options,
+                    path: analysisState.currentPath,
+                    verdict: analysisVerdict(analysisState.currentNode.nags),
+                    initialTab: ply >= mainlineLastPly(analysisState)
+                        ? ReviewSheetTab.game
+                        : ReviewSheetTab.tag,
+                  ),
+                ),
               ),
           ],
         ),
@@ -647,9 +737,24 @@ class const _BottomBar({
         if (analysisState.archivedGame case final game? when mySide != null)
           BottomSheetAction(
             leading: const Icon(Icons.edit_note),
-            makeLabel: (context) => const Text('Lessons learned'),
-            onPressed: () =>
-                showReviewNoteDialog(context, ref, reviewedGameInfo(context, game, mySide)),
+            makeLabel: (context) => const Text('Review this game'),
+            // The tag sheet on its Game tab: game tags, tagged moves, lessons learned.
+            onPressed: () => showAdaptiveBottomSheet<void>(
+              context: context,
+              isScrollControlled: true,
+              builder: (_) => TagMoveSheet(
+                info: reviewedGameInfo(context, game, mySide),
+                ply: analysisState.isOnMainline && analysisState.currentNode.sanMove != null
+                    ? analysisState.currentPosition.ply
+                    : null,
+                san: analysisState.isOnMainline
+                    ? analysisState.currentNode.sanMove?.san
+                    : null,
+                options: options,
+                path: analysisState.currentPath,
+                initialTab: ReviewSheetTab.game,
+              ),
+            ),
           ),
         if (options case Standalone()) ...[
           // Only allow changing the variant if this is standalone analysis entered from the home screen,

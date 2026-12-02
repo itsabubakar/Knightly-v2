@@ -2,6 +2,7 @@ import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lichess_mobile/src/db/knightly_database.dart';
 import 'package:lichess_mobile/src/model/auth/auth_controller.dart';
+import 'package:lichess_mobile/src/model/common/id.dart';
 import 'package:lichess_mobile/src/model/daily_training/daily_goals.dart';
 import 'package:lichess_mobile/src/model/progression/progression.dart';
 import 'package:lichess_mobile/src/model/progression/streak.dart';
@@ -49,3 +50,23 @@ final dailyTrainingProvider = FutureProvider.autoDispose<IList<DailyTaskProgress
       (task: task, done: counts.of(task), target: goals.target(task)),
   ].toIList();
 }, name: 'DailyTrainingProvider');
+
+/// Whether the user solved the puzzle [id] (lichess's puzzle activity, as the progression syncs it):
+/// the puzzle of the day shows as solved only when it's the one solved.
+final puzzleSolvedProvider = FutureProvider.autoDispose.family<bool, PuzzleId>((
+  Ref ref,
+  PuzzleId id,
+) async {
+  final authUser = ref.watch(authControllerProvider);
+  if (authUser == null) return false;
+  ref.watch(progressionProvider);
+  final db = await ref.watch(knightlyDatabaseProvider.future);
+  final rows = await db.query(
+    'xp_event',
+    columns: ['id'],
+    where: 'id = ? AND userId = ?',
+    whereArgs: ['puzzle:${id.value}', authUser.user.id.value],
+    limit: 1,
+  );
+  return rows.isNotEmpty;
+}, name: 'PuzzleSolvedProvider');

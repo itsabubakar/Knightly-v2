@@ -277,10 +277,29 @@ String _dailyPuzzleKey(Day day) => '$_kDailyPuzzleKey${day.key}';
 
 /// Notes [puzzleId] as the puzzle of the day of [day] (the first one seen that day), so that
 /// later days can tell whether it was solved.
-Future<void> recordDailyPuzzle(Database db, Day day, String puzzleId) => db.insert('kv', {
-  'key': _dailyPuzzleKey(day),
-  'value': puzzleId,
-}, conflictAlgorithm: ConflictAlgorithm.ignore);
+///
+/// A puzzle noted that was the previous day's (still shown, not yet replaced by lichess's new one)
+/// gives way to the new one when it comes.
+Future<void> recordDailyPuzzle(Database db, Day day, String puzzleId) async {
+  Future<String?> noted(Day day) async =>
+      (await db.query(
+            'kv',
+            columns: ['value'],
+            where: 'key = ?',
+            whereArgs: [_dailyPuzzleKey(day)],
+          )).firstOrNull?['value']
+          as String?;
+  final current = await noted(day);
+  if (current == puzzleId) return;
+  final isStale =
+      current != null &&
+      current == await noted(Day.of(day.dateTime.subtract(const Duration(days: 1))));
+  if (current != null && !isStale) return;
+  await db.insert('kv', {
+    'key': _dailyPuzzleKey(day),
+    'value': puzzleId,
+  }, conflictAlgorithm: ConflictAlgorithm.replace);
+}
 
 /// The activity of [userId] on each day since [since] (local days), as the daily tasks count it.
 ///

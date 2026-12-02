@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en-NG">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FFFDF9" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="/icon-192.png?v=3" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="EntryTik" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&family=Instrument+Sans:ital,wght@0,400..700;1,400..700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+    rel="stylesheet" />
+
+  <!-- Default document metadata. These static tags are the only ones every crawler and
+       link-unfurler reads: this is a client-rendered SPA, so anything React sets later is
+       invisible to WhatsApp, Facebook, X, LinkedIn, Slack and iMessage. src/lib/seo.js
+       overrides title/description per route for browsers and Google's render pass only.
+       Per-event previews need edge prerendering; see docs/copy-inventory.md §10. -->
+  <title>KASUMSA AWARDS | Vote on EntryTik</title>
+  <!-- Bing Webmaster Tools ownership check for https://www.entrytik.com/ (spec 005, T035).
+       Public by design; removing it un-verifies the site in Bing. -->
+  <meta name="msvalidate.01" content="42788D0A6EE6BB7221450294FF399479" />
+  <meta name="description" content="9 awards in KASUMSA AWARDS: Mr. KASUMSA, Miss KASUMSA, Sportsman of the Year, Content Creator of the Year. Vote now on EntryTik." />
+  <link rel="canonical" href="https://www.entrytik.com/v/awards-kasumsa-5vjnvd" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="EntryTik" />
+  <meta property="og:locale" content="en_NG" />
+  <meta property="og:url" content="https://www.entrytik.com/v/awards-kasumsa-5vjnvd" />
+  <meta property="og:title" content="KASUMSA AWARDS | Vote on EntryTik" />
+  <meta property="og:description" content="9 awards in KASUMSA AWARDS: Mr. KASUMSA, Miss KASUMSA, Sportsman of the Year, Content Creator of the Year. Vote now on EntryTik." />
+  <meta property="og:image" content="https://www.entrytik.com/icon-512.png" />
+  <meta property="og:image:alt" content="KASUMSA AWARDS" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="KASUMSA AWARDS | Vote on EntryTik" />
+  <meta name="twitter:description" content="9 awards in KASUMSA AWARDS: Mr. KASUMSA, Miss KASUMSA, Sportsman of the Year, Content Creator of the Year. Vote now on EntryTik." />
+  <meta name="twitter:image" content="https://www.entrytik.com/icon-512.png" />
+
+  <!-- The sameAs list below is what ties these profiles to the brand for search
+       engines. It mirrors SOCIAL_LINKS in src/app/components/SocialLinks.jsx;
+       change one and change the other. -->
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://www.entrytik.com/#organization",
+          "name": "EntryTik",
+          "legalName": "Cedar Beulah Holdings Limited",
+          "url": "https://www.entrytik.com/",
+          "logo": "https://www.entrytik.com/icon-512.png",
+          "description": "EntryTik is an online event ticketing platform for Nigeria. Guests buy tickets to concerts, parties and conferences; organizers sell tickets for free and keep the full ticket price, check guests in at the door with rotating QR tickets, and run paid or free online award voting.",
+          "slogan": "Sell out. Check in. Crown a winner.",
+          "email": "support@entrytik.com",
+          "contactPoint": {
+            "@type": "ContactPoint",
+            "contactType": "customer support",
+            "email": "support@entrytik.com",
+            "areaServed": "NG",
+            "availableLanguage": "en"
+          },
+          "sameAs": [
+            "https://instagram.com/entrytik",
+            "https://x.com/useentrytik",
+            "https://facebook.com/entrytik",
+            "https://tiktok.com/@entry.tik"
+          ],
+          "areaServed": { "@type": "Country", "name": "Nigeria" }
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://www.entrytik.com/#website",
+          "name": "EntryTik",
+          "url": "https://www.entrytik.com/",
+          "inLanguage": "en-NG",
+          "publisher": { "@id": "https://www.entrytik.com/#organization" }
+        }
+      ]
+    }
+  </script>
+
+  <noscript>
+    <style>
+      .entrytik-boot {
+        display: none !important;
+      }
+    </style>
+  </noscript>
+  <style>
+    /* Immediate first paint before the JavaScript bundle and app CSS load. */
+    .entrytik-boot {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      padding: 24px;
+      background: radial-gradient(circle at 12% 5%, rgba(174, 97, 79, .13), transparent 32%), #fffdfc;
+      color: #4c3c3b;
+      font-family: system-ui, sans-serif;
+      text-align: center;
+    }
+
+    .entrytik-boot__mark {
+      position: relative;
+      display: grid;
+      width: 78px;
+      height: 78px;
+      margin: 0 auto;
+      place-items: center;
+      overflow: hidden;
+      border: 1px solid rgba(174, 97, 79, .35);
+      border-radius: 22px;
+      background: #fff;
+      color: #ae614f;
+      box-shadow: 0 18px 45px rgba(117, 76, 45, .16);
+    }
+
+    .entrytik-boot__scan {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      top: 9px;
+      height: 1px;
+      background: #ae614f;
+      box-shadow: 0 0 10px rgba(174, 97, 79, .75);
+      animation: entrytik-scan 2.2s ease-in-out infinite;
+    }
+
+    .entrytik-boot__eyebrow {
+      margin: 26px 0 0;
+      color: #ae614f;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .28em;
+      text-transform: uppercase;
+    }
+
+    .entrytik-boot__title {
+      margin: 9px 0 0;
+      font-size: 24px;
+      line-height: 1.2;
+    }
+
+    .entrytik-boot__copy {
+      margin: 8px 0 0;
+      color: #71615c;
+      font-size: 14px;
+    }
+
+    .entrytik-boot__bar {
+      width: 160px;
+      height: 6px;
+      margin: 28px auto 0;
+      overflow: hidden;
+      border-radius: 999px;
+      background: rgba(174, 97, 79, .1);
+    }
+
+    .entrytik-boot__bar::after {
+      content: '';
+      display: block;
+      width: 34%;
+      height: 100%;
+      border-radius: inherit;
+      background: #ae614f;
+      animation: entrytik-activity 1.45s cubic-bezier(.4, 0, .2, 1) infinite;
+    }
+
+    @keyframes entrytik-scan {
+
+      0%,
+      100% {
+        transform: translateY(0);
+      }
+
+      50% {
+        transform: translateY(58px);
+      }
+    }
+
+    @keyframes entrytik-activity {
+      from {
+        transform: translateX(-120%);
+      }
+
+      to {
+        transform: translateX(390%);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+
+      .entrytik-boot__scan,
+      .entrytik-boot__bar::after {
+        animation: none;
+      }
+    }
+
+    /* Prerendered marketing pages (scripts/prerender.mjs) put their real content here in
+       place of the splash above. React replaces it on mount, so this only has to look
+       right for the moment before the bundle runs, and for anyone without JavaScript. */
+    .entrytik-prerender {
+      max-width: 46rem;
+      margin: 0 auto;
+      padding: 48px 24px;
+      color: #4c3c3b;
+      font-family: system-ui, sans-serif;
+      line-height: 1.65;
+    }
+
+    .entrytik-prerender__eyebrow {
+      margin: 0;
+      color: #ae614f;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .28em;
+      text-transform: uppercase;
+    }
+
+    .entrytik-prerender h1 {
+      margin: 10px 0 0;
+      font-size: 32px;
+      line-height: 1.15;
+    }
+
+    .entrytik-prerender h2 {
+      margin: 34px 0 0;
+      font-size: 21px;
+      line-height: 1.25;
+    }
+
+    .entrytik-prerender h3 {
+      margin: 22px 0 0;
+      font-size: 16px;
+    }
+
+    .entrytik-prerender p {
+      margin: 12px 0 0;
+      color: #71615c;
+    }
+
+    .entrytik-prerender__intro {
+      font-size: 18px;
+    }
+
+    .entrytik-prerender ul {
+      margin: 12px 0 0;
+      padding-left: 20px;
+      color: #71615c;
+    }
+
+    .entrytik-prerender li {
+      margin: 6px 0;
+    }
+
+    .entrytik-prerender a {
+      color: #ae614f;
+      font-weight: 700;
+    }
+
+    /* Shown only when JavaScript is unavailable: a real page with real links, rather
+       than a loading screen that never resolves. */
+    .entrytik-fallback {
+      max-width: 46rem;
+      margin: 0 auto;
+      padding: 48px 24px;
+      color: #4c3c3b;
+      font-family: system-ui, sans-serif;
+      line-height: 1.6;
+    }
+
+    .entrytik-fallback h1 {
+      margin: 0 0 12px;
+      font-size: 30px;
+      line-height: 1.2;
+    }
+
+    .entrytik-fallback p {
+      margin: 0 0 20px;
+      color: #71615c;
+    }
+
+    .entrytik-fallback ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .entrytik-fallback li {
+      padding: 10px 0;
+      border-top: 1px solid rgba(76, 60, 59, .16);
+    }
+
+    .entrytik-fallback a {
+      color: #ae614f;
+      font-weight: 700;
+    }
+  </style>
+  <script type="module" crossorigin src="/assets/index-SOK-z0Bt.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-C-ajA7bi.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"ItemList","name":"KASUMSA AWARDS awards","itemListElement":[{"@type":"ListItem","position":1,"name":"Mr. KASUMSA","url":"https://www.entrytik.com/v/awards-kasumsa-5vjnvd/4rbfsqj3"},{"@type":"ListItem","position":2,"name":"Miss KASUMSA","url":"https://www.entrytik.com/v/awards-kasumsa-5vjnvd/vt3abads"},{"@type":"ListItem","position":3,"name":"Sportsman of the Year","url":"https://www.entrytik.com/v/awards-kasumsa-5vjnvd/98xbampd"},{"@type":"ListItem","position":4,"name":"Content Creator of the Year","url":"https://www.entrytik.com/v/awards-kasumsa-5vjnvd/pzuvrbkp"},{"@type":"ListItem","position":5,"name":"Most Inspiring/Motivational Student","url":"https://www.entrytik.com/v/awards-kasumsa-5vjnvd/57fpf7te"},{"@type":"ListItem","position":6,"name":"Rookie of the Year Amongst 100 Level","url":"https://www.entrytik.com/v/awards-kasumsa-5vjnvd/yk6qdusa"},{"@type":"ListItem","position":7,"name":"Couple of the Year","url":"https://www.entrytik.com/v/awards-kasumsa-5vjnvd/w6yfnfhn"},{"@type":"ListItem","position":8,"name":"Service Award to KASUMSA","url":"https://www.entrytik.com/v/awards-kasumsa-5vjnvd/wmkavukv"},{"@type":"ListItem","position":9,"name":"Brand of the Year","url":"https://www.entrytik.com/v/awards-kasumsa-5vjnvd/4bjfk4mk"}]}</script></head>
+
+<body>
+  <noscript>
+    <div class="entrytik-fallback">
+      <h1>Sell out. Check in. Crown a winner.</h1>
+      <p>
+        Set ticket prices, track sales and check guests in at the door with EntryTik.
+        Turn on JavaScript to create an event or buy tickets.
+      </p>
+      <ul>
+        <li><a href="/discover">Browse upcoming events</a></li>
+        <li><a href="/about">About EntryTik</a></li>
+        <li><a href="/faq">Frequently asked questions</a></li>
+        <li><a href="/sell-tickets-free-nigeria">Sell event tickets for free</a></li>
+        <li><a href="/online-voting-nigeria">Online award voting</a></li>
+        <li><a href="/pricing">Pricing for organizers</a></li>
+        <li><a href="/terms">Terms of Service &amp; Privacy Notice</a></li>
+        <li><a href="/refund-policy">Refund &amp; Dispute Policy</a></li>
+        <li><a href="/contact">Contact &amp; Support</a></li>
+      </ul>
+    </div>
+  </noscript>
+  <div id="root">
+    <div class="entrytik-boot" role="status" aria-label="Opening EntryTik">
+      <div>
+        <span class="entrytik-boot__mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.6"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 4h6v6H4V4Zm10 0h6v6h-6V4ZM4 14h6v6H4v-6Zm10 3h3m3 0v3m-6 0h3m3-6h-6v3" />
+            <path
+              d="M2.5 7V4.5a2 2 0 0 1 2-2H7m10 0h2.5a2 2 0 0 1 2 2V7m0 10v2.5a2 2 0 0 1-2 2H17m-10 0H4.5a2 2 0 0 1-2-2V17"
+              opacity=".58" />
+          </svg>
+          <span class="entrytik-boot__scan"></span>
+        </span>
+        <p class="entrytik-boot__eyebrow">EntryTik</p>
+        <!-- Deliberately a paragraph, not a top-level heading: this splash is replaced within
+             ~700ms, and a loading message must not be the document heading a crawler indexes.
+             The real heading comes from the route, or from the noscript fallback above. -->
+        <h1 class="entrytik-boot__title">KASUMSA AWARDS</h1><div class="entrytik-boot__outline"><section><h2>Mr. KASUMSA</h2><ul><li>Ibrahim Ahmad Sambo (600 Level)</li><li>Muhammad Umar Suleiman (500 Level)</li><li>Abdurrahman Yusuf Maiyaki (400 Level)</li><li>Abdulrasheed Nuruddeen (300 Level)</li><li>Kasim Tanimu Zakari (200 Level)</li><li>Peter Paul Laki (100 Level)</li></ul></section><section><h2>Miss KASUMSA</h2><ul><li>Aisha Khamis (600 Level)</li><li>Aisha Ado (500 Level)</li><li>Mardiyya Mustapha Khalid (400 Level)</li><li>Daniella Adaeze Eze (300 Level)</li><li>Hephzibah Amos (200 Level)</li><li>Safiya Ali Ibrahim (100 Level)</li></ul></section><section><h2>Sportsman of the Year</h2><ul><li>Shafiu Bashir (600 Level)</li><li>Abdulnaseer Anka (500 Level)</li><li>John I Jeremiah (400 Level)</li><li>Umar Lawal Usman (300 Level)</li><li>Henry Lawal Dogo (200 Level)</li><li>Abdulrazaq Abdulwasiu (100 Level)</li></ul></section><section><h2>Content Creator of the Year</h2><ul><li>Abdulhaq Salihu (500 Level)</li><li>Yazeed Muazu Idris (400 Level)</li><li>Ishaya Meshack (300 Level)</li><li>Bako Favour Hanatu (200 Level)</li><li>Precious Elijah (100 Level)</li></ul></section><section><h2>Most Inspiring/Motivational Student</h2><ul><li>Fauziyya Kabir (600 Level)</li><li>Firdausi Abubakar (500 Level)</li><li>Abdurrahman Umar Yanda (400 Level)</li><li>Topsy Madaki Paul (300 Level)</li><li>Maryam Abdullahi (200 Level)</li><li>Jaafar Ahmad (100 Level)</li></ul></section><section><h2>Rookie of the Year Amongst 100 Level</h2><ul><li>Saleem Abdulrasheed Alih</li><li>Mainasara Aaron</li><li>Laura Gorge</li></ul></section><section><h2>Couple of the Year</h2><ul><li>Abdurrahman Umar Yanda (400) and Halima Ibrahim Lawal (400)</li><li>Abdussalam Ibrahim (600) and Rabiah Abdulmajeed (500)</li><li>Ibrahim Ahmad Sambo (600) and Zainab Bashir (500)</li><li>Lyon David (500) and Zanang Goje (500)</li><li>Hamza Habeeb (500) and Maryam Musa (500)</li></ul></section><section><h2>Service Award to KASUMSA</h2><ul><li>Aliyu Muhammad Dantani (600 Level)</li><li>Ibrahim Ahmad Sambo (600 Level)</li><li>Muhammad Ayuba Mailafiya (600 Level)</li><li>Samson Madaki (600 Level)</li><li>Aisha Khamis (600 Level)</li><li>Abdulhaq Salihu (500 Level)</li><li>Anisah Yusuf (300 Level)</li><li>Umar Lawal Usman (300 Level)</li></ul></section><section><h2>Brand of the Year</h2><ul><li>Lumébysafs  Since 2025  by Safiyya Shehu Madaki @lumebysafs</li><li>The Gentleman’s  Since 2022 by Ibrahim Ahmad Sambo @thegentlemans.ng</li><li>The Brownie Bakery  Since 2025 by Zainab Abubakar Yusuf @thebrowniebakery.ng</li></ul></section></div>
+        <p class="entrytik-boot__copy">Loading events and your tickets.</p>
+        <div class="entrytik-boot__bar" aria-hidden="true"></div>
+      </div>
+    </div>
+  </div>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a62927a07e8ffb8b',t:'MTc5NjAzNDM5Ng=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a62927a07e8ffb8b',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+
+</html>

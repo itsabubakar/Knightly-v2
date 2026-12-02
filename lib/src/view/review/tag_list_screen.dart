@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lichess_mobile/src/model/review/game_tags.dart';
+import 'package:lichess_mobile/src/model/review/verdict_tags.dart';
 import 'package:lichess_mobile/src/utils/navigation.dart';
 import 'package:lichess_mobile/src/widgets/list.dart';
 import 'package:lichess_mobile/src/widgets/platform.dart';
@@ -17,6 +18,8 @@ class const TagListScreen({super.key}) extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tags = ref.watch(tagListProvider);
     final tagList = ref.read(tagListProvider.notifier);
+    final verdictTags = ref.watch(verdictTagListProvider);
+    final verdictList = ref.read(verdictTagListProvider.notifier);
     return PlatformScaffold(
       appBar: const PlatformAppBar(title: Text('Tags')),
       body: ListView(
@@ -49,13 +52,44 @@ class const TagListScreen({super.key}) extends ConsumerWidget {
                 ),
               ],
             ),
+          // The game tags: the user's verdict on a whole game.
+          for (final kind in VerdictKind.values)
+            ListSection(
+              header: Text('Game tags · ${kind.label}'),
+              children: [
+                for (final tag in verdictTags.where((tag) => tag.kind == kind))
+                  ListTile(
+                    title: Text(tag.label),
+                    onTap: () => _editTag(
+                      context,
+                      title: 'Rename game tag',
+                      initial: tag.label,
+                    ).then((label) => label != null ? verdictList.rename(tag.id, label) : null),
+                    trailing: IconButton(
+                      tooltip: 'Remove ${tag.label}',
+                      icon: const Icon(Symbols.delete),
+                      onPressed: () => verdictList.remove(tag.id),
+                    ),
+                  ),
+                ListTile(
+                  leading: const Icon(Symbols.add),
+                  title: Text('Add a ${kind.label.toLowerCase()} game tag'),
+                  onTap: () => _editTag(context, title: 'New game tag').then((label) {
+                    if (label != null) verdictList.add(label, kind);
+                  }),
+                ),
+              ],
+            ),
           ListSection(
             children: [
               ListTile(
                 leading: const Icon(Symbols.restart_alt),
                 title: const Text('Restore the starter tags'),
                 subtitle: const Text('Keeps your own tags'),
-                onTap: tagList.restoreStarterTags,
+                onTap: () {
+                  tagList.restoreStarterTags();
+                  verdictList.restoreStarterTags();
+                },
               ),
             ],
           ),
@@ -68,7 +102,7 @@ class const TagListScreen({super.key}) extends ConsumerWidget {
   Future<String?> _editTag(
     BuildContext context, {
     required String title,
-    required TagKind kind,
+    TagKind? kind,
     String? initial,
   }) {
     final controller = TextEditingController(text: initial);

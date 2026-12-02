@@ -10,7 +10,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 const kKnightlyDatabaseName = 'knightly.db';
 
 /// The current version of [kKnightlyDatabaseName]'s schema.
-const kKnightlyDatabaseVersion = 9;
+const kKnightlyDatabaseVersion = 11;
 
 /// A provider for Knightly's own [Database]: the data that only Knightly has (XP, achievements,
 /// streak, tags, study sessions, goals), backed up by `KnightlyBackup`.
@@ -234,5 +234,39 @@ final Map<int, void Function(Batch batch)> _migrations = {
     batch.execute('ALTER TABLE training_card ADD COLUMN playedEval TEXT');
     batch.execute('ALTER TABLE training_card ADD COLUMN bestEval TEXT');
     batch.execute('DELETE FROM mistake_scan');
+  },
+  // How far the user went through each of their games in the analysis board (the best move arrow
+  // unlocks at the end), and when correspondence games started (lichess's list of ongoing games
+  // doesn't say).
+  10: (batch) {
+    batch.execute('''
+      CREATE TABLE review_progress (
+        gameId TEXT NOT NULL,
+        userId TEXT NOT NULL,
+        furthestPly INTEGER NOT NULL,
+        unlocked INTEGER NOT NULL,
+        updatedAt INTEGER NOT NULL,
+        PRIMARY KEY (gameId, userId)
+      )
+    ''');
+    batch.execute('''
+      CREATE TABLE game_start (
+        gameId TEXT PRIMARY KEY,
+        startedAt INTEGER NOT NULL
+      )
+    ''');
+  },
+  // The tags on whole games (the user's verdict: Strong game, Good fight...), apart from the tags
+  // on their moves.
+  11: (batch) {
+    batch.execute('''
+      CREATE TABLE game_verdict (
+        gameId TEXT NOT NULL,
+        userId TEXT NOT NULL,
+        tag TEXT NOT NULL,
+        createdAt INTEGER NOT NULL,
+        PRIMARY KEY (gameId, userId, tag)
+      )
+    ''');
   },
 };

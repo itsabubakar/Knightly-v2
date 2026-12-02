@@ -30,7 +30,10 @@ enum NotificationChannel(final Importance importance) {
   corresChallengeCreate(.defaultImportance),
   announce(.defaultImportance),
   broadcast(.defaultImportance),
-  recap(.defaultImportance);
+  recap(.defaultImportance),
+  // Knightly's own, made on the phone.
+  corresDeadline(.high),
+  reminders(.defaultImportance);
 
   /// The localized name of the channel, shown in the system notification settings.
   String label(AppLocalizations l10n) => switch (this) {
@@ -43,6 +46,8 @@ enum NotificationChannel(final Importance importance) {
     challenge => l10n.preferencesNotifyChallenge,
     broadcast => l10n.broadcastBroadcasts,
     recap => 'Annual recap',
+    corresDeadline => 'Correspondence deadlines',
+    reminders => 'Training reminders',
   };
 
   /// The notification priority matching the channel [importance].
@@ -365,6 +370,10 @@ sealed class const LocalNotification() {
         return BroadcastPlayerFollowNotification.fromJson(json);
       case 'recap':
         return RecapNotification.fromJson(json);
+      case 'corresDeadline':
+        return CorresDeadlineNotification.fromJson(json);
+      case 'knightlyReminder':
+        return KnightlyReminderNotification.fromJson(json);
       default:
         throw ArgumentError('Unknown notification payload type: $type');
     }
@@ -943,4 +952,88 @@ class const RecapNotification(final int year) extends LocalNotification {
   @override
   NotificationDetails details(AppLocalizations l10n) =>
       NotificationDetails(android: _androidDetails(l10n));
+}
+
+/// Knightly: a reminder before a correspondence game is lost on time, scheduled on the phone from
+/// the game's clock ("2 hours left vs MarcoP"). Opens the game.
+class const CorresDeadlineNotification(
+  @override final int id,
+  final GameFullId fullId,
+  final String _title,
+  final String _body,
+) extends LocalNotification {
+  factory fromJson(Map<String, dynamic> json) => CorresDeadlineNotification(
+    json['id'] as int,
+    GameFullId.fromJson(json['fullId'] as String),
+    json['title'] as String,
+    json['body'] as String,
+  );
+
+  @override
+  NotificationChannel get channel => .corresDeadline;
+
+  @override
+  String get payloadType => 'corresDeadline';
+
+  @override
+  Map<String, dynamic> get _concretePayload => {
+    'id': id,
+    'fullId': fullId.toJson(),
+    'title': _title,
+    'body': _body,
+  };
+
+  @override
+  String title(_) => _title;
+
+  @override
+  String? body(_) => _body;
+
+  @override
+  NotificationDetails details(AppLocalizations l10n) => NotificationDetails(
+    android: _androidDetails(l10n),
+    iOS: DarwinNotificationDetails(threadIdentifier: channelId),
+  );
+}
+
+/// Knightly: a reminder made on the phone (today's training, the streak, the puzzle of the day, a
+/// challenge found by the background check). Opens the app.
+class const KnightlyReminderNotification(
+  @override final int id,
+  final String kind,
+  final String _title,
+  final String _body,
+) extends LocalNotification {
+  factory fromJson(Map<String, dynamic> json) => KnightlyReminderNotification(
+    json['id'] as int,
+    json['kind'] as String,
+    json['title'] as String,
+    json['body'] as String,
+  );
+
+  @override
+  NotificationChannel get channel => .reminders;
+
+  @override
+  String get payloadType => 'knightlyReminder';
+
+  @override
+  Map<String, dynamic> get _concretePayload => {
+    'id': id,
+    'kind': kind,
+    'title': _title,
+    'body': _body,
+  };
+
+  @override
+  String title(_) => _title;
+
+  @override
+  String? body(_) => _body;
+
+  @override
+  NotificationDetails details(AppLocalizations l10n) => NotificationDetails(
+    android: _androidDetails(l10n),
+    iOS: DarwinNotificationDetails(threadIdentifier: channelId),
+  );
 }

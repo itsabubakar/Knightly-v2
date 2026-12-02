@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:lichess_mobile/src/db/knightly_database.dart';
 import 'package:lichess_mobile/src/model/common/id.dart';
 import 'package:lichess_mobile/src/model/common/speed.dart';
+import 'package:lichess_mobile/src/model/daily_training/daily_training.dart';
 import 'package:lichess_mobile/src/model/progression/achievements.dart';
 import 'package:lichess_mobile/src/model/progression/levels.dart';
 import 'package:lichess_mobile/src/model/progression/progression.dart';
@@ -164,6 +165,23 @@ void main() {
           );
       expect(again?.xp, 19);
       expect(again?.after.totalXp, award?.after.totalXp);
+    });
+
+    test('counts a puzzle just solved at once, and only once', () async {
+      final container = await progressionContainer(startedAt: DateTime(2023));
+      final before = (await container.read(progressionProvider.future))!;
+      container.listen(puzzleSolvedProvider(const PuzzleId('daily1')), (_, _) {});
+      expect(await container.read(puzzleSolvedProvider(const PuzzleId('daily1')).future), isFalse);
+
+      final progression = container.read(progressionProvider.notifier);
+      await progression.addSolvedPuzzle(const PuzzleId('daily1'));
+      // Solved again, or found again by the next sync: counted once.
+      await progression.addSolvedPuzzle(const PuzzleId('daily1'));
+
+      final after = (await container.read(progressionProvider.future))!;
+      expect(after.puzzlesSolved, before.puzzlesSolved + 1);
+      // The puzzle of the day shows solved without waiting for the next puzzle.
+      expect(await container.read(puzzleSolvedProvider(const PuzzleId('daily1')).future), isTrue);
     });
 
     test('ignores what happened before the start', () async {

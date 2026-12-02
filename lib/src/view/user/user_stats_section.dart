@@ -1,6 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:lichess_mobile/l10n/l10n.dart';
 import 'package:lichess_mobile/src/constants.dart';
 import 'package:lichess_mobile/src/model/common/perf.dart';
@@ -68,7 +69,8 @@ class const UserStatsSection({required final User user, required final bool isMe
                       IconStatRow(
                         icon: Icons.schedule,
                         label: context.l10n.perfStatTimeSpentPlaying,
-                        value: playTime.total.toDaysHoursMinutes(AppLocalizations.of(context)),
+                        // Knightly: in hours, as on the profiles ("312 h").
+                        value: '${NumberFormat.decimalPattern().format(playTime.total.inHours)} h',
                       ),
                       if (playTime.tv > Duration.zero) ...[
                         const Divider(height: 1.0),

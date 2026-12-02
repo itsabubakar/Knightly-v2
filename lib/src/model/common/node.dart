@@ -673,6 +673,11 @@ abstract class const ViewNode() {
     return children.firstWhereOrNull((node) => node.id == id);
   }
 
+  /// A copy of this view with [eval] on the node at [path]. Only the nodes on the path are copied:
+  /// the rest of the tree is shared, so that it's cheap to make and to compare with this one (the
+  /// whole tree is compared, node by node, when the state holding it changes).
+  ViewNode withEvalAt(UciPath path, ClientEval? eval);
+
   /// Selects all branches on that path.
   Iterable<ViewBranch> branchesOn(UciPath path) sync* {
     UciPath currentPath = path;
@@ -707,6 +712,11 @@ sealed class const ViewRoot._() extends ViewNode with _$ViewRoot {
 
   @override
   UciCharPair? get id => null;
+
+  @override
+  ViewRoot withEvalAt(UciPath path, ClientEval? eval) => path.head == null
+      ? copyWith(eval: eval)
+      : copyWith(children: _withChildEvalAt(children, path, eval));
 
   @override
   SanMove? get sanMove => null;
@@ -745,6 +755,11 @@ sealed class const ViewBranch._() extends ViewNode with _$ViewBranch {
     IList<PgnComment>? comments,
     IList<int>? nags,
   }) = _ViewBranch;
+
+  @override
+  ViewBranch withEvalAt(UciPath path, ClientEval? eval) => path.head == null
+      ? copyWith(eval: eval)
+      : copyWith(children: _withChildEvalAt(children, path, eval));
 
   /// Converts back to a mutable [Branch].
   Branch get branch => Branch(
@@ -809,4 +824,12 @@ abstract class PgnTreeNotifier() {
 
   /// Exports the line going through [path] as a PGN string, see [Node.makeLinePgn].
   String makeLinePgn(UciPath path, {required bool includeVariations});
+}
+
+/// [children], with [eval] on the node at [path] under the child [path] starts with (unchanged if
+/// there's no such child).
+IList<ViewBranch> _withChildEvalAt(IList<ViewBranch> children, UciPath path, ClientEval? eval) {
+  final index = children.indexWhere((child) => child.id == path.head);
+  if (index == -1) return children;
+  return children.replace(index, children[index].withEvalAt(path.tail, eval));
 }

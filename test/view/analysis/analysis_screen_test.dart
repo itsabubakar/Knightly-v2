@@ -34,7 +34,9 @@ import 'package:lichess_mobile/src/widgets/pockets.dart';
 import 'package:lichess_mobile/src/widgets/variations_bar.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../model/auth/fake_auth_storage.dart';
 import '../../model/engine/fake_engine.dart';
+import '../../network/fake_http_client_factory.dart';
 import '../../network/fake_websocket_channel.dart';
 import '../../test_helpers.dart';
 import '../../test_provider_scope.dart';
@@ -136,6 +138,120 @@ void main() {
         await tester.pump(kRequestEvalDebounceDelay + kEngineEvalEmissionThrottleDelay);
 
         expect(toggleButton, findsNothing);
+      });
+
+      testWidgets('is off when a board opens, even if it was on before', (tester) async {
+        final app = await makeTestProviderScopeApp(
+          tester,
+          // Saved by an older version, when the arrow was a setting.
+          defaultPreferences: {
+            PrefCategory.analysis.storageKey: jsonEncode({
+              ...AnalysisPrefs.defaults.toJson(),
+              'showBestMoveArrow': true,
+            }),
+          },
+          home: AnalysisScreen(
+            options: AnalysisOptions.pgn(
+              id: const StringId('standalone'),
+              orientation: Side.white,
+              pgn: sanMoves,
+              isComputerAnalysisAllowed: true,
+              variant: Variant.standard,
+            ),
+          ),
+        );
+        await tester.pumpWidget(app);
+        await tester.pump();
+
+        expect(tester.widget<BottomBarButton>(toggleButton).highlighted, isFalse);
+      });
+    });
+
+    group('review lock', () {
+      final lockedButton = find.byKey(const ValueKey('locked-best-move-arrow'));
+      final toggleButton = find.byKey(const ValueKey('toggle-best-move-arrow'));
+      const gameId = GameId('qVChCOTc');
+      // The user played Black in this game.
+      final myGame = gameResponses[gameId]!
+          .replaceFirst(
+            '"name":"veloce","patron":true,"id":"veloce"',
+            '"name":"testUser","id":"testuser"',
+          )
+          .replaceFirst('"status":"mate",', '"status":"mate","source":"lobby",');
+
+      // The review progress is in the (real) database: let its work run between the frames.
+      Future<void> settleWithDatabase(WidgetTester tester) async {
+        for (var i = 0; i < 6; i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+      }
+
+      Future<void> openMyGame(WidgetTester tester) async {
+        // The screen's wake lock answers (the test runs in real time, where it's called).
+        tester.binding.defaultBinaryMessenger.setMockMessageHandler(
+          'dev.flutter.pigeon.wakelock_plus_platform_interface.WakelockPlusApi.toggle',
+          (_) async => const StandardMessageCodec().encodeMessage(<Object?>[]),
+        );
+        final app = await makeTestProviderScopeApp(
+          tester,
+          authUser: fakeAuthUser,
+          home: const AnalysisScreen(
+            options: AnalysisOptions.archivedGame(orientation: Side.black, gameId: gameId),
+          ),
+          overrides: {
+            httpClientFactoryProvider: httpClientFactoryProvider.overrideWith(
+              (ref) => FakeHttpClientFactory(
+                () => MockClient(
+                  (request) => request.url.path == '/game/export/$gameId'
+                      ? mockResponse(myGame, 200)
+                      : mockResponse('', 404),
+                ),
+              ),
+            ),
+          },
+        );
+        await tester.pumpWidget(app);
+        await settleWithDatabase(tester);
+      }
+
+      testWidgets('locks the best move arrow of your own game until its last move', (tester) async {
+        await openMyGame(tester);
+
+        expect(lockedButton, findsOne);
+        expect(toggleButton, findsNothing);
+
+        // The popup: Continue review keeps it locked.
+        await tester.tap(lockedButton);
+        await tester.pumpAndSettle();
+        expect(find.text('Finish your review first'), findsOne);
+        await tester.tap(find.text('Continue review'));
+        await tester.pumpAndSettle();
+        expect(lockedButton, findsOne);
+
+        // The board opens on the last move, which doesn't count: the user goes back, then to the
+        // end.
+        await tester.tap(find.byKey(const ValueKey('goto-previous')));
+        await settleWithDatabase(tester);
+        expect(lockedButton, findsOne);
+        await tester.tap(find.byKey(const ValueKey('goto-next')));
+        await settleWithDatabase(tester);
+
+        expect(lockedButton, findsNothing);
+        expect(tester.widget<BottomBarButton>(toggleButton).highlighted, isFalse);
+        expect(find.text('Review done. The best move arrow is unlocked.'), findsOne);
+      });
+
+      testWidgets('Show anyway unlocks it and turns the arrow on', (tester) async {
+        await openMyGame(tester);
+
+        await tester.tap(lockedButton);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Show anyway'));
+        await settleWithDatabase(tester);
+
+        expect(lockedButton, findsNothing);
+        expect(tester.widget<BottomBarButton>(toggleButton).highlighted, isTrue);
       });
     });
 

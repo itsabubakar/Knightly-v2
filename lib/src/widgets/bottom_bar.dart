@@ -467,6 +467,9 @@ class const _GlassBottomBarCapsule({
 /// Typically used in a [BottomBar].
 class const BottomBarButton({
   required final IconData icon,
+
+  /// Drawn in place of [icon] when given (e.g. an icon with a progress ring around it).
+  final Widget? iconWidget,
   required final String label,
   required final VoidCallback? onTap,
   final String? badgeLabel,
@@ -495,7 +498,7 @@ class const BottomBarButton({
       textStyle: TextStyle(color: ColorScheme.of(context).onSecondary, fontWeight: FontWeight.bold),
       isLabelVisible: badgeLabel != null,
       label: (badgeLabel != null) ? Text(badgeLabel!) : null,
-      child: Icon(icon, color: highlighted ? primary : null),
+      child: iconWidget ?? Icon(icon, color: highlighted ? primary : null),
     );
 
     if (_GlassBottomBarScope.isIn(context)) {

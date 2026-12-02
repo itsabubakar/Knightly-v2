@@ -170,6 +170,9 @@ class const DebouncedPgnTreeView({
   ///
   /// Either [PgnTreeDisplayMode.twoColumn] or [PgnTreeDisplayMode.inlineNotation].
   final PgnTreeDisplayMode displayMode = PgnTreeDisplayMode.twoColumn,
+
+  /// The plies of the main line moves the user tagged (Knightly), marked with a small tag.
+  final ISet<int>? taggedPlies,
 }) extends ConsumerStatefulWidget {
   @override
   ConsumerState<DebouncedPgnTreeView> createState() => _DebouncedPgnTreeViewState();
@@ -272,6 +275,7 @@ class _DebouncedPgnTreeViewState() extends ConsumerState<DebouncedPgnTreeView> {
         showTopDivider: widget.showTopDivider,
         displayMode: widget.displayMode,
         notifier: widget.notifier,
+        taggedPlies: widget.taggedPlies,
       ),
     );
   }
@@ -316,6 +320,9 @@ typedef _PgnTreeViewParams = ({
 
   /// Callbacks for when the user interacts with the tree view, e.g. selecting a different move.
   PgnTreeNotifier? notifier,
+
+  /// The plies of the main line moves the user tagged (see [DebouncedPgnTreeView.taggedPlies]).
+  ISet<int>? taggedPlies,
 });
 
 /// The comments of [node] shown in the tree, and whether each is the user's own.
@@ -1283,6 +1290,21 @@ class const InlineMove({
                           : _textColor(context, isCurrentMove ? 1 : 0.9, nag: nag),
                     ),
                   ),
+                  // Knightly: a move the user tagged.
+                  if (lineInfo.type == _LineType.mainline &&
+                      (params.taggedPlies?.contains(ply) ?? false))
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.middle,
+                      child: Padding(
+                        key: ValueKey('tagged-move-$ply'),
+                        padding: const EdgeInsets.only(left: 3.0),
+                        child: Icon(
+                          Icons.sell_outlined,
+                          size: (moveTextStyle.fontSize ?? 14.0) - 2.0,
+                          color: ColorScheme.of(context).primary,
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),

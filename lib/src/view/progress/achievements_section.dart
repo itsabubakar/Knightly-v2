@@ -3,7 +3,6 @@ import 'package:intl/intl.dart';
 import 'package:lichess_mobile/src/model/progression/achievements.dart';
 import 'package:lichess_mobile/src/model/progression/progression.dart';
 import 'package:lichess_mobile/src/styles/knightly_theme.dart';
-import 'package:lichess_mobile/src/styles/styles.dart';
 import 'package:lichess_mobile/src/widgets/platform_alert_dialog.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,6 +18,7 @@ IconData achievementIcon(AchievementCategory category) => switch (category) {
 };
 
 /// The achievements as a grid of badges: earned ones in color, the others with their progress.
+/// On its own screen, under the app bar's "Achievements": no header or card of its own.
 ///
 /// Shows nothing when signed out.
 class const AchievementsSection({super.key}) extends ConsumerWidget {
@@ -26,40 +26,14 @@ class const AchievementsSection({super.key}) extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final progression = ref.watch(progressionProvider).value;
     if (progression == null) return const SizedBox.shrink();
-    final earned = progression.achievements.where((a) => a.earnedAt != null).length;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Expanded(child: Text('Achievements', style: Styles.sectionTitle)),
-                Text(
-                  '$earned / ${progression.achievements.length}',
-                  style: TextStyle(
-                    color: ColorScheme.of(context).primary,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12.0),
-            GridView.count(
-              crossAxisCount: 3,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 8.0,
-              crossAxisSpacing: 8.0,
-              childAspectRatio: 0.82,
-              children: [
-                for (final progress in progression.achievements) AchievementBadge(progress),
-              ],
-            ),
-          ],
-        ),
-      ),
+    return GridView.count(
+      crossAxisCount: 3,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: 8.0,
+      crossAxisSpacing: 8.0,
+      childAspectRatio: 0.82,
+      children: [for (final progress in progression.achievements) AchievementBadge(progress)],
     );
   }
 }

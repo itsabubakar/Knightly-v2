@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lichess_mobile/src/model/auth/auth_controller.dart';
 import 'package:lichess_mobile/src/model/common/id.dart';
@@ -110,12 +113,33 @@ final puzzleProvider = FutureProvider.autoDispose.family<Puzzle, PuzzleId>((
 }, name: 'PuzzleProvider');
 
 /// Fetches the daily puzzle.
+/// Lichess's puzzle of the day.
+///
+/// Knightly: checked again every hour, and when the app is back after an hour away. Home and the
+/// puzzles tab always watch it, so it was fetched once per run of the app, which Android keeps
+/// alive for days: the puzzle stayed yesterday's. Lichess picks a new one 24 hours after the last,
+/// at no fixed hour, so there's no exact time to wait for.
 final dailyPuzzleProvider = FutureProvider.autoDispose<Puzzle>((Ref ref) {
+  final fetchedAt = DateTime.now();
+  final timer = Timer(kDailyPuzzleCheckInterval, ref.invalidateSelf);
+  // The timer doesn't count while the phone sleeps: the wall clock does.
+  final lifecycle = AppLifecycleListener(
+    onResume: () {
+      if (DateTime.now().difference(fetchedAt) >= kDailyPuzzleCheckInterval) ref.invalidateSelf();
+    },
+  );
+  ref.onDispose(() {
+    timer.cancel();
+    lifecycle.dispose();
+  });
   return ref.withClientCacheFor(
     (client) => PuzzleRepository(client).daily(),
-    const Duration(hours: 6),
+    kDailyPuzzleCheckInterval,
   );
 }, name: 'DailyPuzzleProvider');
+
+/// How often the puzzle of the day is checked again.
+const kDailyPuzzleCheckInterval = Duration(hours: 1);
 
 /// Fetches the angles of all saved puzzle batches for the current user.
 final savedBatchesProvider = FutureProvider.autoDispose<IList<PuzzleAngle>>((Ref ref) async {

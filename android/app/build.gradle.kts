@@ -42,6 +42,8 @@ android {
         versionName = flutter.versionName
         // The scheme of the sign in redirect (kOAuthCustomUriSchemeName in constants.dart).
         manifestPlaceholders["oauthScheme"] = "app.knightly"
+        // The name under the icon.
+        manifestPlaceholders["appLabel"] = "Knightly"
     }
 
     signingConfigs {
@@ -100,5 +102,7 @@ androidComponents {
     onVariants(selector().withBuildType("profile")) { variant ->
         variant.applicationId.set("app.knightly.profile")
         variant.manifestPlaceholders.put("oauthScheme", "app.knightly.profile")
+        // Its own name, so that it can't be mistaken for the release next to it.
+        variant.manifestPlaceholders.put("appLabel", "Knightly Profile")
     }
 }

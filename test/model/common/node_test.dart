@@ -9,6 +9,33 @@ import 'package:lichess_mobile/src/model/common/uci.dart';
 
 void main() {
   group('Node', () {
+    test('ViewNode.withEvalAt copies only the nodes on the path, sharing the rest', () {
+      final root = Root.fromPgnGame(PgnGame.parsePgn('1. e4 e5 (1... c5 2. Nf3) 2. Nf3 Nc6'));
+      final view = root.view;
+      final path = UciPath.fromUciMoves(['e2e4', 'e7e5', 'g1f3']);
+      const eval = CloudEval(
+        depth: 30,
+        nodes: 1000,
+        position: Chess.initial,
+        pvs: IListConst([
+          PvData(moves: IListConst(['b8c6']), cp: 25),
+        ]),
+      );
+
+      final updated = view.withEvalAt(path, eval);
+
+      expect(updated.branchesOn(path).last.eval, eval);
+      // The variation (1... c5) and the moves after the path are the same objects.
+      final e4 = view.children.first;
+      final updatedE4 = updated.children.first;
+      expect(identical(updatedE4.children[1], e4.children[1]), isTrue);
+      final nf3 = view.branchesOn(path).last;
+      final updatedNf3 = updated.branchesOn(path).last;
+      expect(identical(updatedNf3.children.first, nf3.children.first), isTrue);
+      // And the rest of the tree is as it was.
+      expect(updated.withEvalAt(path, nf3.eval), view);
+    });
+
     test('Root.fromPgnMoves', () {
       final root = Root.fromPgnMoves('e4 e5');
       expect(root.position, equals(Chess.initial));

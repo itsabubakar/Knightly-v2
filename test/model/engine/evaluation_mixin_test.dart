@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:dartchess/dartchess.dart';
+import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lichess_mobile/src/model/common/chess.dart';
+import 'package:lichess_mobile/src/model/common/eval.dart';
 import 'package:lichess_mobile/src/model/common/id.dart';
 import 'package:lichess_mobile/src/model/common/node.dart';
 import 'package:lichess_mobile/src/model/common/uci.dart';
@@ -28,6 +30,9 @@ class _FakePositionEvaluator(super.context) extends PositionEvaluator {
   /// Every stream handed out by [evaluate], in request order.
   final List<StreamController<EvalResult>> streams = [];
 
+  /// The work of each request, in request order.
+  final List<EvalWork> works = [];
+
   @override
   EngineEvaluationState build() => PositionEvaluator.defaultState;
 
@@ -35,6 +40,7 @@ class _FakePositionEvaluator(super.context) extends PositionEvaluator {
   Stream<EvalResult> evaluate(EvalWork work) {
     final controller = StreamController<EvalResult>.broadcast();
     streams.add(controller);
+    works.add(work);
     return controller.stream.where((result) => result.$1 == work);
   }
 }
@@ -73,6 +79,12 @@ class _TestController() extends AsyncNotifier<_TestState> with EngineEvaluationM
 
   @override
   Node get positionTree => _tree;
+
+  /// How many times the screen was asked to show a new eval of the current position.
+  int evalRefreshes = 0;
+
+  @override
+  void onCurrentPathEvalChanged(bool isSameEvalString) => evalRefreshes++;
 }
 
 final _testControllerProvider = AsyncNotifierProvider.autoDispose<_TestController, _TestState>(
@@ -145,5 +157,44 @@ void main() {
       isFalse,
       reason: 'a disposed notifier must not leave a listener on the evaluator stream',
     );
+  });
+
+  test('the engine evals reach the screen at most every 200 ms, the last one always', () async {
+    final container = await makeTestContainer();
+    final subscription = container.listen(_testControllerProvider, (_, _) {});
+    addTearDown(subscription.close);
+
+    await container.read(_testControllerProvider.future);
+    final controller = container.read(_testControllerProvider.notifier);
+    controller.requestEval();
+    await elapseEvalDebounce();
+
+    // The engine sends 20 evals at once, each deeper than the last.
+    final work = fakeEvaluator.works.single;
+    for (var depth = 1; depth <= 20; depth++) {
+      fakeEvaluator.streams.single.add((
+        work,
+        LocalEval(
+          position: Chess.initial,
+          depth: depth,
+          nodes: depth * 1000,
+          pvs: IList([
+            PvData(moves: const IListConst(['e2e4']), cp: depth),
+          ]),
+          millis: depth * 10,
+          searchTime: const Duration(seconds: 1),
+          threatMode: false,
+          cp: depth,
+        ),
+      ));
+    }
+    await Future<void>.delayed(Duration.zero);
+    // The first at once, the others held back.
+    expect(controller.evalRefreshes, 1);
+
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    // Then one for all the others, with the deepest eval on the tree.
+    expect(controller.evalRefreshes, 2);
+    expect(controller.positionTree.eval?.depth, 20);
   });
 }

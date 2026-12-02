@@ -4,8 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:lichess_mobile/src/model/account/account_preferences.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_controller.dart';
+import 'package:lichess_mobile/src/model/analysis/analysis_source.dart';
 import 'package:lichess_mobile/src/model/auth/auth_controller.dart';
+import 'package:lichess_mobile/src/model/common/speed.dart';
 import 'package:lichess_mobile/src/model/game/exported_game.dart';
+import 'package:lichess_mobile/src/model/game/game_start.dart';
 import 'package:lichess_mobile/src/model/game/game_status.dart';
 import 'package:lichess_mobile/src/network/http.dart';
 import 'package:lichess_mobile/src/service/game_share_service.dart';
@@ -188,6 +191,11 @@ class const GameListTile({
               const TextSpan(text: ' '),
             ],
             TextSpan(text: date),
+            // Knightly: how long a finished correspondence game lasted.
+            if (game.speed == Speed.correspondence &&
+                game.status.value > GameStatus.started.value &&
+                !isAborted)
+              TextSpan(text: ' · ${gameLasted(game.createdAt, game.lastMoveAt)}'),
             // On Android the box shows the result: only the rating change, if any.
             if (!game.isImported && (!isMono || (ratingDiff != null && !isAborted))) ...[
               const TextSpan(text: '  '),
@@ -202,8 +210,16 @@ class const GameListTile({
           ],
         ),
       ),
-      trailing: me.analysis != null
-          ? Icon(CupertinoIcons.chart_bar_alt_fill, color: textShade(context, 0.3))
+      // Analysed: by lichess, or by Knightly on the phone.
+      trailing:
+          me.analysis != null ||
+              (!game.isImported && (ref.watch(hasLocalAnalysisProvider(game.id)).value ?? false))
+          ? Icon(
+              CupertinoIcons.chart_bar_alt_fill,
+              key: const ValueKey('analysed'),
+              color: textShade(context, 0.3),
+              semanticLabel: 'Analysed',
+            )
           : null,
     );
   }

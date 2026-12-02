@@ -2,6 +2,7 @@ import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter/foundation.dart';
 import 'package:lichess_mobile/src/model/review/game_review.dart';
 import 'package:lichess_mobile/src/model/review/game_tags.dart';
+import 'package:lichess_mobile/src/model/review/verdict_tags.dart';
 
 /// The id of the starter tag for time trouble.
 const kTimeTroubleTagId = 'time_trouble';
@@ -18,7 +19,7 @@ class const GameInsights({
   /// The games tagged with time trouble.
   required final int timeTroubleGames,
 
-  /// The games with good decisions tagged and no mistakes.
+  /// The games the user tagged "Strong game" (a game tag: their verdict).
   required final int strongGames,
 
   /// The tags by how many moves have them, most frequent first.
@@ -49,7 +50,7 @@ GameInsights computeGameInsights(
     final hasMistake = kinds.contains(TagKind.mistake);
     if (hasMistake) withMistakes++;
     if (game.tags.any((tag) => tag.tagId == kTimeTroubleTagId)) timeTrouble++;
-    if (!hasMistake && kinds.contains(TagKind.good)) strong++;
+    if (game.verdicts.contains(kStrongGameTagId)) strong++;
     for (final tag in game.tags) {
       counts[tag.tagId] = (counts[tag.tagId] ?? 0) + 1;
     }

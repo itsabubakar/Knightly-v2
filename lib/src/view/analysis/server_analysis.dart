@@ -206,7 +206,14 @@ class const ServerAnalysisSummary({
                               future: pendingRequest,
                               builder: (context, snapshot) {
                                 return FilledButton.tonal(
-                                  onPressed: ref.watch(authControllerProvider) == null
+                                  // Knightly analyses games on the phone: an account is
+                                  // only needed for lichess's analysis (a study chapter).
+                                  onPressed:
+                                      ref.watch(authControllerProvider) == null &&
+                                          !(serverAnalysisSource != null &&
+                                              ref
+                                                  .read(serverAnalysisServiceProvider)
+                                                  .analysesOnPhone(serverAnalysisSource!))
                                       ? () {
                                           showSnackBar(
                                             context,

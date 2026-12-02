@@ -112,4 +112,85 @@ void main() {
       expect(service.currentAnalysis.value, source);
     },
   );
+
+  test(
+    'the analysis is sent without comparing it with the last one, and not again to go deeper',
+    () async {
+      final client = MockClient((request) {
+        if (request.url.path == '/game/export/abcdefgh') return mockResponse(_game, 200);
+        return mockResponse('', 404);
+      });
+      final container = await makeContainer(
+        authUser: fakeAuthUser,
+        overrides: {
+          useBoardApiProvider: useBoardApiProvider.overrideWithValue(true),
+          httpClientFactoryProvider: httpClientFactoryProvider.overrideWith(
+            (ref) => FakeHttpClientFactory(() => client),
+          ),
+        },
+      );
+      final db = await container.read(knightlyDatabaseProvider.future);
+      await saveLocalAnalysis(db, _gameId, [
+        (cp: 20, mate: null, pv: ['e2e4']),
+        (cp: -50, mate: null, pv: ['e7e5']),
+        (cp: -40, mate: null, pv: ['e2e4', 'd8h4']),
+        (cp: null, mate: -1, pv: ['d8h4']),
+        (cp: null, mate: -1, pv: []),
+      ], deep: false);
+      const source = ServerAnalysisSource.game(gameId: _gameId);
+      final service = container.read(serverAnalysisServiceProvider);
+      var events = 0;
+      service.lastAnalysisEvent.addListener(() => events++);
+
+      // Shown twice (e.g. the analysis opened again): the same analysis is sent each time, as it
+      // isn't compared with the last one (which took seconds on a long game).
+      await service.requestAnalysis(source);
+      await service.restoreLocalAnalysis(_gameId);
+      expect(events, 2);
+
+      // Going deeper on the quick analysis shown doesn't send it again.
+      await service.requestDeepAnalysis(source);
+      expect(events, 2);
+      expect(service.currentAnalysis.value, source);
+    },
+  );
+
+  test('signed out, a game is analysed on the phone (a study chapter needs lichess)', () async {
+    final client = MockClient((request) {
+      if (request.url.path == '/game/export/abcdefgh') return mockResponse(_game, 200);
+      return mockResponse('', 404);
+    });
+    final container = await makeContainer(
+      overrides: {
+        useBoardApiProvider: useBoardApiProvider.overrideWithValue(true),
+        httpClientFactoryProvider: httpClientFactoryProvider.overrideWith(
+          (ref) => FakeHttpClientFactory(() => client),
+        ),
+      },
+    );
+    final db = await container.read(knightlyDatabaseProvider.future);
+    await saveLocalAnalysis(db, _gameId, [
+      (cp: 20, mate: null, pv: ['e2e4']),
+      (cp: -50, mate: null, pv: ['e7e5']),
+      (cp: -40, mate: null, pv: ['e2e4', 'd8h4']),
+      (cp: null, mate: -1, pv: ['d8h4']),
+      (cp: null, mate: -1, pv: []),
+    ], deep: true);
+    const source = ServerAnalysisSource.game(gameId: _gameId);
+    final service = container.read(serverAnalysisServiceProvider);
+
+    expect(service.analysesOnPhone(source), isTrue);
+    expect(
+      service.analysesOnPhone(
+        const ServerAnalysisSource.studyChapter(
+          studyId: StudyId('study123'),
+          chapterId: StudyChapterId('chapter1'),
+        ),
+      ),
+      isFalse,
+    );
+
+    await service.requestAnalysis(source);
+    expect(service.lastAnalysisEvent.value?.$1, source);
+  });
 }

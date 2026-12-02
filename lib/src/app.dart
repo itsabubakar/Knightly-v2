@@ -33,6 +33,7 @@ import 'package:lichess_mobile/src/service/message_service.dart';
 import 'package:lichess_mobile/src/service/notification_service.dart';
 import 'package:lichess_mobile/src/service/quick_actions.dart';
 import 'package:lichess_mobile/src/service/recap_service.dart';
+import 'package:lichess_mobile/src/service/reminder_service.dart';
 import 'package:lichess_mobile/src/service/shared_pgn_service.dart';
 import 'package:lichess_mobile/src/tab_navigation.dart';
 import 'package:lichess_mobile/src/tab_scaffold.dart';
@@ -100,6 +101,8 @@ class _AppState() extends ConsumerState<Application> {
     ref.read(boardGameServiceProvider).start();
     ref.read(accountServiceProvider).start();
     ref.read(correspondenceServiceProvider).start();
+    // Knightly: its own notifications, made on the phone (deadlines, training reminders).
+    ref.read(reminderServiceProvider).start();
     ref.read(quickActionServiceProvider).start();
     ref.read(announceServiceProvider).start();
     ref.read(appLinksServiceProvider).start();

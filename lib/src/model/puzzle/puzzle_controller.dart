@@ -10,6 +10,7 @@ import 'package:lichess_mobile/src/model/common/chess.dart';
 import 'package:lichess_mobile/src/model/common/id.dart';
 import 'package:lichess_mobile/src/model/common/node.dart';
 import 'package:lichess_mobile/src/model/common/uci.dart';
+import 'package:lichess_mobile/src/model/progression/progression.dart';
 import 'package:lichess_mobile/src/model/puzzle/puzzle.dart';
 import 'package:lichess_mobile/src/model/puzzle/puzzle_difficulty.dart';
 import 'package:lichess_mobile/src/model/puzzle/puzzle_preferences.dart';
@@ -293,6 +294,17 @@ class PuzzleController(final PuzzleContext initialContext) extends Notifier<Puzz
                 .notifier,
           )
           .addAttempt(state.puzzle.puzzle.id, win: result == PuzzleResult.win);
+
+      // Knightly: counted at once (XP, today's training, the puzzle of the day solved), not at the
+      // next sync with lichess.
+      if (result == PuzzleResult.win && initialContext.userId != null) {
+        unawaited(
+          ref
+              .read(progressionProvider.notifier)
+              .addSolvedPuzzle(state.puzzle.puzzle.id)
+              .catchError((Object e) => _logger.warning('Could not count the solved puzzle: $e')),
+        );
+      }
 
       final currentPuzzle = state.puzzle.puzzle;
       final PuzzleContext? next;

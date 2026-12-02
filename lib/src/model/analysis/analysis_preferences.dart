@@ -53,10 +53,6 @@ class AnalysisPreferences() extends Notifier<AnalysisPrefs> with PreferencesStor
     return save(state.copyWith(showUserComments: !state.showUserComments));
   }
 
-  Future<void> toggleShowBestMoveArrow() {
-    return save(state.copyWith(showBestMoveArrow: !state.showBestMoveArrow));
-  }
-
   Future<void> toggleInlineNotation() {
     return save(state.copyWith(inlineNotation: !state.inlineNotation));
   }
@@ -70,7 +66,6 @@ sealed class const AnalysisPrefs._()
     @JsonKey(defaultValue: true) required bool enableServerAnalysis,
     required bool showEvaluationGauge,
     @JsonKey(defaultValue: false) required bool showEngineLines,
-    required bool showBestMoveArrow,
     required bool showAnnotations,
     required bool showPgnComments,
 
@@ -83,7 +78,6 @@ sealed class const AnalysisPrefs._()
     enableServerAnalysis: true,
     showEvaluationGauge: true,
     showEngineLines: false,
-    showBestMoveArrow: false,
     showAnnotations: true,
     showPgnComments: true,
     showUserComments: true,

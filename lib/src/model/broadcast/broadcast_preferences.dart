@@ -55,10 +55,6 @@ class BroadcastPreferences()
     return save(state.copyWith(showPgnComments: !state.showPgnComments));
   }
 
-  Future<void> toggleShowBestMoveArrow() {
-    return save(state.copyWith(showBestMoveArrow: !state.showBestMoveArrow));
-  }
-
   Future<void> toggleInlineNotation() {
     return save(state.copyWith(inlineNotation: !state.inlineNotation));
   }
@@ -71,7 +67,6 @@ sealed class BroadcastPrefs with _$BroadcastPrefs implements Serializable, Commo
     @JsonKey(defaultValue: true) required bool enableServerAnalysis,
     @JsonKey(defaultValue: true) required bool showEvaluationGauge,
     @JsonKey(defaultValue: false) required bool showEngineLines,
-    @JsonKey(defaultValue: false) required bool showBestMoveArrow,
     @JsonKey(defaultValue: true) required bool showAnnotations,
     @JsonKey(defaultValue: true) required bool showPgnComments,
     @JsonKey(defaultValue: false) required bool inlineNotation,
@@ -82,7 +77,6 @@ sealed class BroadcastPrefs with _$BroadcastPrefs implements Serializable, Commo
     enableServerAnalysis: true,
     showEvaluationGauge: true,
     showEngineLines: false,
-    showBestMoveArrow: false,
     showAnnotations: true,
     showPgnComments: true,
     inlineNotation: false,

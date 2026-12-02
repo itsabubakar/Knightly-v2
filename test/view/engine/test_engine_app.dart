@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_controller.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_preferences.dart';
+import 'package:lichess_mobile/src/model/analysis/best_move_arrow.dart';
 import 'package:lichess_mobile/src/model/broadcast/broadcast_preferences.dart';
 import 'package:lichess_mobile/src/model/common/chess.dart';
 import 'package:lichess_mobile/src/model/common/id.dart';
@@ -67,7 +68,6 @@ Future<void> makeEngineTestApp(
         AnalysisPrefs.defaults
             .copyWith(
               enableServerAnalysis: isServerAnalysisEnabled,
-              showBestMoveArrow: showBestMoveArrow,
               showEngineLines: showEngineLines,
             )
             .toJson(),
@@ -76,13 +76,16 @@ Future<void> makeEngineTestApp(
         BroadcastPrefs.defaults
             .copyWith(
               enableServerAnalysis: isServerAnalysisEnabled,
-              showBestMoveArrow: showBestMoveArrow,
               showEngineLines: showEngineLines,
             )
             .toJson(),
       ),
     },
     overrides: {
+      // Not a saved setting: on as the board opens, as if the user turned it on.
+      bestMoveArrowProvider: bestMoveArrowProvider.overrideWith(
+        () => BestMoveArrowNotifier(showBestMoveArrow),
+      ),
       if (gameId != null)
         lichessClientProvider: lichessClientProvider.overrideWith((ref) {
           final client = MockClient((request) {

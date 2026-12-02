@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lichess_mobile/src/model/account/ongoing_game.dart';
 import 'package:lichess_mobile/src/model/account/ongoing_games_notifier.dart';
+import 'package:lichess_mobile/src/model/game/game_start.dart';
 import 'package:lichess_mobile/src/styles/icon_extensions.dart';
 import 'package:lichess_mobile/src/styles/knightly_theme.dart';
 import 'package:lichess_mobile/src/styles/styles.dart';
@@ -59,6 +60,9 @@ class const OngoingGamePreview({
 }) extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Knightly: how long a correspondence game has run ("day 23").
+    final startedAt = game.isRealTime ? null : ref.watch(gameStartProvider(game.id)).value;
+    final day = startedAt != null ? ' · day ${correspondenceDay(startedAt, DateTime.now())}' : '';
     return SmallBoardPreview(
       padding: padding,
       orientation: game.orientation,
@@ -83,10 +87,11 @@ class const OngoingGamePreview({
           ),
           if (game.isMyTurn && game.secondsLeft != null)
             Text(
-              relativeDate(context.l10n, DateTime.now().add(Duration(seconds: game.secondsLeft!))),
+              relativeDate(context.l10n, DateTime.now().add(Duration(seconds: game.secondsLeft!))) +
+                  day,
             )
           else
-            Text(game.isMyTurn ? context.l10n.yourTurn : context.l10n.waitingForOpponent),
+            Text((game.isMyTurn ? context.l10n.yourTurn : context.l10n.waitingForOpponent) + day),
         ],
       ),
       onTap: () {
@@ -109,10 +114,12 @@ class const OngoingGamePreview({
 /// An ongoing game as a list row (Minimal Mono): a small board, the opponent with a cobalt
 /// "Your turn" tag, the speed, and the time left.
 class const OngoingGameRow({required final OngoingGame game, final VoidCallback? onTap, super.key})
-    extends StatelessWidget {
+    extends ConsumerWidget {
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ColorScheme.of(context);
+    // Knightly: how long a correspondence game has run ("day 23").
+    final startedAt = game.isRealTime ? null : ref.watch(gameStartProvider(game.id)).value;
     final secondsLeft = game.secondsLeft;
     void openGame() => Navigator.of(context).pushHidingTabBar(
       GameScreen.buildRoute(
@@ -152,6 +159,7 @@ class const OngoingGameRow({required final OngoingGame game, final VoidCallback?
           if (game.isMyTurn) 'Your turn',
           game.perf.title,
           if (game.isRealTime) 'live' else if (!game.isMyTurn) 'their move',
+          if (startedAt != null) 'day ${correspondenceDay(startedAt, DateTime.now())}',
         ].join(' · '),
       ),
       trailing: secondsLeft == null

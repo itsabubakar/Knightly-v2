@@ -57,6 +57,8 @@ class CorrespondenceService(final Logger _log, {required final Ref ref}) {
       switch (notification) {
         case CorresGameUpdateNotification(:final fullId):
           _onNotificationResponse(fullId);
+        case CorresDeadlineNotification(:final fullId):
+          _onNotificationResponse(fullId);
         case _:
           break;
       }

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lichess_mobile/src/model/analysis/best_move_arrow.dart';
 import 'package:lichess_mobile/src/model/study/study_controller.dart';
 import 'package:lichess_mobile/src/model/study/study_preferences.dart';
 import 'package:lichess_mobile/src/utils/l10n_context.dart';
@@ -59,9 +60,9 @@ class const StudySettingsScreen(final StudyOptions options) extends ConsumerWidg
             children: [
               SwitchSettingTile(
                 title: Text(context.l10n.bestMoveArrow),
-                value: studyPrefs.showBestMoveArrow,
-                onChanged: (value) =>
-                    ref.read(studyPreferencesProvider.notifier).toggleShowBestMoveArrow(),
+                // Not saved: off each time the board opens.
+                value: ref.watch(bestMoveArrowProvider),
+                onChanged: (_) => ref.read(bestMoveArrowProvider.notifier).toggle(),
               ),
               SwitchSettingTile(
                 title: Text(context.l10n.showVariationArrows),

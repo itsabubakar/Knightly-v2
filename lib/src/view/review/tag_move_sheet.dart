@@ -9,6 +9,7 @@ import 'package:lichess_mobile/src/model/local_analysis/move_comments.dart';
 import 'package:lichess_mobile/src/model/review/game_review.dart';
 import 'package:lichess_mobile/src/model/review/game_tags.dart';
 import 'package:lichess_mobile/src/model/review/move_judgement.dart';
+import 'package:lichess_mobile/src/model/review/verdict_tags.dart';
 import 'package:lichess_mobile/src/styles/knightly_theme.dart';
 import 'package:lichess_mobile/src/styles/styles.dart';
 import 'package:lichess_mobile/src/utils/l10n_context.dart';
@@ -40,15 +41,26 @@ String? analysisVerdict(Iterable<int>? nags) => switch (nags) {
   _ => null,
 };
 
+/// The tabs of [TagMoveSheet].
+enum ReviewSheetTab() {
+  tag,
+  comment,
+  game,
+}
+
 /// Puts tags on the move at [ply] of the user's game, and removes them; its Comment tab writes the
-/// user's comment on the move.
+/// user's comment on the move, and its Game tab tags the whole game and notes its lesson.
 ///
 /// Suggests what to tag from lichess's computer analysis ([verdict]), and from the engine of the
 /// analysis board, which compares the positions before and after the move.
+///
+/// Without a move (the board on the starting position), only the Game tab.
 class const TagMoveSheet({
   required final ReviewedGameInfo info,
-  required final int ply,
-  required final String san,
+
+  /// The move: null on the starting position.
+  required final int? ply,
+  required final String? san,
 
   /// The analysis of the game, whose engine judges the move.
   required final AnalysisOptions options,
@@ -59,6 +71,9 @@ class const TagMoveSheet({
   /// The verdict of lichess's computer analysis on the move (see [analysisVerdict]), suggesting to
   /// tag it.
   final String? verdict,
+
+  /// The tab the sheet opens on.
+  final ReviewSheetTab initialTab = ReviewSheetTab.tag,
   super.key,
 }) extends ConsumerStatefulWidget {
   @override
@@ -69,8 +84,17 @@ class _TagMoveSheetState() extends ConsumerState<TagMoveSheet> with SingleTicker
   /// Whether the engine is being asked to judge the move.
   bool _checking = false;
 
-  /// The Tag and Comment tabs.
-  late final _tabs = TabController(length: 2, vsync: this)..addListener(_onTabChanged);
+  /// Whether there is a move to tag (not on the starting position).
+  bool get _hasMove => widget.ply != null && widget.san != null;
+
+  /// The Tag, Comment and Game tabs; the Game tab alone without a move.
+  late final _tabs = TabController(
+    length: _hasMove ? 3 : 1,
+    initialIndex: _hasMove ? widget.initialTab.index : 0,
+    vsync: this,
+  )..addListener(_onTabChanged);
+
+  ReviewSheetTab get _tab => _hasMove ? ReviewSheetTab.values[_tabs.index] : ReviewSheetTab.game;
 
   /// The user's comment on the move, set from the analysis once it's loaded.
   final _comment = TextEditingController();
@@ -81,7 +105,7 @@ class _TagMoveSheetState() extends ConsumerState<TagMoveSheet> with SingleTicker
   void _onTabChanged() {
     if (_tabs.indexIsChanging) return;
     setState(() {});
-    if (_tabs.index == 1) {
+    if (_tab == ReviewSheetTab.comment) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _commentFocus.requestFocus();
       });
@@ -126,8 +150,17 @@ class _TagMoveSheetState() extends ConsumerState<TagMoveSheet> with SingleTicker
   @override
   Widget build(BuildContext context) {
     final info = widget.info;
-    final ply = widget.ply;
-    final san = widget.san;
+    if (!_hasMove) {
+      return BottomSheetScrollableContainer(
+        padding: const EdgeInsets.all(16.0),
+        children: [
+          const Text('The game', style: Styles.title),
+          ReviewGamePanel(info: info, options: widget.options),
+        ],
+      );
+    }
+    final ply = widget.ply!;
+    final san = widget.san!;
     final review = ref.watch(gameReviewProvider(info.gameId));
     final tags = ref.watch(tagListProvider);
     final selected = review.value?.tagsAt(ply) ?? const ISetConst<String>({});
@@ -155,12 +188,14 @@ class _TagMoveSheetState() extends ConsumerState<TagMoveSheet> with SingleTicker
           Text(moveLabel(ply, san), style: Styles.title),
           const SizedBox(height: 8.0),
           PlatformTabBar(
-            tabs: const ['Tag', 'Comment'],
+            tabs: const ['Tag', 'Comment', 'Game'],
             controller: _tabs,
             inAppBar: false,
             glass: false,
           ),
-          if (_tabs.index == 1) ...[
+          if (_tab == ReviewSheetTab.game)
+            ReviewGamePanel(info: info, options: widget.options)
+          else if (_tab == ReviewSheetTab.comment) ...[
             const SizedBox(height: 16.0),
             TextField(
               key: const ValueKey('move-comment-field'),
@@ -267,6 +302,163 @@ class _TagMoveSheetState() extends ConsumerState<TagMoveSheet> with SingleTicker
 /// The depth the engine check waits for in the position before the move.
 const kEngineCheckDepth = 14;
 
+/// The Game tab of [TagMoveSheet]: the user's verdict on the whole game (game tags), its tagged
+/// moves (tapping one goes to it) and its lessons learned note.
+class const ReviewGamePanel({
+  required final ReviewedGameInfo info,
+  required final AnalysisOptions options,
+  super.key,
+}) extends ConsumerStatefulWidget {
+  @override
+  ConsumerState<ReviewGamePanel> createState() => _ReviewGamePanelState();
+}
+
+class _ReviewGamePanelState() extends ConsumerState<ReviewGamePanel> {
+  final _lesson = TextEditingController();
+  bool _lessonLoaded = false;
+
+  @override
+  void dispose() {
+    _lesson.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveLesson() async {
+    FocusScope.of(context).unfocus();
+    await ref
+        .read(gameReviewProvider(widget.info.gameId).notifier)
+        .saveNote(_lesson.text, widget.info);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final info = widget.info;
+    final scheme = ColorScheme.of(context);
+    final value = ref.watch(gameReviewProvider(info.gameId)).value;
+    if (!_lessonLoaded && value != null) {
+      _lesson.text = value.note;
+      _lessonLoaded = true;
+    }
+    final verdictTags = ref.watch(verdictTagListProvider);
+    final verdicts = value?.verdicts ?? const ISetConst<String>({});
+    ref.watch(tagListProvider);
+    final tagList = ref.read(tagListProvider.notifier);
+    final moveTags = value?.tags ?? const IListConst<MoveTag>([]);
+    final kinds = moveTags.map((tag) => tagList.byId(tag.tagId)?.kind).toSet();
+    final game = ref.watch(analysisControllerProvider(widget.options)).value?.archivedGame;
+    // A hint, never set for the user: a won game with good moves tagged and no mistakes.
+    final suggestStrong =
+        game?.winner == info.orientation &&
+        kinds.contains(TagKind.good) &&
+        !kinds.contains(TagKind.mistake) &&
+        !verdicts.contains(kStrongGameTagId);
+    final plies = {for (final tag in moveTags) tag.ply}.toList()..sort();
+    String tagsOf(int ply) => moveTags
+        .where((tag) => tag.ply == ply)
+        .map((tag) => tagList.byId(tag.tagId)?.label ?? tag.tagId)
+        .join(', ');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (suggestStrong) ...[
+          const SizedBox(height: 12.0),
+          Text(
+            'Won, no mistakes tagged: a strong game?',
+            style: TextStyle(color: scheme.onSurfaceVariant),
+          ),
+        ],
+        for (final kind in VerdictKind.values)
+          if (verdictTags.any((tag) => tag.kind == kind)) ...[
+            const SizedBox(height: 16.0),
+            Text(kind.label, style: Styles.sectionTitle),
+            const SizedBox(height: 10.0),
+            Wrap(
+              spacing: 8.0,
+              runSpacing: 8.0,
+              children: [
+                for (final tag in verdictTags.where((tag) => tag.kind == kind))
+                  FilterChip(
+                    key: ValueKey('verdict-${tag.id}'),
+                    label: Text(tag.label),
+                    selected: verdicts.contains(tag.id),
+                    onSelected: value != null
+                        ? (_) => ref
+                              .read(gameReviewProvider(info.gameId).notifier)
+                              .toggleVerdict(tagId: tag.id, info: info)
+                        : null,
+                  ),
+              ],
+            ),
+          ],
+        const SizedBox(height: 20.0),
+        const Text('Tagged moves', style: Styles.sectionTitle),
+        const SizedBox(height: 10.0),
+        if (plies.isEmpty)
+          Text('No moves tagged yet.', style: TextStyle(color: scheme.onSurfaceVariant))
+        else
+          Wrap(
+            spacing: 8.0,
+            runSpacing: 8.0,
+            children: [
+              for (final ply in plies)
+                ActionChip(
+                  label: Text(
+                    '${moveLabel(ply, moveTags.firstWhere((tag) => tag.ply == ply).san)} · '
+                    '${tagsOf(ply)}',
+                  ),
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    // The n-th node after the first move: the move at [ply].
+                    ref
+                        .read(analysisControllerProvider(widget.options).notifier)
+                        .jumpToNthNodeOnMainline(ply - 1);
+                  },
+                ),
+            ],
+          ),
+        const SizedBox(height: 20.0),
+        const Text('Lessons learned', style: Styles.sectionTitle),
+        const SizedBox(height: 10.0),
+        TextField(
+          key: const ValueKey('game-lesson-field'),
+          controller: _lesson,
+          minLines: 2,
+          maxLines: 6,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(
+            border: OutlineInputBorder(),
+            hintText: 'What will you do differently next time?',
+          ),
+        ),
+        const SizedBox(height: 8.0),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'A game with a lesson is reviewed: +$kGameReviewedXp XP once.',
+                style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12.5),
+              ),
+            ),
+            FilledButton(
+              onPressed: value != null ? _saveLesson : null,
+              child: const Text('Save lesson'),
+            ),
+          ],
+        ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            icon: const Icon(Symbols.edit),
+            label: const Text('Edit tags'),
+            onPressed: () => Navigator.of(context).push(TagListScreen.buildRoute()),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// A suggestion to tag the move, or the engine's verdict when it's a good one.
 class const _Suggestion({required final String text, final bool isMistake = true})
     extends StatelessWidget {
@@ -289,82 +481,6 @@ class const _Suggestion({required final String text, final bool isMistake = true
           ],
         ),
       ),
-    );
-  }
-}
-
-/// Edits the lessons learned note of the user's game: a game with a note is reviewed.
-Future<void> showReviewNoteDialog(BuildContext context, WidgetRef ref, ReviewedGameInfo info) {
-  return showAdaptiveDialog<void>(
-    context: context,
-    builder: (context) => _ReviewNoteDialog(info: info),
-  );
-}
-
-class const _ReviewNoteDialog({required final ReviewedGameInfo info})
-    extends ConsumerStatefulWidget {
-  @override
-  ConsumerState<_ReviewNoteDialog> createState() => _ReviewNoteDialogState();
-}
-
-class _ReviewNoteDialogState() extends ConsumerState<_ReviewNoteDialog> {
-  final _controller = TextEditingController();
-  bool _initialized = false;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final review = ref.watch(gameReviewProvider(widget.info.gameId));
-    if (!_initialized && review.hasValue) {
-      _controller.text = review.value!.note;
-      _initialized = true;
-    }
-    return PlatformAlertDialog(
-      title: const Text('Lessons learned'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text(
-            'What will you do differently next time? A game with a lesson noted is reviewed: '
-            '+$kGameReviewedXp XP.',
-          ),
-          const SizedBox(height: 12.0),
-          Material(
-            type: MaterialType.transparency,
-            child: TextField(
-              controller: _controller,
-              minLines: 3,
-              maxLines: 8,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(hintText: 'e.g. Check every capture before moving'),
-            ),
-          ),
-        ],
-      ),
-      actions: [
-        PlatformDialogAction(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        PlatformDialogAction(
-          cupertinoIsDefaultAction: true,
-          onPressed: review.hasValue
-              ? () async {
-                  await ref
-                      .read(gameReviewProvider(widget.info.gameId).notifier)
-                      .saveNote(_controller.text, widget.info);
-                  if (context.mounted) Navigator.of(context).pop();
-                }
-              : null,
-          child: const Text('Save'),
-        ),
-      ],
     );
   }
 }

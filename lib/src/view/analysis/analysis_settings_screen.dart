@@ -110,12 +110,6 @@ class const AnalysisSettingsScreen(final AnalysisOptions options) extends Consum
                     onChanged: (_) =>
                         ref.read(analysisPreferencesProvider.notifier).togglePgnComments(),
                   ),
-                  SwitchSettingTile(
-                    title: Text(context.l10n.bestMoveArrow),
-                    value: prefs.showBestMoveArrow,
-                    onChanged: (value) =>
-                        ref.read(analysisPreferencesProvider.notifier).toggleShowBestMoveArrow(),
-                  ),
                 ],
               ),
               EngineSettingsWidget(

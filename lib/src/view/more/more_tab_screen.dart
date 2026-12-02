@@ -6,6 +6,7 @@ import 'package:lichess_mobile/src/model/account/account_preferences.dart';
 import 'package:lichess_mobile/src/model/account/account_repository.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_controller.dart';
 import 'package:lichess_mobile/src/model/auth/auth_controller.dart';
+import 'package:lichess_mobile/src/model/blog/blog_article.dart';
 import 'package:lichess_mobile/src/model/common/chess.dart';
 import 'package:lichess_mobile/src/model/common/id.dart';
 import 'package:lichess_mobile/src/model/common/perf.dart';
@@ -21,6 +22,8 @@ import 'package:lichess_mobile/src/utils/l10n_context.dart';
 import 'package:lichess_mobile/src/view/account/account_menu.dart';
 import 'package:lichess_mobile/src/view/account/profile_screen.dart';
 import 'package:lichess_mobile/src/view/analysis/analysis_screen.dart';
+import 'package:lichess_mobile/src/view/blog/blog_screen.dart';
+import 'package:lichess_mobile/src/view/blog/saved_articles_screen.dart';
 import 'package:lichess_mobile/src/view/board_editor/board_editor_screen.dart';
 import 'package:lichess_mobile/src/view/clock/clock_tool_screen.dart';
 import 'package:lichess_mobile/src/view/explorer/opening_explorer_screen.dart';
@@ -69,6 +72,7 @@ class const _Body() extends ConsumerWidget {
     final isIOS = Theme.of(context).platform == TargetPlatform.iOS;
     final chevron = isIOS ? const CupertinoListTileChevron() : null;
     final progression = ref.watch(progressionProvider).value;
+    final nbSavedArticles = ref.watch(savedArticlesProvider.select((articles) => articles.length));
     final following = authUser != null ? ref.watch(followingCarouselProvider).value : null;
 
     void openExplorer() {
@@ -117,6 +121,21 @@ class const _Body() extends ConsumerWidget {
                   : null,
               trailing: chevron,
               onTap: () => Navigator.of(context).push(StudyTrackerScreen.buildRoute()),
+            ),
+            ListTile(
+              leading: const Icon(Icons.menu_book),
+              title: const Text('Blog'),
+              subtitle: const Text('Lichess, community, topics'),
+              trailing: chevron,
+              enabled: isOnline,
+              onTap: () => Navigator.of(context).push(BlogScreen.buildRoute()),
+            ),
+            ListTile(
+              leading: const Icon(Icons.bookmark_border),
+              title: const Text('Saved articles'),
+              subtitle: nbSavedArticles > 0 ? Text('$nbSavedArticles saved') : null,
+              trailing: chevron,
+              onTap: () => Navigator.of(context).push(SavedArticlesScreen.buildRoute()),
             ),
           ],
         ),

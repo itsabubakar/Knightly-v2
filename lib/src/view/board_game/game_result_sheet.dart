@@ -10,6 +10,7 @@ import 'package:lichess_mobile/src/model/common/id.dart';
 import 'package:lichess_mobile/src/model/common/perf.dart';
 import 'package:lichess_mobile/src/model/common/speed.dart';
 import 'package:lichess_mobile/src/model/game/game_socket_events.dart';
+import 'package:lichess_mobile/src/model/game/game_start.dart';
 import 'package:lichess_mobile/src/model/progression/progression.dart';
 import 'package:lichess_mobile/src/service/server_analysis_service.dart';
 import 'package:lichess_mobile/src/styles/knightly_theme.dart';
@@ -129,7 +130,18 @@ class const BoardGameResultSheet({
                         Text(
                           '${perf.title} ${clock.initial.inMinutes}+${clock.increment.inSeconds}',
                           style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
-                        ),
+                        )
+                      // Knightly: how long a correspondence game lasted.
+                      else if (clock == null && !aborted)
+                        if (ref.watch(gameStartProvider(game.id)).value case final startedAt?)
+                          Text(
+                            [
+                              ?perf?.title,
+                              '${(plies + 1) ~/ 2} moves',
+                              gameLasted(startedAt, DateTime.now()),
+                            ].join(' · '),
+                            style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
+                          ),
                     ],
                   ),
                 ),

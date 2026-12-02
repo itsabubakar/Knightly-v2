@@ -53,10 +53,6 @@ class StudyPreferencesNotifier() extends Notifier<StudyPrefs> with PreferencesSt
     return save(state.copyWith(showPgnComments: !state.showPgnComments));
   }
 
-  Future<void> toggleShowBestMoveArrow() {
-    return save(state.copyWith(showBestMoveArrow: !state.showBestMoveArrow));
-  }
-
   Future<void> toggleInlineNotation() {
     return save(state.copyWith(inlineNotation: !state.inlineNotation));
   }
@@ -68,7 +64,6 @@ sealed class const StudyPrefs._() with _$StudyPrefs implements Serializable, Com
     required bool showVariationArrows,
     @JsonKey(defaultValue: true) required bool showEvaluationGauge,
     @JsonKey(defaultValue: false) required bool showEngineLines,
-    @JsonKey(defaultValue: false) required bool showBestMoveArrow,
     @JsonKey(defaultValue: true) required bool showAnnotations,
     @JsonKey(defaultValue: true) required bool showPgnComments,
     @JsonKey(defaultValue: false) required bool inlineNotation,
@@ -79,7 +74,6 @@ sealed class const StudyPrefs._() with _$StudyPrefs implements Serializable, Com
     showVariationArrows: false,
     showEvaluationGauge: true,
     showEngineLines: false,
-    showBestMoveArrow: false,
     showAnnotations: true,
     showPgnComments: true,
     inlineNotation: false,

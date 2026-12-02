@@ -180,6 +180,31 @@ class ProgressionNotifier() extends AsyncNotifier<ProgressionState?> {
     return (xp: xp, speed: speed, moves: moves, before: before.level, after: after);
   }
 
+  /// Counts a puzzle just solved in Knightly, at once rather than at the next sync (which then
+  /// skips it: same id), so that the puzzle of the day and today's training show it solved.
+  Future<void> addSolvedPuzzle(PuzzleId id) async {
+    final authUser = ref.read(authControllerProvider);
+    final before = state.value ?? await future;
+    final solvedAt = DateTime.now();
+    if (authUser == null || before == null || solvedAt.isBefore(before.startedAt)) return;
+    final db = await ref.read(knightlyDatabaseProvider.future);
+    final userId = authUser.user.id;
+    final batch = db.batch();
+    _addEvent(
+      batch,
+      id: 'puzzle:$id',
+      userId: userId,
+      source: 'puzzle',
+      xp: kPuzzleSolvedXp,
+      discipline: Discipline.tactics,
+      createdAt: solvedAt,
+    );
+    await batch.commit(noResult: true);
+    await _awardRewards(db, userId, before.startedAt);
+    if (!ref.mounted) return;
+    state = AsyncData(await _readState(db, userId, before.startedAt));
+  }
+
   /// Marks the [ProgressionState.celebrations] as shown.
   Future<void> markCelebrated() async {
     final current = state.value;

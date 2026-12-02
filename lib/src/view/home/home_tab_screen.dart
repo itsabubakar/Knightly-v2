@@ -34,6 +34,7 @@ import 'package:lichess_mobile/src/view/account/account_menu.dart';
 import 'package:lichess_mobile/src/view/account/profile_screen.dart';
 import 'package:lichess_mobile/src/view/auth/sign_in_error.dart';
 import 'package:lichess_mobile/src/view/auth/sign_in_options.dart';
+import 'package:lichess_mobile/src/view/blog/blog_screen.dart';
 import 'package:lichess_mobile/src/view/correspondence/offline_correspondence_game_screen.dart';
 import 'package:lichess_mobile/src/view/game/offline_correspondence_games_screen.dart';
 import 'package:lichess_mobile/src/view/home/blog_carousel.dart';
@@ -739,7 +740,10 @@ class const _BlogCarouselWidget(
         children: [
           Padding(
             padding: Styles.horizontalBodyPadding,
-            child: ListSectionHeader(title: Text(context.l10n.blog)),
+            child: ListSectionHeader(
+              title: Text(context.l10n.blog),
+              onTap: () => Navigator.of(context).push(BlogScreen.buildRoute()),
+            ),
           ),
           switch (posts) {
             AsyncData(:final value) => BlogCarousel(posts: value, worker: worker),

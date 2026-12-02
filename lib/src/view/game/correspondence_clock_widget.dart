@@ -95,13 +95,25 @@ class _CorrespondenceClockState() extends State<CorrespondenceClock> {
     final colorScheme = ColorScheme.of(context);
     final clockStyle = ClockStyle.defaultStyle(brightness, colorScheme, context.lichessColors);
 
-    final daysStr = days > 1
+    // Knightly (Minimal Mono, Android): compact, "2d 23h", so that it never crowds the name.
+    final isMono = Theme.of(context).platform != TargetPlatform.iOS;
+    final daysStr = isMono
+        ? (days > 0 && hours > 0
+              ? '${days}d'
+              : days > 1
+              ? context.l10n.nbDays(days)
+              : days == 1
+              ? context.l10n.oneDay
+              : '')
+        : days > 1
         ? context.l10n.nbDays(days)
         : days == 1
         ? context.l10n.oneDay
         : '';
 
-    final hoursStr = days > 0 && hours > 0 ? ' ${context.l10n.nbHours(hours)}' : '';
+    final hoursStr = days > 0 && hours > 0
+        ? (isMono ? ' ${hours}h' : ' ${context.l10n.nbHours(hours)}')
+        : '';
 
     return RepaintBoundary(
       child: Container(

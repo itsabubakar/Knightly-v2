@@ -22,9 +22,14 @@ typedef ReviewedGameInfo = ({GameId gameId, String opponent, DateTime playedAt, 
 /// A tagged move.
 typedef MoveTag = ({int ply, String san, String tagId});
 
-/// The review of one of the user's games: its tagged moves and its lessons learned note.
+/// The review of one of the user's games: its tagged moves, its game tags (the user's verdict on
+/// the whole game) and its lessons learned note.
 @immutable
-class const GameReviewState({required final IList<MoveTag> tags, required final String note}) {
+class const GameReviewState({
+  required final IList<MoveTag> tags,
+  required final String note,
+  final ISet<String> verdicts = const ISetConst({}),
+}) {
   /// The tags of the move at [ply].
   ISet<String> tagsAt(int ply) =>
       tags.where((tag) => tag.ply == ply).map((tag) => tag.tagId).toISet();
@@ -90,6 +95,35 @@ class GameReviewNotifier(final GameId gameId) extends AsyncNotifier<GameReviewSt
           'source': 'tag',
           'xp': kMoveTaggedXp,
           'discipline': discipline?.name,
+          'createdAt': DateTime.now().millisecondsSinceEpoch,
+        }, conflictAlgorithm: ConflictAlgorithm.ignore);
+      }
+    });
+    await _afterChange(db, userId, progression);
+  }
+
+  /// Puts the game tag [tagId] on the game, or removes it. Game tags earn no XP: they're the
+  /// user's verdict, not work done.
+  Future<void> toggleVerdict({required String tagId, required ReviewedGameInfo info}) async {
+    final authUser = ref.read(authControllerProvider);
+    if (authUser == null) return;
+    final userId = authUser.user.id;
+    final progression = ref.read(progressionProvider.notifier);
+    final db = await ref.read(knightlyDatabaseProvider.future);
+    final isTagged = (await future).verdicts.contains(tagId);
+    await db.transaction((txn) async {
+      if (isTagged) {
+        await txn.delete(
+          'game_verdict',
+          where: 'gameId = ? AND userId = ? AND tag = ?',
+          whereArgs: [gameId.value, userId.value, tagId],
+        );
+      } else {
+        await _saveInfo(txn, userId, info);
+        await txn.insert('game_verdict', {
+          'gameId': gameId.value,
+          'userId': userId.value,
+          'tag': tagId,
           'createdAt': DateTime.now().millisecondsSinceEpoch,
         }, conflictAlgorithm: ConflictAlgorithm.ignore);
       }
@@ -167,18 +201,30 @@ class GameReviewNotifier(final GameId gameId) extends AsyncNotifier<GameReviewSt
       where: 'gameId = ? AND userId = ?',
       whereArgs: [gameId.value, userId.value],
     );
+    final verdicts = await db.query(
+      'game_verdict',
+      columns: ['tag'],
+      where: 'gameId = ? AND userId = ?',
+      whereArgs: [gameId.value, userId.value],
+    );
     return GameReviewState(
       tags: [
         for (final row in tags)
           (ply: row['ply']! as int, san: row['san']! as String, tagId: row['tag']! as String),
       ].toIList(),
       note: review.isEmpty ? '' : review.first['note']! as String,
+      verdicts: {for (final row in verdicts) row['tag']! as String}.toISet(),
     );
   }
 }
 
-/// A game in the list of reviewed games.
-typedef ReviewedGame = ({ReviewedGameInfo info, IList<MoveTag> tags, String note});
+/// A game in the list of reviewed games, with its game tags ([verdicts]).
+typedef ReviewedGame = ({
+  ReviewedGameInfo info,
+  IList<MoveTag> tags,
+  String note,
+  ISet<String> verdicts,
+});
 
 /// The games the signed in user tagged or reviewed, most recently played first.
 final reviewedGamesProvider = FutureProvider.autoDispose<IList<ReviewedGame>>((Ref ref) async {
@@ -193,10 +239,13 @@ final reviewedGamesProvider = FutureProvider.autoDispose<IList<ReviewedGame>>((R
     orderBy: 'playedAt DESC',
   );
   final tags = await db.query('move_tag', where: 'userId = ?', whereArgs: [userId], orderBy: 'ply');
+  final verdicts = await db.query('game_verdict', where: 'userId = ?', whereArgs: [userId]);
   return [
     for (final game in games)
       // A game whose tags were all removed and without a note is not reviewed anymore.
-      if (game['note'] != '' || tags.any((tag) => tag['gameId'] == game['gameId']))
+      if (game['note'] != '' ||
+          tags.any((tag) => tag['gameId'] == game['gameId']) ||
+          verdicts.any((verdict) => verdict['gameId'] == game['gameId']))
         (
           info: (
             gameId: GameId(game['gameId']! as String),
@@ -210,6 +259,10 @@ final reviewedGamesProvider = FutureProvider.autoDispose<IList<ReviewedGame>>((R
                 (ply: tag['ply']! as int, san: tag['san']! as String, tagId: tag['tag']! as String),
           ].toIList(),
           note: game['note']! as String,
+          verdicts: {
+            for (final verdict in verdicts)
+              if (verdict['gameId'] == game['gameId']) verdict['tag']! as String,
+          }.toISet(),
         ),
   ].toIList();
 }, name: 'ReviewedGamesProvider');

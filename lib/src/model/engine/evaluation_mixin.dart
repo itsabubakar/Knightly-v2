@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:dartchess/dartchess.dart';
 import 'package:deep_pick/deep_pick.dart';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
@@ -129,12 +130,49 @@ mixin EngineEvaluationMixin<T extends EvaluationMixinState<T>> on AnyNotifier<As
   /// evaluation string is the same.
   void onCurrentPathEvalChanged(bool isSameEvalString) {}
 
+  /// Called when the evals of every node changed (they were cleared): the whole tree must be
+  /// shown again.
+  void onAllEvalsChanged() => onCurrentPathEvalChanged(false);
+
+  /// Knightly: the local engine's evaluations reach the screen at most this often. It sends many a
+  /// second; refreshing the screen for each, on a long analysed game, froze the app.
+  static const _kEvalRefreshInterval = Duration(milliseconds: 200);
+  DateTime? _lastEvalRefresh;
+  Timer? _evalRefreshTimer;
+
+  /// Whether every evaluation received since the last refresh had the same eval string.
+  bool _pendingSameEvalString = true;
+
+  void _throttledEvalRefresh(bool isSameEvalString) {
+    _pendingSameEvalString = _pendingSameEvalString && isSameEvalString;
+    if (_evalRefreshTimer != null) return;
+    final last = _lastEvalRefresh;
+    final wait = last == null
+        ? Duration.zero
+        : _kEvalRefreshInterval - clock.now().difference(last);
+    if (wait <= Duration.zero) {
+      _flushEvalRefresh();
+    } else {
+      _evalRefreshTimer = Timer(wait, _flushEvalRefresh);
+    }
+  }
+
+  void _flushEvalRefresh() {
+    _evalRefreshTimer = null;
+    _lastEvalRefresh = clock.now();
+    final isSameEvalString = _pendingSameEvalString;
+    _pendingSameEvalString = true;
+    if (!ref.mounted || !state.hasValue) return;
+    onCurrentPathEvalChanged(isSameEvalString);
+  }
+
   @override
   WhenComplete runBuild() {
     ref.onDispose(() {
       _evalRequestDebounce.cancel();
       _localEngineAfterDelayDebounce.cancel();
       _engineEvalSubscription?.cancel();
+      _evalRefreshTimer?.cancel();
       _socketSubscription?.cancel();
       // Letting go of the evaluator disposes it, which releases the engine; the grace window is
       // what makes navigating to another analysis screen free.
@@ -192,7 +230,7 @@ mixin EngineEvaluationMixin<T extends EvaluationMixinState<T>> on AnyNotifier<As
   void setNumEvalLines(int numEvalLines) {
     // clear all saved evals since the number of eval lines has changed
     positionTree.updateAll((node) => node.eval = null);
-    onCurrentPathEvalChanged(false);
+    onAllEvalsChanged();
 
     _evaluationPreferencesNotifier.setNumEvalLines(numEvalLines);
 
@@ -402,7 +440,7 @@ mixin EngineEvaluationMixin<T extends EvaluationMixinState<T>> on AnyNotifier<As
       if (!ref.mounted) return;
 
       if (path == state.requireValue.currentPath) {
-        onCurrentPathEvalChanged(isSameEvalString);
+        _throttledEvalRefresh(isSameEvalString);
       }
     });
   }

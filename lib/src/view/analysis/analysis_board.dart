@@ -5,6 +5,7 @@ import 'package:dartchess/dartchess.dart';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lichess_mobile/src/constants.dart';
+import 'package:lichess_mobile/src/model/analysis/best_move_arrow.dart';
 import 'package:lichess_mobile/src/model/analysis/common_analysis_prefs.dart';
 import 'package:lichess_mobile/src/model/analysis/common_analysis_state.dart';
 import 'package:lichess_mobile/src/model/common/chess.dart';
@@ -46,7 +47,8 @@ abstract class AnalysisBoardState<
   /// Whether the annotations should be shown on the board.
   bool get showAnnotations;
 
-  /// Override this to hide the best move arrow in certain states, even if enabled in [analysisPrefs].
+  /// Override this to hide the best move arrow in certain states, even if turned on
+  /// ([bestMoveArrowProvider]).
   bool get hideBestMoveArrow => false;
 
   void onUserMove(Move move);
@@ -177,10 +179,10 @@ abstract class AnalysisBoardState<
     final enginePrefs = ref.watch(engineEvaluationPreferencesProvider);
     final currentPosition = analysisState.currentPosition;
 
+    // Watched first: the arrow's on/off lives as long as a board shows it.
+    final arrowOn = ref.watch(bestMoveArrowProvider);
     final showBestMoveArrow =
-        !hideBestMoveArrow &&
-        analysisState.isEngineAvailable(enginePrefs) &&
-        analysisPrefs.showBestMoveArrow;
+        arrowOn && !hideBestMoveArrow && analysisState.isEngineAvailable(enginePrefs);
 
     if (!showBestMoveArrow || currentPosition == null) {
       return {};
