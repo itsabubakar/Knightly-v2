@@ -10,6 +10,7 @@ import 'package:lichess_mobile/src/model/common/id.dart';
 import 'package:lichess_mobile/src/model/common/perf.dart';
 import 'package:lichess_mobile/src/model/game/game_filter.dart';
 import 'package:lichess_mobile/src/model/relation/relation_repository.dart';
+import 'package:lichess_mobile/src/model/scouting/scout_controller.dart';
 import 'package:lichess_mobile/src/model/user/user.dart';
 import 'package:lichess_mobile/src/model/user/user_repository.dart';
 import 'package:lichess_mobile/src/network/connectivity.dart';
@@ -30,6 +31,7 @@ import 'package:lichess_mobile/src/view/user/countries.dart';
 import 'package:lichess_mobile/src/view/user/game_history_screen.dart';
 import 'package:lichess_mobile/src/view/user/perf_cards.dart';
 import 'package:lichess_mobile/src/view/user/recent_games.dart';
+import 'package:lichess_mobile/src/view/user/scout_screen.dart';
 import 'package:lichess_mobile/src/view/user/user_activity.dart';
 import 'package:lichess_mobile/src/view/user/user_profile.dart';
 import 'package:lichess_mobile/src/view/user/user_stats_section.dart';
@@ -167,6 +169,7 @@ class const _UserProfileListView(
     final nbOfGames = user.count?.all ?? 0;
     final authUser = ref.watch(authControllerProvider);
     final kidMode = ref.watch(kidModeProvider);
+    final scoutAllowed = ref.watch(scoutAllowedProvider(user.id));
     final isIOS = Theme.of(context).platform == TargetPlatform.iOS;
     final chevron = isIOS ? const CupertinoListTileChevron() : null;
 
@@ -267,6 +270,23 @@ class const _UserProfileListView(
                 onTap: () =>
                     Navigator.of(context)
                         .push(_PlayerStatsScreen.buildRoute(user: user, activity: activity)),
+              ),
+              // Off while the user has a game on against them (outside help).
+              ListTile(
+                key: const ValueKey('scout-row'),
+                leading: const Icon(Icons.track_changes),
+                title: Text(
+                  authUser?.user.id == user.id ? 'Scout yourself' : 'Scout ${user.username}',
+                ),
+                subtitle: Text(switch (scoutAllowed) {
+                  AsyncData(value: true) => 'Openings, how they lose, a game plan',
+                  AsyncData(value: false) => "Not while you're playing them",
+                  AsyncError() => "Can't check your current games",
+                  _ => 'Checking your current games',
+                }),
+                enabled: scoutAllowed.value == true,
+                trailing: chevron,
+                onTap: () => openScout(context, user.lightUser),
               ),
               ListTile(
                 leading: const Icon(Icons.live_tv_outlined),

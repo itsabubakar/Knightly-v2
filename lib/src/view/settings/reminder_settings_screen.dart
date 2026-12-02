@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:lichess_mobile/src/model/notifications/reminders.dart';
 import 'package:lichess_mobile/src/utils/navigation.dart';
 import 'package:lichess_mobile/src/widgets/list.dart';
@@ -123,6 +124,38 @@ class const ReminderSettingsScreen({super.key}) extends ConsumerWidget {
                   onTap: () =>
                       pickTime(prefs.streakTime, (time) => prefs.copyWith(streakTime: time)),
                 ),
+              SwitchSettingTile(
+                title: const Text('Weekly review'),
+                subtitle: const Text("When the week's review is ready"),
+                value: prefs.weeklyReview,
+                onChanged: (value) => notifier.save(prefs.copyWith(weeklyReview: value)),
+              ),
+              if (prefs.weeklyReview) ...[
+                ListTile(
+                  title: const Text('On'),
+                  trailing: DropdownButton<int>(
+                    key: const ValueKey('weekly-day'),
+                    value: prefs.weeklyDay,
+                    underline: const SizedBox.shrink(),
+                    items: [
+                      for (var day = DateTime.monday; day <= DateTime.sunday; day++)
+                        DropdownMenuItem(
+                          value: day,
+                          // 1 January 2024 was a Monday: the Nth of January 2024 is weekday N.
+                          child: Text(DateFormat.EEEE().format(DateTime(2024, 1, day))),
+                        ),
+                    ],
+                    onChanged: (day) =>
+                        day != null ? notifier.save(prefs.copyWith(weeklyDay: day)) : null,
+                  ),
+                ),
+                ListTile(
+                  title: const Text('At'),
+                  trailing: Text(formatReminderClock(prefs.weeklyTime)),
+                  onTap: () =>
+                      pickTime(prefs.weeklyTime, (time) => prefs.copyWith(weeklyTime: time)),
+                ),
+              ],
               SwitchSettingTile(
                 title: const Text('New puzzle of the day'),
                 subtitle: const Text('Found by the background check'),

@@ -17,6 +17,7 @@ import 'package:lichess_mobile/src/model/engine/evaluation_mixin.dart';
 import 'package:lichess_mobile/src/model/engine/evaluation_preferences.dart';
 import 'package:lichess_mobile/src/model/engine/position_evaluator.dart';
 import 'package:lichess_mobile/src/model/game/game.dart';
+import 'package:lichess_mobile/src/model/review/game_review.dart';
 import 'package:lichess_mobile/src/model/settings/board_preferences.dart';
 import 'package:lichess_mobile/src/model/settings/preferences_storage.dart';
 import 'package:lichess_mobile/src/network/http.dart';
@@ -27,6 +28,7 @@ import 'package:lichess_mobile/src/view/engine/engine_button.dart';
 import 'package:lichess_mobile/src/view/engine/engine_gauge.dart';
 import 'package:lichess_mobile/src/view/engine/engine_lines.dart';
 import 'package:lichess_mobile/src/view/more/more_tab_screen.dart';
+import 'package:lichess_mobile/src/view/review/tag_move_sheet.dart';
 import 'package:lichess_mobile/src/widgets/bottom_bar.dart';
 import 'package:lichess_mobile/src/widgets/move_times_chart.dart';
 import 'package:lichess_mobile/src/widgets/pgn.dart';
@@ -253,6 +255,60 @@ void main() {
         expect(lockedButton, findsNothing);
         expect(tester.widget<BottomBarButton>(toggleButton).highlighted, isTrue);
       });
+
+      testWidgets(
+        'at the end of the game, Tag opens the Game tab; a game tag shows on the button',
+        (tester) async {
+          await openMyGame(tester);
+          final tagButton = find.byKey(const ValueKey('tag-move'));
+          expect(find.byKey(const ValueKey('game-tagged-dot')), findsNothing);
+
+          // The board opens on the last move.
+          await tester.tap(tagButton);
+          await tester.pumpAndSettle();
+          expect(find.byType(ReviewGamePanel), findsOne);
+
+          await tester.tap(find.byKey(const ValueKey('verdict-good_fight')));
+          await settleWithDatabase(tester);
+          expect(
+            tester.widget<FilterChip>(find.byKey(const ValueKey('verdict-good_fight'))).selected,
+            isTrue,
+          );
+
+          await tester.ensureVisible(find.byKey(const ValueKey('review-sheet-done')));
+          await tester.tap(find.byKey(const ValueKey('review-sheet-done')));
+          await settleWithDatabase(tester);
+          expect(find.byKey(const ValueKey('game-tagged-dot')), findsOne);
+          expect(find.text('Game tagged · Good fight'), findsOne);
+          // The message out of the way of the bottom bar.
+          for (final messenger in tester.stateList<ScaffoldMessengerState>(
+            find.byType(ScaffoldMessenger),
+          )) {
+            messenger.removeCurrentSnackBar();
+          }
+          await tester.pumpAndSettle();
+
+          // On a move inside the game, the sheet opens on its Move tab: tags and a note together.
+          await tester.tap(find.byKey(const ValueKey('goto-previous')));
+          await settleWithDatabase(tester);
+          await tester.tap(tagButton);
+          await tester.pumpAndSettle();
+          expect(find.byType(ReviewGamePanel), findsNothing);
+          await tester.tap(find.byKey(const ValueKey('move-tag-hanging_piece')));
+          await settleWithDatabase(tester);
+          await tester.enterText(
+            find.byKey(const ValueKey('move-comment-field')),
+            'Left the rook hanging',
+          );
+          await tester.ensureVisible(find.byKey(const ValueKey('review-sheet-done')));
+          await tester.tap(find.byKey(const ValueKey('review-sheet-done')));
+          await settleWithDatabase(tester);
+
+          expect(find.text('Tagged Hanging piece · +$kMoveTaggedXp XP'), findsOne);
+          // The note is on the move.
+          expect(find.textContaining('Left the rook hanging', findRichText: true), findsWidgets);
+        },
+      );
     });
 
     testWidgets('move backwards and forward', (tester) async {

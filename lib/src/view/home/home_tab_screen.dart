@@ -47,6 +47,7 @@ import 'package:lichess_mobile/src/view/play/quick_game_matrix.dart';
 import 'package:lichess_mobile/src/view/progress/celebration_dialog.dart';
 import 'package:lichess_mobile/src/view/progress/monthly_report_screen.dart';
 import 'package:lichess_mobile/src/view/puzzle/puzzle_tab_screen.dart' show DailyPuzzle;
+import 'package:lichess_mobile/src/view/review/weekly_review_screen.dart';
 import 'package:lichess_mobile/src/view/study/study_bookmarks_view.dart';
 import 'package:lichess_mobile/src/view/user/challenge_requests_screen.dart';
 import 'package:lichess_mobile/src/view/user/recent_games.dart';
@@ -310,6 +311,8 @@ class _HomeScreenState() extends ConsumerState<HomeTabScreen> {
                 if (showOutage) const ServerOutageDisplay(),
                 // A month's report ready: until it's opened or dismissed.
                 if (authUser != null) const MonthlyReportNotice(),
+                // The weekly review ready: until it's done or dismissed.
+                if (authUser != null) const WeeklyReviewNotice(),
                 for (final homeWidget in homePrefs.orderedWidgets)
                   if (homePrefs.isShown(homeWidget))
                     ?switch (homeWidget) {

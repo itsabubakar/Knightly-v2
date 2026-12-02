@@ -268,6 +268,29 @@ Future<TrainingQueue> readTrainingQueue(
   return (due: due.map(_cardFromRow).toIList(), fresh: fresh.map(_cardFromRow).toIList());
 }
 
+/// All the cards of [kind] (all kinds when null), or those with the [ids] given, in the order they
+/// were made.
+Future<IList<TrainingCard>> readTrainingCards(
+  Database db,
+  UserId userId, {
+  TrainingKind? kind,
+  Iterable<String>? ids,
+}) async {
+  final idList = ids?.toList();
+  if (idList != null && idList.isEmpty) return const IListConst([]);
+  final rows = await db.query(
+    'training_card',
+    where: [
+      'userId = ?',
+      if (kind != null) 'kind = ?',
+      if (idList != null) 'id IN (${List.filled(idList.length, '?').join(', ')})',
+    ].join(' AND '),
+    whereArgs: [userId.value, ?kind?.name, ...?idList],
+    orderBy: 'createdAt',
+  );
+  return rows.map(_cardFromRow).toIList();
+}
+
 /// The number of cards of [sourceId] (all when null), and how many of them are due now.
 Future<({int total, int due, int fresh})> countTrainingCards(
   Database db,

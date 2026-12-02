@@ -47,7 +47,6 @@ import 'package:lichess_mobile/src/view/study/add_pgn_to_study_screen.dart';
 import 'package:lichess_mobile/src/view/study_tracker/session_clock.dart';
 import 'package:lichess_mobile/src/view/user/user_or_profile_screen.dart';
 import 'package:lichess_mobile/src/widgets/adaptive_action_sheet.dart';
-import 'package:lichess_mobile/src/widgets/adaptive_bottom_sheet.dart';
 import 'package:lichess_mobile/src/widgets/adaptive_choice_picker.dart';
 import 'package:lichess_mobile/src/widgets/bottom_bar.dart';
 import 'package:lichess_mobile/src/widgets/buttons.dart';
@@ -650,20 +649,18 @@ class const _BottomBar({
                     : null,
                 highlighted: isTagged,
                 // At the start or the end of the game, the sheet opens on the Game tab.
-                onTap: () => showAdaptiveBottomSheet<void>(
-                  context: context,
-                  isScrollControlled: true,
-                  builder: (_) => TagMoveSheet(
-                    info: reviewedGameInfo(context, archivedGame, mySide),
-                    ply: san != null ? ply : null,
-                    san: san,
-                    options: options,
-                    path: analysisState.currentPath,
-                    verdict: analysisVerdict(analysisState.currentNode.nags),
-                    initialTab: ply >= mainlineLastPly(analysisState)
-                        ? ReviewSheetTab.game
-                        : ReviewSheetTab.tag,
-                  ),
+                onTap: () => showReviewSheet(
+                  context,
+                  ref,
+                  info: reviewedGameInfo(context, archivedGame, mySide),
+                  ply: san != null ? ply : null,
+                  san: san,
+                  options: options,
+                  path: analysisState.currentPath,
+                  verdict: analysisVerdict(analysisState.currentNode.nags),
+                  initialTab: ply >= mainlineLastPly(analysisState)
+                      ? ReviewSheetTab.game
+                      : ReviewSheetTab.move,
                 ),
               ),
           ],
@@ -738,22 +735,18 @@ class const _BottomBar({
           BottomSheetAction(
             leading: const Icon(Icons.edit_note),
             makeLabel: (context) => const Text('Review this game'),
-            // The tag sheet on its Game tab: game tags, tagged moves, lessons learned.
-            onPressed: () => showAdaptiveBottomSheet<void>(
-              context: context,
-              isScrollControlled: true,
-              builder: (_) => TagMoveSheet(
-                info: reviewedGameInfo(context, game, mySide),
-                ply: analysisState.isOnMainline && analysisState.currentNode.sanMove != null
-                    ? analysisState.currentPosition.ply
-                    : null,
-                san: analysisState.isOnMainline
-                    ? analysisState.currentNode.sanMove?.san
-                    : null,
-                options: options,
-                path: analysisState.currentPath,
-                initialTab: ReviewSheetTab.game,
-              ),
+            // The review sheet on its Game tab: game tags, tagged moves, lessons learned.
+            onPressed: () => showReviewSheet(
+              context,
+              ref,
+              info: reviewedGameInfo(context, game, mySide),
+              ply: analysisState.isOnMainline && analysisState.currentNode.sanMove != null
+                  ? analysisState.currentPosition.ply
+                  : null,
+              san: analysisState.isOnMainline ? analysisState.currentNode.sanMove?.san : null,
+              options: options,
+              path: analysisState.currentPath,
+              initialTab: ReviewSheetTab.game,
             ),
           ),
         if (options case Standalone()) ...[

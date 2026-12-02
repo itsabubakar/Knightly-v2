@@ -15,7 +15,7 @@ import 'package:lichess_mobile/src/styles/styles.dart';
 import 'package:lichess_mobile/src/utils/l10n_context.dart';
 import 'package:lichess_mobile/src/view/review/tag_list_screen.dart';
 import 'package:lichess_mobile/src/widgets/adaptive_bottom_sheet.dart';
-import 'package:lichess_mobile/src/widgets/platform_alert_dialog.dart';
+import 'package:lichess_mobile/src/widgets/feedback.dart';
 import 'package:lichess_mobile/src/widgets/platform_tab_bar.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,6 +26,7 @@ ReviewedGameInfo reviewedGameInfo(BuildContext context, ExportedGame game, Side 
   opponent: game.playerOf(mySide.opposite).fullName(context.l10n),
   playedAt: game.data.lastMoveAt,
   orientation: mySide,
+  plies: game.steps.length - 1,
 );
 
 /// The label of the move played at [ply] (the number of half moves made), e.g. "14. Nxe5" or
@@ -41,15 +42,85 @@ String? analysisVerdict(Iterable<int>? nags) => switch (nags) {
   _ => null,
 };
 
+/// What changed in a review between [before] and [after], as the message shown when the sheet
+/// closes: the move tags added with their XP, and the game tags added. Null when nothing was added.
+String? reviewChangeMessage(
+  GameReviewState? before,
+  GameReviewState after, {
+  required String Function(String tagId) tagLabel,
+  required String Function(String tagId) verdictLabel,
+}) {
+  final had = {
+    for (final tag in before?.tags ?? const IListConst<MoveTag>([])) (tag.ply, tag.tagId),
+  };
+  final added = [
+    for (final tag in after.tags)
+      if (!had.contains((tag.ply, tag.tagId))) tag.tagId,
+  ];
+  final newVerdicts = after.verdicts.where((id) => !(before?.verdicts.contains(id) ?? false));
+  final parts = [
+    if (added.isNotEmpty)
+      'Tagged ${added.map(tagLabel).join(', ')} · +${added.length * kMoveTaggedXp} XP',
+    if (newVerdicts.isNotEmpty) 'Game tagged · ${newVerdicts.map(verdictLabel).join(', ')}',
+  ];
+  return parts.isEmpty ? null : parts.join(' · ');
+}
+
+/// Opens the review sheet ([TagMoveSheet]) of the user's game and, once it's closed, says what was
+/// tagged ("Tagged Hanging piece · +5 XP", "Game tagged · Good fight").
+Future<void> showReviewSheet(
+  BuildContext context,
+  WidgetRef ref, {
+  required ReviewedGameInfo info,
+  required int? ply,
+  required String? san,
+  required AnalysisOptions options,
+  required UciPath path,
+  String? verdict,
+  ReviewSheetTab initialTab = ReviewSheetTab.move,
+}) async {
+  final provider = gameReviewProvider(info.gameId);
+  // Kept alive while the sheet is open, so that the change can be told afterwards.
+  final keep = ref.listenManual(provider, (_, _) {});
+  final before = ref.read(provider).value;
+  final snackBar = SnackBarPresenter.of(context);
+  try {
+    await showAdaptiveBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => TagMoveSheet(
+        info: info,
+        ply: ply,
+        san: san,
+        options: options,
+        path: path,
+        verdict: verdict,
+        initialTab: initialTab,
+      ),
+    );
+    final after = await ref.read(provider.future);
+    final tagList = ref.read(tagListProvider.notifier);
+    final verdictList = ref.read(verdictTagListProvider.notifier);
+    final message = reviewChangeMessage(
+      before,
+      after,
+      tagLabel: (id) => tagList.byId(id)?.label ?? id,
+      verdictLabel: (id) => verdictList.byId(id)?.label ?? id,
+    );
+    if (message != null && snackBar.mounted) snackBar.show(message);
+  } finally {
+    keep.close();
+  }
+}
+
 /// The tabs of [TagMoveSheet].
 enum ReviewSheetTab() {
-  tag,
-  comment,
+  move,
   game,
 }
 
-/// Puts tags on the move at [ply] of the user's game, and removes them; its Comment tab writes the
-/// user's comment on the move, and its Game tab tags the whole game and notes its lesson.
+/// Puts tags on the move at [ply] of the user's game and a note on it (the Move tab), and tags the
+/// whole game and notes its lesson (the Game tab).
 ///
 /// Suggests what to tag from lichess's computer analysis ([verdict]), and from the engine of the
 /// analysis board, which compares the positions before and after the move.
@@ -73,7 +144,7 @@ class const TagMoveSheet({
   final String? verdict,
 
   /// The tab the sheet opens on.
-  final ReviewSheetTab initialTab = ReviewSheetTab.tag,
+  final ReviewSheetTab initialTab = ReviewSheetTab.move,
   super.key,
 }) extends ConsumerStatefulWidget {
   @override
@@ -87,46 +158,51 @@ class _TagMoveSheetState() extends ConsumerState<TagMoveSheet> with SingleTicker
   /// Whether there is a move to tag (not on the starting position).
   bool get _hasMove => widget.ply != null && widget.san != null;
 
-  /// The Tag, Comment and Game tabs; the Game tab alone without a move.
+  /// The Move and Game tabs; the Game tab alone without a move.
   late final _tabs = TabController(
-    length: _hasMove ? 3 : 1,
+    length: _hasMove ? 2 : 1,
     initialIndex: _hasMove ? widget.initialTab.index : 0,
     vsync: this,
   )..addListener(_onTabChanged);
 
   ReviewSheetTab get _tab => _hasMove ? ReviewSheetTab.values[_tabs.index] : ReviewSheetTab.game;
 
-  /// The user's comment on the move, set from the analysis once it's loaded.
+  /// The user's note on the move, set from the analysis once it's loaded, and saved when the sheet
+  /// closes (Done, or dragged down).
   final _comment = TextEditingController();
-  final _commentFocus = FocusNode();
-  bool _commentLoaded = false;
+  String? _loadedComment;
 
-  /// The Comment tab opens the keyboard on its field; the Tag tab closes it.
+  /// Kept from the start: the note is saved in [dispose], where the ref can't be read.
+  late final AnalysisController _analysis;
+
   void _onTabChanged() {
     if (_tabs.indexIsChanging) return;
     setState(() {});
-    if (_tab == ReviewSheetTab.comment) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _commentFocus.requestFocus();
-      });
-    } else {
-      _commentFocus.unfocus();
+    FocusScope.of(context).unfocus();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _analysis = ref.read(analysisControllerProvider(widget.options).notifier);
+  }
+
+  /// Saves the note on the move if it changed.
+  void _saveNote() {
+    final loaded = _loadedComment;
+    if (loaded != null && _comment.text.trim() != loaded.trim()) {
+      _analysis.setMoveComment(widget.path, _comment.text);
+      _loadedComment = _comment.text;
     }
   }
 
   @override
   void dispose() {
+    // Dragged down rather than Done: the note is kept too.
+    _saveNote();
     _tabs.dispose();
     _comment.dispose();
-    _commentFocus.dispose();
     super.dispose();
-  }
-
-  Future<void> _saveComment(String text) async {
-    Navigator.of(context).pop();
-    await ref
-        .read(analysisControllerProvider(widget.options).notifier)
-        .setMoveComment(widget.path, text);
   }
 
   /// Has the engine evaluate the position before the move, which it hasn't looked at yet: the
@@ -150,13 +226,28 @@ class _TagMoveSheetState() extends ConsumerState<TagMoveSheet> with SingleTicker
   @override
   Widget build(BuildContext context) {
     final info = widget.info;
+    final done = Padding(
+      padding: const EdgeInsets.only(top: 16.0),
+      child: FilledButton(
+        key: const ValueKey('review-sheet-done'),
+        onPressed: () {
+          _saveNote();
+          Navigator.of(context).pop();
+        },
+        child: const Text('Done'),
+      ),
+    );
     if (!_hasMove) {
-      return BottomSheetScrollableContainer(
-        padding: const EdgeInsets.all(16.0),
-        children: [
-          const Text('The game', style: Styles.title),
-          ReviewGamePanel(info: info, options: widget.options),
-        ],
+      return Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: BottomSheetScrollableContainer(
+          padding: const EdgeInsets.all(16.0),
+          children: [
+            const Text('The game', style: Styles.title),
+            ReviewGamePanel(info: info, options: widget.options),
+            done,
+          ],
+        ),
       );
     }
     final ply = widget.ply!;
@@ -174,51 +265,25 @@ class _TagMoveSheetState() extends ConsumerState<TagMoveSheet> with SingleTicker
             judgement.verdict == .mistake ||
             judgement.verdict == .blunder);
     final branch = analysis?.root.branchesOn(widget.path).lastOrNull;
-    if (!_commentLoaded && branch != null) {
-      _comment.text = userMoveComment(branch);
-      _commentLoaded = true;
+    if (_loadedComment == null && branch != null) {
+      _loadedComment = userMoveComment(branch);
+      _comment.text = _loadedComment!;
     }
-    final hasComment = branch != null && userMoveComment(branch).isNotEmpty;
-    // Above the keyboard while the comment is written.
+    // Above the keyboard while the note is written.
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: BottomSheetScrollableContainer(
         padding: const EdgeInsets.all(16.0),
         children: [
-          Text(moveLabel(ply, san), style: Styles.title),
-          const SizedBox(height: 8.0),
           PlatformTabBar(
-            tabs: const ['Tag', 'Comment', 'Game'],
+            tabs: ['Move ${moveLabel(ply, san)}', 'Game'],
             controller: _tabs,
             inAppBar: false,
             glass: false,
           ),
           if (_tab == ReviewSheetTab.game)
             ReviewGamePanel(info: info, options: widget.options)
-          else if (_tab == ReviewSheetTab.comment) ...[
-            const SizedBox(height: 16.0),
-            TextField(
-              key: const ValueKey('move-comment-field'),
-              controller: _comment,
-              focusNode: _commentFocus,
-              minLines: 3,
-              maxLines: 8,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(border: OutlineInputBorder()),
-            ),
-            const SizedBox(height: 12.0),
-            Row(
-              children: [
-                if (hasComment)
-                  TextButton(onPressed: () => _saveComment(''), child: const Text('Delete')),
-                const Spacer(),
-                FilledButton(
-                  onPressed: branch != null ? () => _saveComment(_comment.text) : null,
-                  child: const Text('Save'),
-                ),
-              ],
-            ),
-          ] else ...[
+          else ...[
             if (widget.verdict != null)
               _Suggestion(
                 text:
@@ -259,13 +324,14 @@ class _TagMoveSheetState() extends ConsumerState<TagMoveSheet> with SingleTicker
             for (final kind in TagKind.values) ...[
               const SizedBox(height: 16.0),
               Text(kind.label, style: Styles.sectionTitle),
-              const SizedBox(height: 8.0),
+              const SizedBox(height: 10.0),
               Wrap(
                 spacing: 8.0,
                 runSpacing: 8.0,
                 children: [
                   for (final tag in tags.where((tag) => tag.kind == kind))
                     FilterChip(
+                      key: ValueKey('move-tag-${tag.id}'),
                       label: Text(tag.label),
                       selected: selected.contains(tag.id),
                       onSelected: review.hasValue
@@ -278,6 +344,19 @@ class _TagMoveSheetState() extends ConsumerState<TagMoveSheet> with SingleTicker
               ),
             ],
             const SizedBox(height: 16.0),
+            TextField(
+              key: const ValueKey('move-comment-field'),
+              controller: _comment,
+              enabled: branch != null,
+              minLines: 2,
+              maxLines: 6,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                border: OutlineInputBorder(),
+                hintText: 'Note on this move (optional): why it went wrong',
+              ),
+            ),
+            const SizedBox(height: 8.0),
             Row(
               children: [
                 Text(
@@ -293,6 +372,7 @@ class _TagMoveSheetState() extends ConsumerState<TagMoveSheet> with SingleTicker
               ],
             ),
           ],
+          done,
         ],
       ),
     );

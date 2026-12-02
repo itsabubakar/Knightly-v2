@@ -6,6 +6,7 @@ import 'package:lichess_mobile/src/model/common/id.dart';
 import 'package:lichess_mobile/src/model/progression/progression.dart';
 import 'package:lichess_mobile/src/model/review/game_review.dart';
 import 'package:lichess_mobile/src/model/review/game_tags.dart';
+import 'package:lichess_mobile/src/model/review/verdict_tags.dart';
 import 'package:lichess_mobile/src/network/http.dart';
 
 import '../../network/fake_http_client_factory.dart';
@@ -20,6 +21,7 @@ final ReviewedGameInfo _info = (
   opponent: 'Bob',
   playedAt: DateTime(2026, 11, 15),
   orientation: Side.white,
+  plies: null,
 );
 
 /// A signed in container with no lichess activity, its progression loaded.
@@ -90,6 +92,46 @@ void main() {
     await review.saveNote('', _info);
 
     expect(container.read(progressionProvider).value!.totalXp, 0);
+  });
+
+  test('a game tag puts the game among the reviewed ones, without XP', () async {
+    final container = await _container();
+    container.listen(gameReviewProvider(_gameId), (_, _) {});
+    container.listen(reviewedGamesProvider, (_, _) {});
+    final review = container.read(gameReviewProvider(_gameId).notifier);
+    await container.read(gameReviewProvider(_gameId).future);
+
+    await review.toggleVerdict(tagId: kStrongGameTagId, info: _info);
+    await review.toggleVerdict(tagId: 'instructive', info: _info);
+
+    expect((await container.read(gameReviewProvider(_gameId).future)).verdicts, {
+      kStrongGameTagId,
+      'instructive',
+    });
+    expect(container.read(progressionProvider).value!.totalXp, 0);
+    final games = await container.read(reviewedGamesProvider.future);
+    expect(games.single.verdicts, {kStrongGameTagId, 'instructive'});
+
+    await review.toggleVerdict(tagId: kStrongGameTagId, info: _info);
+    await review.toggleVerdict(tagId: 'instructive', info: _info);
+
+    expect((await container.read(gameReviewProvider(_gameId).future)).verdicts, isEmpty);
+    expect(await container.read(reviewedGamesProvider.future), isEmpty);
+  });
+
+  test('the game tags can be edited', () async {
+    final container = await makeContainer();
+    final list = container.read(verdictTagListProvider.notifier);
+    expect(container.read(verdictTagListProvider), kStarterVerdictTags);
+
+    await list.add('Swindle', VerdictKind.neutral);
+    await list.remove('collapsed');
+
+    final tags = container.read(verdictTagListProvider);
+    expect(tags.any((tag) => tag.label == 'Swindle' && tag.kind == VerdictKind.neutral), isTrue);
+    expect(tags.any((tag) => tag.id == 'collapsed'), isFalse);
+    // A removed game tag is still known, for the games that have it.
+    expect(list.byId('collapsed')?.label, 'Collapsed');
   });
 
   test('the tag list can be edited', () async {

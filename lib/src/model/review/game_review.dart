@@ -16,8 +16,15 @@ const kMoveTaggedXp = 5;
 /// The XP for a reviewed game: one with a lessons learned note.
 const kGameReviewedXp = 20;
 
-/// What identifies a reviewed game in the lists: its opponent, date and the user's side.
-typedef ReviewedGameInfo = ({GameId gameId, String opponent, DateTime playedAt, Side orientation});
+/// What identifies a reviewed game in the lists: its opponent, date, the user's side and its
+/// length in plies (null when not known: games reviewed before it was kept).
+typedef ReviewedGameInfo = ({
+  GameId gameId,
+  String opponent,
+  DateTime playedAt,
+  Side orientation,
+  int? plies,
+});
 
 /// A tagged move.
 typedef MoveTag = ({int ply, String san, String tagId});
@@ -168,16 +175,26 @@ class GameReviewNotifier(final GameId gameId) extends AsyncNotifier<GameReviewSt
     await _afterChange(db, userId, progression);
   }
 
-  Future<void> _saveInfo(Transaction txn, UserId userId, ReviewedGameInfo info) {
-    return txn.insert('game_review', {
+  Future<void> _saveInfo(Transaction txn, UserId userId, ReviewedGameInfo info) async {
+    await txn.insert('game_review', {
       'gameId': gameId.value,
       'userId': userId.value,
       'opponent': info.opponent,
       'playedAt': info.playedAt.millisecondsSinceEpoch,
       'orientation': info.orientation.name,
       'note': '',
+      'plies': info.plies,
       'updatedAt': DateTime.now().millisecondsSinceEpoch,
     }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    // A game reviewed before its length was kept gets it now.
+    if (info.plies != null) {
+      await txn.update(
+        'game_review',
+        {'plies': info.plies},
+        where: 'gameId = ? AND userId = ? AND plies IS NULL',
+        whereArgs: [gameId.value, userId.value],
+      );
+    }
   }
 
   Future<void> _afterChange(Database db, UserId userId, ProgressionNotifier progression) async {
@@ -252,6 +269,7 @@ final reviewedGamesProvider = FutureProvider.autoDispose<IList<ReviewedGame>>((R
             opponent: game['opponent']! as String,
             playedAt: DateTime.fromMillisecondsSinceEpoch(game['playedAt']! as int),
             orientation: Side.values.byName(game['orientation']! as String),
+            plies: game['plies'] as int?,
           ),
           tags: [
             for (final tag in tags)

@@ -84,6 +84,7 @@ void main() {
             opponent: 'Bob',
             playedAt: DateTime(2026, 11, 15),
             orientation: Side.white,
+            plies: null,
           ),
         );
 

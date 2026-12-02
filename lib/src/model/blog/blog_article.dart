@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 import 'package:lichess_mobile/src/binding/binding.dart';
+import 'package:lichess_mobile/src/model/blog/article_embed.dart';
 import 'package:lichess_mobile/src/model/blog/blog.dart';
 import 'package:lichess_mobile/src/model/blog/blog_browse.dart';
 import 'package:lichess_mobile/src/model/common/id.dart';
@@ -208,7 +209,13 @@ void _blocks(List<dom.Node> nodes, List<String> out) {
 void _block(dom.Element element, List<String> out) {
   switch (element.localName) {
     case 'p':
-      out.add(_inline(element).trim());
+      // A game or study link alone in its paragraph: a board.
+      final links = element.querySelectorAll('a');
+      final href = links.length == 1 ? links.single.attributes['href'] : null;
+      final embed = href != null && element.text.trim() == links.single.text.trim()
+          ? ArticleEmbed.fromUrl(Uri.parse(_absolute(href)))
+          : null;
+      out.add(embed?.marker ?? _inline(element).trim());
     case 'h1' || 'h2':
       out.add('## ${_inline(element).trim()}');
     case 'h3' || 'h4' || 'h5' || 'h6':
@@ -241,7 +248,10 @@ void _block(dom.Element element, List<String> out) {
       }
     case 'iframe':
       final src = element.attributes['src'];
-      if (src != null) out.add('[Watch the video](<${_absolute(src)}>)');
+      if (src == null) break;
+      // lichess's games and studies: boards; anything else (a video): a link.
+      final url = _absolute(src);
+      out.add(ArticleEmbed.fromUrl(Uri.parse(url))?.marker ?? '[Watch the video](<$url>)');
     case _:
       _blocks(element.nodes, out);
   }

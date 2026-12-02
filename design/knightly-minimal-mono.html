@@ -2559,6 +2559,7 @@ footer p + p{margin-top:8px}
       </ul>
     </div>
   </div>
+  <div class="callout"><b>As built.</b> Where the app differs from this design:<ul style="margin:8px 0 0 18px"><li>Step 2, <b>Games to review</b>, needs a connection: the week's games come from lichess. Offline, the step shows no games; the other steps work.</li><li>Step 1 shows the games and results and the work ahead; the active days aren't shown.</li></ul></div>
 </section>
 
 <section class="docsec" id="tagging">
@@ -2698,6 +2699,7 @@ footer p + p{margin-top:8px}
       </ul>
     </div>
   </div>
+  <div class="callout"><b>As built.</b> As designed: the <b>Move</b> tab (the tags, the note on the move, Done) and the <b>Game</b> tab; the message when the sheet closes ("Tagged Positional error · +5 XP", "Game tagged · Good fight, Instructive"). Two additions: the suggestions from lichess's analysis and the engine ("Engine: blunder · best was Bg3", "Check with engine") sit at the top of the Move tab, and the note is kept when the sheet is dragged down as well as with Done.</div>
 </section>
 
 <section class="docsec" id="insights">
@@ -2953,6 +2955,7 @@ footer p + p{margin-top:8px}
       </ul>
     </div>
   </div>
+  <div class="callout"><b>As built.</b> Where the app differs from this design:<ul style="margin:8px 0 0 18px"><li><b>Go through the cases</b> includes only the cases the background analysis also flagged (its mistake cards): those are the ones where the best move is known. Cases tagged on moves it didn't flag are listed, and open in the game, but aren't in the walkthrough.</li><li><b>Game timelines</b> are full length only for games tagged from now on: a game's length is saved when it's tagged. Older reviewed games draw their timeline up to their last tagged move.</li><li><b>Game phases</b> come from the move number (the opening up to move 12, the endgame from move 36), not from the material on the board.</li></ul></div>
 </section>
 
 <section class="docsec" id="report-weekly">
@@ -2997,6 +3000,7 @@ footer p + p{margin-top:8px}
       </ul>
     </div>
   </div>
+  <div class="callout"><b>As built.</b> Where the app differs from this design:<ul style="margin:8px 0 0 18px"><li>The <b>Next month</b> choice (keep the focus, or switch to the tag that grew) isn't built: the report shows <b>04 · Your weeks</b> (each week's focus, its count before and after, the rule kept) and how many of the month's tagged moves have a note. The focus is chosen in the weekly review.</li></ul></div>
 </section>
 
 <section class="docsec" id="report-quality">
@@ -3408,7 +3412,7 @@ footer p + p{margin-top:8px}
         <li>Their most recent games from <code>/api/games/user/{name}</code> (public, no sign-in needed), as many as chosen in the setup and only the time control chosen (lichess filters them: 100 rapid games are 100 rapid games). Standard chess against people only; aborted games left out.</li>
         <li><b>Change</b> under the title opens the setup sheet again.</li>
         <li>Score = (wins + half the draws) ÷ games. Openings are grouped by family (the name before the colon), the 3 most played per colour.</li>
-        <li><b>Accuracy</b> says where it comes from: lichess's analysis and the phone's. Hidden with fewer than 3 analysed games.</li>
+        <li><b>Accuracy</b> says where it comes from: lichess's analysis and the phone's. With fewer than 3 analysed games it says so, and suggests scouting again with "Also analyse on this phone".</li>
       </ul>
       <h3>Game plan</h3>
       <ul>
@@ -3419,6 +3423,7 @@ footer p + p{margin-top:8px}
       </ul>
     </div>
   </div>
+  <div class="callout"><b>As built.</b> The game plan's points, as worded in the app: <b>With White/Black, play the …</b> and <b>keep away from the …</b> (openings, 3+ games); <b>Trade queens</b> or <b>Keep the queens on</b> (queens off by move 25 against games as long where they stay on, 5+ games each, 15+ points apart); <b>Keep the game long</b> or <b>Go for a sharp, short game</b> (over by move 30 against past move 50); <b>Make them use their clock</b> (losses on time, or more than a third of their clock used by move 15, from 10+ games with clocks); <b>Don't expect a resignation</b> (4 in 10 losses or more to mate or the clock) or <b>Get an edge, and they give up</b> (most losses resigned). The accuracy, colour and rating-gap numbers stay in the report, not in the plan.</div>
 </section>
 
 <!-- =====================================================================

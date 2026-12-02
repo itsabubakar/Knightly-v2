@@ -29,6 +29,7 @@ import 'package:lichess_mobile/src/model/game/game_status.dart';
 import 'package:lichess_mobile/src/model/game/material_diff.dart';
 import 'package:lichess_mobile/src/model/lobby/game_seek.dart';
 import 'package:lichess_mobile/src/model/progression/progression.dart';
+import 'package:lichess_mobile/src/model/review/weekly_review.dart';
 import 'package:lichess_mobile/src/model/settings/board_preferences.dart';
 import 'package:lichess_mobile/src/model/settings/general_preferences.dart';
 import 'package:lichess_mobile/src/model/tournament/tournament_repository.dart';
@@ -921,9 +922,15 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
               position: position,
               side: bottomSide,
               timeLeft: game.timeLeft(bottomSide, now),
-              // Correspondence: when the last move was played, in the bar.
+              // Correspondence: when the last move was played, in the bar. Otherwise, until both
+              // sides have moved, the rule from the user's weekly review.
               subtitle: game.isCorrespondence && !game.isOver && _lastMoveAt != null
                   ? 'Last move ${relativeDate(context.l10n, _lastMoveAt!)}'
+                  : !game.isOver && game.mySide == bottomSide && game.moves.length < 2
+                  ? switch (ref.watch(currentFocusProvider).value?.rule) {
+                      final rule? => 'Your rule: $rule',
+                      null => null,
+                    }
                   : null,
             ),
           ],

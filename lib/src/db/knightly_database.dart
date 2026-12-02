@@ -257,7 +257,7 @@ final Map<int, void Function(Batch batch)> _migrations = {
     ''');
   },
   // The tags on whole games (the user's verdict: Strong game, Good fight...), apart from the tags
-  // on their moves.
+  // on their moves, and the user's descriptions of their patterns.
   11: (batch) {
     batch.execute('''
       CREATE TABLE game_verdict (
@@ -266,6 +266,30 @@ final Map<int, void Function(Batch batch)> _migrations = {
         tag TEXT NOT NULL,
         createdAt INTEGER NOT NULL,
         PRIMARY KEY (gameId, userId, tag)
+      )
+    ''');
+    // A reviewed game's length, for its timeline in the insights.
+    batch.execute('ALTER TABLE game_review ADD COLUMN plies INTEGER');
+    // The weekly reviews finished: the focus and the rule chosen for the next week.
+    batch.execute('''
+      CREATE TABLE weekly_review (
+        weekKey TEXT NOT NULL,
+        userId TEXT NOT NULL,
+        focusTag TEXT,
+        rule TEXT,
+        ruleKept TEXT,
+        doneAt INTEGER NOT NULL,
+        PRIMARY KEY (weekKey, userId)
+      )
+    ''');
+    // The user's description of each pattern (a tag), in their own words.
+    batch.execute('''
+      CREATE TABLE pattern_note (
+        tagId TEXT NOT NULL,
+        userId TEXT NOT NULL,
+        text TEXT NOT NULL,
+        updatedAt INTEGER NOT NULL,
+        PRIMARY KEY (tagId, userId)
       )
     ''');
   },

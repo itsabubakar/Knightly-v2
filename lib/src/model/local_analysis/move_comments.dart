@@ -1,4 +1,6 @@
 import 'package:dartchess/dartchess.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lichess_mobile/src/db/knightly_database.dart';
 import 'package:lichess_mobile/src/model/common/chess.dart';
 import 'package:lichess_mobile/src/model/common/id.dart';
 import 'package:lichess_mobile/src/model/common/node.dart';
@@ -84,3 +86,20 @@ Future<void> applySavedMoveComments(Database db, StringId gameId, Root root) asy
     if (found && node is Branch) setBranchComment(node, row['text']! as String);
   }
 }
+
+/// The user's note on the move reached by [moves] (UCI, from the start) in a game: shown after a
+/// mistake's position is answered, since a note can give the move away.
+final moveNoteProvider = FutureProvider.autoDispose
+    .family<String?, ({String gameId, String moves})>((
+      Ref ref,
+      ({String gameId, String moves}) key,
+    ) async {
+      final db = await ref.watch(knightlyDatabaseProvider.future);
+      final rows = await db.query(
+        'move_comment',
+        columns: ['text'],
+        where: 'gameId = ? AND moves = ?',
+        whereArgs: [key.gameId, key.moves],
+      );
+      return rows.isEmpty ? null : rows.first['text']! as String;
+    }, name: 'MoveNoteProvider');

@@ -22,7 +22,11 @@ enum VerdictKind(final String label) {
 
 /// A tag on a whole game (a "game tag"): the user's verdict on it, apart from the tags on its moves.
 @immutable
-class const VerdictTag({required final String id, required final String label, required final VerdictKind kind}) {
+class const VerdictTag({
+  required final String id,
+  required final String label,
+  required final VerdictKind kind,
+}) {
   factory fromJson(Map<String, dynamic> json) => VerdictTag(
     id: json['id'] as String,
     label: json['label'] as String,
@@ -31,7 +35,8 @@ class const VerdictTag({required final String id, required final String label, r
 
   Map<String, dynamic> toJson() => {'id': id, 'label': label, 'kind': kind.name};
 
-  VerdictTag copyWith({String? label}) => VerdictTag(id: id, label: label ?? this.label, kind: kind);
+  VerdictTag copyWith({String? label}) =>
+      VerdictTag(id: id, label: label ?? this.label, kind: kind);
 
   @override
   bool operator ==(Object other) =>

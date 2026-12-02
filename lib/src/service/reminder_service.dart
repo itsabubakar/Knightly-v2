@@ -169,16 +169,24 @@ class ReminderService(final Ref _ref) {
       final tasks = _ref.read(dailyTrainingProvider).value;
       final progression = _ref.read(progressionProvider).value;
       // Signed out: no training to remind of.
+      final now = DateTime.now();
       final planned = _ref.read(authControllerProvider) == null
           ? const IListConst<PlannedReminder>([])
-          : planDailyReminders(
-              prefs,
-              DateTime.now(),
-              trainingDone: tasks != null && tasks.every((task) => task.isDone),
-              currentStreak: progression?.currentStreak ?? 0,
-              todayCounts: progression?.playedToday ?? false,
-            );
-      await _scheduler.replace({ReminderKind.training, ReminderKind.streak}, planned);
+          : [
+              ...planDailyReminders(
+                prefs,
+                now,
+                trainingDone: tasks != null && tasks.every((task) => task.isDone),
+                currentStreak: progression?.currentStreak ?? 0,
+                todayCounts: progression?.playedToday ?? false,
+              ),
+              ...planWeeklyReminders(prefs, now),
+            ].toIList();
+      await _scheduler.replace({
+        ReminderKind.training,
+        ReminderKind.streak,
+        ReminderKind.weekly,
+      }, planned);
     } catch (e, st) {
       _logger.warning('Could not plan the daily reminders', e, st);
     }

@@ -23,6 +23,7 @@ import 'package:lichess_mobile/src/view/progress/achievements_section.dart';
 import 'package:lichess_mobile/src/view/progress/monthly_report_screen.dart';
 import 'package:lichess_mobile/src/view/progress/streak_strip.dart';
 import 'package:lichess_mobile/src/view/review/review_card.dart';
+import 'package:lichess_mobile/src/view/review/weekly_review_screen.dart';
 import 'package:lichess_mobile/src/view/settings/training_goals_screen.dart';
 import 'package:lichess_mobile/src/view/study_tracker/study_tracker_screen.dart';
 import 'package:lichess_mobile/src/view/user/user_stats_section.dart';
@@ -97,6 +98,7 @@ class const ProgressTabScreen({super.key}) extends ConsumerWidget {
                     const _StreakBlock(),
                     const _WeekBlock(),
                     const _NextAchievement(),
+                    const WeeklyReviewEntry(),
                     const MonthlyReportsSection(),
                     const Padding(padding: Styles.bodySectionPadding, child: ReviewCard()),
                     if (account != null)

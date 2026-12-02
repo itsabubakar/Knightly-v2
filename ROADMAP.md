@@ -175,25 +175,25 @@ Decided with the redesign:
 Preparation before playing someone (designed in the spec, "Scout a player"). No AI at first: every
 point of the game plan comes from a rule and shows its numbers. Dart only (a patch).
 
-- [ ] The Scout row on another player's profile: **off** (faint, "Not while you're playing them")
+- [~] The Scout row on another player's profile: **off** (faint, "Not while you're playing them")
   while a game against them is on, live or correspondence, and while the ongoing games can't be
   checked; back by itself when the game ends. The report checks again before fetching and closes
   if a game against them starts while it's open. Scouting yourself is allowed
-- [ ] A setup sheet: games (50, 100 by default, 200, 500 of their most recent), time control (All,
+- [~] A setup sheet: games (50, 100 by default, 200, 500 of their most recent), time control (All,
   Blitz, Rapid, Classical, filtered by lichess), accuracy from lichess's analysis only or **also
   analysed on this phone** (the most recent games without lichess analysis, up to 10, 20 by
   default, or 50); the choices remembered
-- [ ] Loading as steps: current games checked, their games fetched (counted as they arrive), the
+- [~] Loading as steps: current games checked, their games fetched (counted as they arrive), the
   report worked out; Retry when offline, "No rapid games yet" with Change
-- [ ] The report (`/api/games/user/{name}`, no sign-in needed; standard chess against people,
+- [~] The report (`/api/games/user/{name}`, no sign-in needed; standard chess against people,
   aborted games left out): games and score, as White and as Black; the 3 most played openings per
   colour (by family) with W/D/L and score; how they lose (resigned, checkmated, on time); accuracy
   by phase and blunders a game (3 or more analysed games, saying how many came from lichess and
   from the phone); their score against stronger and weaker players (50+ points apart)
-- [ ] The phone's analysis in the background while the report shows: Knightly's quick pass (about
+- [~] The phone's analysis in the background while the report shows: Knightly's quick pass (about
   12 s a game), the accuracy updating after each game, Stop, paused while the user's own engine
   runs; each game's analysis kept, so scouting again only analyses new games
-- [ ] The game plan: up to 5 rule-based points, each a decision for the game: openings they score
+- [~] The game plan: up to 5 rule-based points, each a decision for the game: openings they score
   40% or less in to aim for, 65% or more to avoid; trade queens or keep them on (their score when
   the queens come off before move 25); keep the game short or long (over by move 30, past move
   50); make them use their clock (losses on time, clock used by move 15); whether they play on or
@@ -206,14 +206,14 @@ point of the game plan comes from a rule and shows its numbers. Dart only (a pat
 
 Designed in the spec (Blog, "A lichess game in an article"). Dart only (a patch).
 
-- [ ] The blog reader shows lichess's embedded games (`/embed/game/{id}`, with its `#move`) and
+- [~] The blog reader shows lichess's embedded games (`/embed/game/{id}`, with its `#move`) and
   study chapters (`/study/embed/{study}/{chapter}`) as boards in the article, not links: players
   and result, the board at the post's move, first / back / forward / last and swipe, the current
   move and the opening, "Open in analysis". Today `htmlToMarkdown` turns every iframe into a
   "Watch the video" link
-- [ ] A lone lichess game link in a paragraph becomes a card too; links inside sentences stay
+- [~] A lone lichess game link in a paragraph becomes a card too; links inside sentences stay
   links; videos stay "Watch the video"
-- [ ] The moves fetched once (`/game/export/{id}`) and kept with a saved article (offline); while
+- [~] The moves fetched once (`/game/export/{id}`) and kept with a saved article (offline); while
   loading an empty board with the names; a link if the game can't be fetched
 
 ## Built, testing on the phone

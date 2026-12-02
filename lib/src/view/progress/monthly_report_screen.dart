@@ -6,6 +6,8 @@ import 'package:intl/intl.dart';
 import 'package:lichess_mobile/src/model/account/account_preferences.dart';
 import 'package:lichess_mobile/src/model/common/id.dart';
 import 'package:lichess_mobile/src/model/progression/monthly_report.dart';
+import 'package:lichess_mobile/src/model/review/game_tags.dart';
+import 'package:lichess_mobile/src/model/review/weekly_review.dart';
 import 'package:lichess_mobile/src/service/server_analysis_service.dart';
 import 'package:lichess_mobile/src/styles/knightly_theme.dart';
 import 'package:lichess_mobile/src/utils/l10n_context.dart';
@@ -354,6 +356,38 @@ class _MonthlyReportScreenState() extends ConsumerState<MonthlyReportScreen> {
                 ],
               ),
             ),
+            // 04 Your weeks: the weekly reviews of the month.
+            if (ref.watch(monthWeeksProvider(month)).value case final weeks?)
+              if (weeks.weeks.isNotEmpty || weeks.tagged > 0)
+                ListSection(
+                  key: const ValueKey('report-weeks'),
+                  header: const Text('04 · Your weeks'),
+                  headerTrailing: Text(
+                    '${weeks.weeks.length} weekly ${weeks.weeks.length == 1 ? 'review' : 'reviews'}',
+                  ),
+                  children: [
+                    for (final week in weeks.weeks)
+                      _Line(
+                        label: switch (week.focusTag) {
+                          final focus? =>
+                            ref.read(tagListProvider.notifier).byId(focus)?.label ?? focus,
+                          null => 'No focus',
+                        },
+                        detail: [
+                          'Week of ${DateFormat.MMMd().format(DateTime.parse(week.weekKey))}',
+                          if (week.ruleKept case final kept?)
+                            'rule kept: ${kept.label.toLowerCase()}',
+                        ].join(' · '),
+                        value: week.focusTag == null ? '–' : '${week.start} → ${week.end}',
+                      ),
+                    if (weeks.tagged > 0)
+                      _Line(
+                        label: 'Your notes',
+                        detail: 'Tagged moves with a note',
+                        value: '${weeks.noted} of ${weeks.tagged}',
+                      ),
+                  ],
+                ),
             if (showRatings && report.ratings.isNotEmpty)
               ListSection(
                 header: const Text('Rating over the month'),

@@ -36,6 +36,7 @@ enum PrefCategory(final String storageKey) {
   clockTool('preferences.clockTool'),
   relation('preferences.relation'),
   dailyGoals('preferences.dailyGoals'),
+  scout('preferences.scout'),
 }
 
 /// A [Notifier] mixin to provide a way to store and retrieve preferences.

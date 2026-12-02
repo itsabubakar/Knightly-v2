@@ -120,6 +120,8 @@ void main() {
       deadlineHours: ISet(const {24, 1}),
       trainingTime: (hour: 18, minute: 30),
       dailyPuzzle: true,
+      weeklyDay: DateTime.sunday,
+      weeklyTime: (hour: 9, minute: 30),
     );
     expect(ReminderPrefs.fromJson(prefs.toJson()), prefs);
     expect(ReminderPrefs.read(null), const ReminderPrefs());

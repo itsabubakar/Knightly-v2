@@ -1,6 +1,7 @@
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:lichess_mobile/src/model/blog/article_embed.dart';
 import 'package:lichess_mobile/src/model/blog/blog.dart';
 import 'package:lichess_mobile/src/model/blog/blog_article.dart';
 import 'package:lichess_mobile/src/model/blog/blog_browse.dart';
@@ -9,6 +10,7 @@ import 'package:lichess_mobile/src/service/app_links_service.dart';
 import 'package:lichess_mobile/src/styles/knightly_theme.dart';
 import 'package:lichess_mobile/src/utils/navigation.dart';
 import 'package:lichess_mobile/src/utils/share.dart';
+import 'package:lichess_mobile/src/view/blog/article_board_card.dart';
 import 'package:lichess_mobile/src/view/blog/blog_screen.dart';
 import 'package:lichess_mobile/src/widgets/platform.dart';
 import 'package:material_ui/material_ui.dart';
@@ -111,37 +113,42 @@ class const BlogReaderScreen(final BlogPost post, {super.key}) extends ConsumerW
               style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
             ),
             const SizedBox(height: 14.0),
-            MarkdownBody(
-              data: value.markdown,
-              styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
-                p: const TextStyle(fontSize: 15, height: 1.55),
-                pPadding: const EdgeInsets.only(bottom: 4.0),
-                h2: const TextStyle(fontFamily: Mono.serif, fontSize: 21, height: 1.2),
-                h2Padding: const EdgeInsets.only(top: 12.0),
-                h3: const TextStyle(fontFamily: Mono.serif, fontSize: 17.5, height: 1.25),
-                h3Padding: const EdgeInsets.only(top: 8.0),
-                listBullet: const TextStyle(fontSize: 15, height: 1.55),
-                blockSpacing: 12.0,
-                a: TextStyle(color: scheme.primary, decoration: TextDecoration.underline),
-                blockquoteDecoration: BoxDecoration(
-                  border: Border(left: BorderSide(color: scheme.outlineVariant, width: 3)),
+            // The text, with lichess's embedded games and studies as boards between its parts.
+            for (final part in splitArticle(value.markdown))
+              switch (part) {
+                ArticleBoard(:final embed) => ArticleBoardCard(embed),
+                ArticleText() => MarkdownBody(
+                  data: part.markdown,
+                  styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
+                    p: const TextStyle(fontSize: 15, height: 1.55),
+                    pPadding: const EdgeInsets.only(bottom: 4.0),
+                    h2: const TextStyle(fontFamily: Mono.serif, fontSize: 21, height: 1.2),
+                    h2Padding: const EdgeInsets.only(top: 12.0),
+                    h3: const TextStyle(fontFamily: Mono.serif, fontSize: 17.5, height: 1.25),
+                    h3Padding: const EdgeInsets.only(top: 8.0),
+                    listBullet: const TextStyle(fontSize: 15, height: 1.55),
+                    blockSpacing: 12.0,
+                    a: TextStyle(color: scheme.primary, decoration: TextDecoration.underline),
+                    blockquoteDecoration: BoxDecoration(
+                      border: Border(left: BorderSide(color: scheme.outlineVariant, width: 3)),
+                    ),
+                    blockquotePadding: const EdgeInsets.only(left: 12.0),
+                  ),
+                  onTapLink: (text, href, title) {
+                    if (href == null) return;
+                    final uri = Uri.parse(href);
+                    // Lichess pages open in the app when it has them (blogs in the blog screens), the
+                    // others in the browser.
+                    if (uri.host != 'lichess.org') {
+                      launchUrl(uri);
+                    } else if (blogRouteFor(uri) case final route?) {
+                      Navigator.of(context).push(route);
+                    } else {
+                      ref.read(appLinksServiceProvider).handleAppLink(context, uri);
+                    }
+                  },
                 ),
-                blockquotePadding: const EdgeInsets.only(left: 12.0),
-              ),
-              onTapLink: (text, href, title) {
-                if (href == null) return;
-                final uri = Uri.parse(href);
-                // Lichess pages open in the app when it has them (blogs in the blog screens), the
-                // others in the browser.
-                if (uri.host != 'lichess.org') {
-                  launchUrl(uri);
-                } else if (blogRouteFor(uri) case final route?) {
-                  Navigator.of(context).push(route);
-                } else {
-                  ref.read(appLinksServiceProvider).handleAppLink(context, uri);
-                }
               },
-            ),
             if (value.post.url.pathSegments case ['@', final username, ...])
               Padding(
                 padding: const EdgeInsets.only(top: 16.0),

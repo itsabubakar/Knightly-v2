@@ -39,6 +39,12 @@ class const ReminderPrefs({
 
   /// A notification when lichess has a new puzzle of the day (found by the background check).
   final bool dailyPuzzle = false,
+
+  /// The weekly review, ready each week on [weeklyDay] (1 Monday … 7 Sunday) at [weeklyTime], with
+  /// a notification when [weeklyReview] is on.
+  final bool weeklyReview = true,
+  final int weeklyDay = DateTime.saturday,
+  final ({int hour, int minute}) weeklyTime = (hour: 11, minute: 0),
 }) {
   ReminderPrefs copyWith({
     bool? deadlines,
@@ -49,6 +55,9 @@ class const ReminderPrefs({
     bool? streak,
     ({int hour, int minute})? streakTime,
     bool? dailyPuzzle,
+    bool? weeklyReview,
+    int? weeklyDay,
+    ({int hour, int minute})? weeklyTime,
   }) => ReminderPrefs(
     deadlines: deadlines ?? this.deadlines,
     deadlineHours: deadlineHours ?? this.deadlineHours,
@@ -58,6 +67,9 @@ class const ReminderPrefs({
     streak: streak ?? this.streak,
     streakTime: streakTime ?? this.streakTime,
     dailyPuzzle: dailyPuzzle ?? this.dailyPuzzle,
+    weeklyReview: weeklyReview ?? this.weeklyReview,
+    weeklyDay: weeklyDay ?? this.weeklyDay,
+    weeklyTime: weeklyTime ?? this.weeklyTime,
   );
 
   factory fromJson(Map<String, dynamic> json) {
@@ -74,6 +86,9 @@ class const ReminderPrefs({
       streak: json['streak'] as bool? ?? defaults.streak,
       streakTime: time(json['streakTime']) ?? defaults.streakTime,
       dailyPuzzle: json['dailyPuzzle'] as bool? ?? defaults.dailyPuzzle,
+      weeklyReview: json['weeklyReview'] as bool? ?? defaults.weeklyReview,
+      weeklyDay: json['weeklyDay'] as int? ?? defaults.weeklyDay,
+      weeklyTime: time(json['weeklyTime']) ?? defaults.weeklyTime,
     );
   }
 
@@ -86,6 +101,9 @@ class const ReminderPrefs({
     'streak': streak,
     'streakTime': {'h': streakTime.hour, 'm': streakTime.minute},
     'dailyPuzzle': dailyPuzzle,
+    'weeklyReview': weeklyReview,
+    'weeklyDay': weeklyDay,
+    'weeklyTime': {'h': weeklyTime.hour, 'm': weeklyTime.minute},
   };
 
   /// The settings saved in [json] (null: the defaults).
@@ -130,6 +148,7 @@ enum ReminderKind() {
   deadline,
   training,
   streak,
+  weekly,
 }
 
 /// A notification to show at [at].
@@ -254,5 +273,34 @@ IList<PlannedReminder> planDailyReminders(
                 : "If today doesn't count yet, finish today's training before midnight.",
             fullId: null,
           ),
+  ].toIList();
+}
+
+/// When the weekly review of the week ending at or before [now] was ready: the last [weekday] at
+/// [time] up to [now].
+DateTime lastWeeklyReviewTime(int weekday, ({int hour, int minute}) time, DateTime now) {
+  var day = DateTime(now.year, now.month, now.day, time.hour, time.minute);
+  while (day.weekday != weekday || day.isAfter(now)) {
+    day = DateTime(day.year, day.month, day.day - 1, time.hour, time.minute);
+  }
+  return day;
+}
+
+/// The notifications of the next two weekly reviews, from [now].
+IList<PlannedReminder> planWeeklyReminders(ReminderPrefs prefs, DateTime now) {
+  if (!prefs.weeklyReview) return const IListConst([]);
+  final last = lastWeeklyReviewTime(prefs.weeklyDay, prefs.weeklyTime, now);
+  return [
+    for (var week = 1; week <= 2; week++)
+      if (DateTime(last.year, last.month, last.day + 7 * week, last.hour, last.minute)
+          case final at)
+        (
+          id: reminderId(ReminderKind.weekly, DateFormat('yyyy-MM-dd').format(at)),
+          kind: ReminderKind.weekly,
+          at: at,
+          title: 'Your weekly review is ready',
+          body: "The week's games and mistakes, in four short steps.",
+          fullId: null,
+        ),
   ].toIList();
 }

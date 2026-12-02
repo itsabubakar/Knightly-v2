@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lichess_mobile/src/db/knightly_database.dart';
 import 'package:lichess_mobile/src/model/auth/auth_controller.dart';
 import 'package:lichess_mobile/src/model/game/game_board_params.dart';
+import 'package:lichess_mobile/src/model/local_analysis/move_comments.dart';
+import 'package:lichess_mobile/src/model/review/insights.dart';
 import 'package:lichess_mobile/src/model/training/repertoire.dart';
 import 'package:lichess_mobile/src/model/training/training_cards.dart';
 import 'package:lichess_mobile/src/service/sound_service.dart';
@@ -48,15 +50,19 @@ class const TrainingSessionScreen({
 
   /// The repertoire (its id) or game the cards come from, all when null.
   final String? sourceId,
+
+  /// These cards only, due or not (a pattern's cases, the week's mistakes), instead of the queue.
+  final IList<String>? cardIds,
   final String title = 'Training',
   super.key,
 }) extends ConsumerStatefulWidget {
   static Route<void> buildRoute({
     TrainingKind? kind,
     String? sourceId,
+    IList<String>? cardIds,
     String title = 'Training',
   }) => buildScreenRoute(
-    screen: TrainingSessionScreen(kind: kind, sourceId: sourceId, title: title),
+    screen: TrainingSessionScreen(kind: kind, sourceId: sourceId, cardIds: cardIds, title: title),
   );
 
   @override
@@ -128,6 +134,11 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
       return;
     }
     final db = await ref.read(knightlyDatabaseProvider.future);
+    if (widget.cardIds case final ids?) {
+      final cards = await readTrainingCards(db, userId, ids: ids);
+      if (mounted) setState(() => _queue = cards.toList());
+      return;
+    }
     final queue = await readTrainingQueue(
       db,
       userId,
@@ -362,6 +373,30 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
                           // A mistake: what the game's move lost, and what the right one gets.
                           if (card.kind == TrainingKind.mistake && viewPly == null)
                             _MistakeEvals(card: card, position: position, showBest: _answered),
+                          // The user's note on the move, once answered: it may give it away.
+                          if (card.kind == TrainingKind.mistake &&
+                              viewPly == null &&
+                              _answer != _Answer.waiting &&
+                              card.played != null)
+                            if (mistakeCardMove(card) case final move?)
+                              if (ref
+                                      .watch(
+                                        moveNoteProvider((
+                                          gameId: move.gameId,
+                                          moves: [...card.path, card.played!].join(' '),
+                                        )),
+                                      )
+                                      .value
+                                  case final note?)
+                                Padding(
+                                  key: const ValueKey('training-note'),
+                                  padding: const EdgeInsets.only(top: 10.0),
+                                  child: Text(
+                                    'Your note: "$note"',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(fontFamily: Mono.serif, fontSize: 15),
+                                  ),
+                                ),
                         ],
                       ),
                     ),
