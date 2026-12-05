@@ -40,6 +40,15 @@ import 'package:lichess_mobile/src/widgets/swipe_actions.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _kNumberOfHistoryItemsOnHandset = 8;
+
+/// The themes offered on Train under Start puzzles; all the others are a tap away.
+const _kStarterThemes = [
+  PuzzleThemeKey.mateIn2,
+  PuzzleThemeKey.fork,
+  PuzzleThemeKey.pin,
+  PuzzleThemeKey.endgame,
+  PuzzleThemeKey.opening,
+];
 const _kNumberOfHistoryItemsOnTablet = 16;
 
 class const PuzzleTabScreen({super.key}) extends ConsumerWidget {
@@ -105,7 +114,7 @@ class _MaterialTabBodyState() extends ConsumerState<_MaterialTabBody> {
       listKey: _listKey,
       removedItemBuilder: _buildMainListRemovedItem,
       initialItems: widget.savedAngles,
-      itemsOffset: 5,
+      itemsOffset: 6,
     );
   }
 
@@ -182,10 +191,46 @@ Widget _buildMainListItem(
     case 1:
       return const Padding(padding: Styles.bodySectionPadding, child: DailyPuzzle());
     case 2:
-      return const _PuzzleMenu();
+      // Start puzzles (a healthy mix), and a few themes to start from instead.
+      return Padding(
+        padding: Styles.bodySectionPadding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FilledButton(
+              key: const ValueKey('start-puzzles'),
+              onPressed: () => Navigator.of(context).pushHidingTabBar(
+                PuzzleScreen.buildRoute(angle: const PuzzleTheme(PuzzleThemeKey.mix)),
+              ),
+              child: const Text('Start puzzles'),
+            ),
+            const SizedBox(height: 16.0),
+            ListSectionHeader(
+              title: Text(context.l10n.puzzlePuzzleThemes),
+              onTap: () => Navigator.of(context).push(PuzzleThemesScreen.buildRoute()),
+            ),
+            const SizedBox(height: 8.0),
+            Wrap(
+              spacing: 8.0,
+              runSpacing: 8.0,
+              children: [
+                for (final key in _kStarterThemes)
+                  ActionChip(
+                    label: Text(key.l10n(context.l10n).name),
+                    onPressed: () =>
+                        Navigator.of(context)
+                            .pushHidingTabBar(PuzzleScreen.buildRoute(angle: PuzzleTheme(key))),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
     case 3:
-      return const LearnMenu();
+      return const _PuzzleMenu();
     case 4:
+      return const LearnMenu();
+    case 5:
       return PuzzleAnglePreview(
         angle: const PuzzleTheme(PuzzleThemeKey.mix),
         onTap: () {
@@ -220,28 +265,33 @@ class const _PuzzleMenuListTile({
   required final IconData icon,
   required final String title,
   required final String subtitle,
-  final String? badgeLabel,
+
+  /// The best score, shown on the right (Streak and Storm).
+  final String? best,
   final VoidCallback? onTap,
   final bool enabled = true,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final scheme = ColorScheme.of(context);
     return ListTile(
       enabled: enabled,
-      leading: Badge(
-        backgroundColor: ColorScheme.of(context).secondary,
-        textStyle: TextStyle(
-          color: ColorScheme.of(context).onSecondary,
-          fontSize: 11,
-          fontWeight: FontWeight.bold,
-        ),
-        isLabelVisible: badgeLabel != null,
-        label: (badgeLabel != null) ? Text(badgeLabel!) : null,
-        child: Icon(icon, color: ColorScheme.of(context).primary),
-      ),
+      leading: Icon(icon, color: scheme.primary),
       title: Text(title, style: Styles.mainListTileTitle),
       subtitle: Text(subtitle, maxLines: 3),
-      trailing: Theme.of(context).platform == TargetPlatform.iOS
+      trailing: best != null
+          ? Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  best!,
+                  style: TextStyle(fontFamily: Mono.serif, fontSize: 17, color: scheme.onSurface),
+                ),
+                Text('best', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+              ],
+            )
+          : Theme.of(context).platform == TargetPlatform.iOS
           ? const CupertinoListTileChevron()
           : null,
       onTap: onTap,
@@ -254,23 +304,19 @@ class const _PuzzleMenu() extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isOnline = ref.watch(isDeviceOnlineProvider);
     final authUser = ref.watch(authControllerProvider);
+    final stormBest = authUser == null
+        ? null
+        : ref.watch(stormDashboardProvider(authUser.user.id)).value?.highScore.allTime;
 
     return ListSection(
       hasLeading: true,
+      header: const Text('Modes'),
       children: [
-        _PuzzleMenuListTile(
-          icon: PuzzleIcons.opening,
-          title: context.l10n.puzzlePuzzleThemes,
-          subtitle: context.l10n.mobilePuzzleThemesSubtitle,
-          onTap: () {
-            Navigator.of(context).push(PuzzleThemesScreen.buildRoute());
-          },
-        ),
         _PuzzleMenuListTile(
           enabled: isOnline,
           icon: LichessIcons.streak,
           title: 'Puzzle Streak',
-          badgeLabel: switch (ref.watch(savedStreakScoreProvider)) {
+          best: switch (ref.watch(savedStreakScoreProvider)) {
             AsyncData(:final value?) => value.toString(),
             _ => null,
           },
@@ -290,6 +336,7 @@ class const _PuzzleMenu() extends ConsumerWidget {
           icon: LichessIcons.storm,
           title: 'Puzzle Storm',
           subtitle: context.l10n.mobilePuzzleStormSubtitle,
+          best: stormBest != null && stormBest > 0 ? '$stormBest' : null,
           onTap: isOnline
               ? () {
                   Navigator.of(context).pushHidingTabBar(StormScreen.buildRoute());
@@ -376,53 +423,60 @@ class const PuzzleHistoryWidget({final bool showHeader = true}) extends Consumer
   }
 }
 
-/// A widget that displays the daily puzzle.
-/// The top of Train: the puzzle rating in large serif (with ratings hidden: the puzzles solved).
+/// The top of Train: "Puzzles", with the puzzle rating on the right in large serif and its recent
+/// change (with ratings hidden: the puzzles solved).
 class const _PuzzleHeadline() extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ColorScheme.of(context);
-    final rating = ref.watch(accountProvider).value?.perfs[Perf.puzzle];
+    final perf = ref.watch(accountProvider).value?.perfs[Perf.puzzle];
     final showRatings = switch (ref.watch(showRatingsPrefProvider)) {
       AsyncData(:final value) => value != ShowRatings.no,
       _ => false,
     };
     final solved = ref.watch(progressionProvider).value?.puzzlesSolved;
-    final (value, label) = showRatings && rating != null
-        ? ('${rating.rating}', 'puzzle rating')
+    final progress = perf?.progression ?? 0;
+    final (value, label) = showRatings && perf != null
+        ? (
+            '${perf.rating}',
+            progress == 0
+                ? 'puzzle rating'
+                : 'puzzle rating · ${progress > 0 ? '+' : '−'}${progress.abs()} recently',
+          )
         : solved != null
         ? ('$solved', 'puzzles solved')
         : (null, null);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16.0, 8.0, 16.0, 0.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Text(
-            'PUZZLES',
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1.6,
-              color: scheme.onSurfaceVariant,
+          Expanded(
+            child: Text(
+              'Puzzles',
+              style: TextStyle(
+                fontFamily: Mono.serif,
+                fontSize: 34,
+                height: 1.05,
+                color: scheme.onSurface,
+              ),
             ),
           ),
           if (value != null)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
                   value,
+                  key: const ValueKey('puzzle-headline-value'),
                   style: TextStyle(
                     fontFamily: Mono.serif,
-                    fontSize: 44,
-                    height: 1.1,
+                    fontSize: 30,
+                    height: 1.0,
                     color: scheme.onSurface,
                   ),
                 ),
-                const SizedBox(width: 8.0),
-                Text(label!, style: TextStyle(color: scheme.onSurfaceVariant)),
+                Text(label!, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
               ],
             ),
         ],

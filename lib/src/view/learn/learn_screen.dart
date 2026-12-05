@@ -13,7 +13,6 @@ import 'package:lichess_mobile/src/widgets/list.dart';
 import 'package:lichess_mobile/src/widgets/platform.dart';
 import 'package:lichess_mobile/src/widgets/platform_context_menu_button.dart';
 import 'package:lichess_mobile/src/widgets/yes_no_dialog.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The list of learn stages, grouped by category.
@@ -163,7 +162,7 @@ class const LearnStars({required final LearnRank rank, final double size = 18.0}
       mainAxisSize: MainAxisSize.min,
       children: [
         for (var i = 0; i < 4 - rank; i++)
-          Icon(Symbols.star, fill: 1, size: size, color: const Color(0xFFFFC107)),
+          Icon(Icons.star, size: size, color: const Color(0xFFFFC107)),
       ],
     );
   }

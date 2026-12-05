@@ -22,6 +22,10 @@ final _logger = Logger('MistakePuzzles');
 /// for a mistake to make a puzzle: one clear answer, as in lichess's puzzles.
 const kClearBestGap = 0.2;
 
+/// How much worse (in winning chances) than the best a move can be and still be right in a tagged
+/// move's puzzle: the size of an inaccuracy on lichess.
+const kNearlyAsGood = 0.1;
+
 /// How long the engine checks each mistake for its best two moves.
 const kMistakeCheckTime = Duration(seconds: 1);
 
@@ -72,6 +76,18 @@ String? clearBestMove(IList<PvData> lines, Side turn) {
   final best = withMoves[0].winningChances(turn);
   final second = withMoves[1].winningChances(turn);
   return best - second >= kClearBestGap ? withMoves[0].moves.first : null;
+}
+
+/// The moves of the engine's [lines] nearly as good as the best for the side to move ([turn]):
+/// within [kNearlyAsGood] of it, the best first. Only the best when one move is clearly better.
+List<String> goodMoves(IList<PvData> lines, Side turn) {
+  final withMoves = lines.where((line) => line.moves.isNotEmpty).toList();
+  if (withMoves.isEmpty) return const [];
+  final best = withMoves.first.winningChances(turn);
+  return [
+    for (final line in withMoves)
+      if (best - line.winningChances(turn) < kNearlyAsGood) line.moves.first,
+  ];
 }
 
 /// Finds the user's mistakes in their games and makes them puzzles (training cards): from the
@@ -209,6 +225,82 @@ class MistakePuzzleService(final Ref ref) {
     }
   }
 
+  /// Makes sure each of the user's tagged [moves] (a game, and the number of moves before the tagged
+  /// one) has a puzzle: those the analysis already made one of are kept, the others get one now,
+  /// from the engine's best lines in the position. Any move nearly as good as the best is right.
+  ///
+  /// Returns the ids of the cards, in the order of [moves]; a move the engine couldn't check is
+  /// left out.
+  Future<List<String>> cardsForMoves(List<({GameId gameId, int ply})> moves) async {
+    final authUser = ref.read(authControllerProvider);
+    if (authUser == null) return const [];
+    final userId = authUser.user.id;
+    final db = await ref.read(knightlyDatabaseProvider.future);
+    final existing = {
+      for (final row in await db.query(
+        'training_card',
+        columns: ['id'],
+        where: 'userId = ?',
+        whereArgs: [userId.value],
+      ))
+        row['id']! as String,
+    };
+    final ids = <String>[];
+    final games = <GameId, ExportedGame?>{};
+    for (final (:gameId, :ply) in moves) {
+      final id = 'mistake:${gameId.value}:$ply';
+      if (existing.contains(id)) {
+        ids.add(id);
+        continue;
+      }
+      try {
+        final game = games.containsKey(gameId)
+            ? games[gameId]
+            : games[gameId] = await ref.read(gameRepositoryProvider).getGame(gameId);
+        final mySide = game?.playerSideOf(userId);
+        if (game == null || mySide == null || game.meta.variant != Variant.standard) continue;
+        final initial = game.steps.first.position;
+        final gameMoves = [for (final step in game.steps.skip(1)) step.sanMove!];
+        if (ply < 0 || ply >= gameMoves.length) continue;
+        final runner = LocalAnalysisRunner(
+          ref: ref,
+          gameId: gameId,
+          variant: game.meta.variant,
+          initial: initial,
+          moves: gameMoves,
+        );
+        final lines = await runner.bestLines(ply, multiPv: 3, searchTime: kMistakeCheckTime);
+        if (lines == null) continue;
+        final good = goodMoves(lines, mySide);
+        if (good.isEmpty) continue;
+        final evals = (await loadLocalAnalysis(db, gameId))?.evals;
+        final best = lines.first;
+        await _saveCard(
+          db,
+          userId,
+          game,
+          gameMoves,
+          initial,
+          ply,
+          good.first,
+          mySide,
+          alsoRight: good.skip(1),
+          evals: (
+            before: evals != null && ply < evals.length ? _cardEval(evals[ply]) : null,
+            played: evals != null && ply + 1 < evals.length ? _cardEval(evals[ply + 1]) : null,
+            best: (cp: best.mate == null ? best.cp : null, mate: best.mate),
+          ),
+        );
+        existing.add(id);
+        ids.add(id);
+      } catch (e, st) {
+        _logger.warning('Could not make a puzzle of $gameId, move $ply', e, st);
+      }
+    }
+    ref.invalidate(trainingSummaryProvider);
+    return ids;
+  }
+
   Future<void> _saveCard(
     Database db,
     UserId userId,
@@ -219,6 +311,7 @@ class MistakePuzzleService(final Ref ref) {
     String answer,
     Side mySide, {
     required ({CardEval? before, CardEval? played, CardEval? best}) evals,
+    Iterable<String> alsoRight = const [],
   }) async {
     var position = initial;
     for (var i = 0; i < ply; i++) {
@@ -241,6 +334,7 @@ class MistakePuzzleService(final Ref ref) {
       beforeEval: evals.before,
       playedEval: evals.played,
       bestEval: evals.best,
+      alsoRight: alsoRight,
     );
   }
 

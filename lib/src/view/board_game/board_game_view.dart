@@ -190,6 +190,15 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
     }
   }
 
+  /// Tells the list of ongoing games whose turn it is in this game: lichess's list is cached and
+  /// doesn't see the moves played here, so "Next game" could send the user back to a game they've
+  /// just moved in.
+  void _syncTurn() {
+    final game = ref.read(boardGameControllerProvider(_id)).value;
+    if (game == null || game.mySide == null) return;
+    ref.read(ongoingGamesProvider.notifier).setMyTurn(_id, isMyTurn: game.isMyTurn && !game.isOver);
+  }
+
   /// The user's next correspondence game where it's their turn, if any.
   OngoingGame? _nextCorrespondenceGame() => ref
       .watch(ongoingGamesProvider)
@@ -274,11 +283,14 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
         setState(() {});
       }
     });
+    // Also when the list of ongoing games arrives or is fetched again.
+    ref.listenManual(ongoingGamesProvider, (_, _) => _syncTurn());
     ref.listenManual<BoardGameState?>(boardGameControllerProvider(_id).select((s) => s.value), (
       previous,
       next,
     ) {
       if (next == null) return;
+      _syncTurn();
       if (previous == null && next.isOver) unawaited(_loadRatingDiffs(next));
       if (previous == null && next.tournamentId != null && !next.isOver) {
         unawaited(_loadTournament(next.tournamentId!));
@@ -657,6 +669,12 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
         boardPreferencesProvider.select((prefs) => prefs.confirmResignAndDraw),
       );
       final nextGame = game.isCorrespondence ? _nextCorrespondenceGame() : null;
+      // The rule of the week, shown when the game starts, if the plan asks for it.
+      final rule = switch (ref.watch(currentFocusProvider).value) {
+        (rule: final rule?, :final plan, focusTag: _, since: _) when plan?.ruleAtStart ?? true =>
+          rule,
+        _ => null,
+      };
       final viewPly = _viewPly != null && _viewPly! < lastPly ? _viewPly : null;
       final moveToConfirm = switch (_moveToConfirm) {
         (:final move, :final ply) when ply == lastPly && game.isMyTurn => move,
@@ -863,6 +881,13 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
                 ],
               )
             : null;
+      } else if (game.mySide != null &&
+          !game.isOver &&
+          // Until the user's first move.
+          (game.mySide == Side.white ? game.moves.isEmpty : game.moves.length < 2) &&
+          rule != null) {
+        // The rule of the week, from the weekly review.
+        dock = ActionDock(key: const ValueKey('dock-rule'), title: 'Your rule', subtitle: rule);
       } else {
         dock = null;
       }

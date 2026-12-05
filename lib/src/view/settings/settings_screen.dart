@@ -35,7 +35,6 @@ import 'package:lichess_mobile/src/widgets/list.dart';
 import 'package:lichess_mobile/src/widgets/platform.dart';
 import 'package:lichess_mobile/src/widgets/settings.dart';
 import 'package:lichess_mobile/src/widgets/user.dart';
-import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 class const SettingsScreen({super.key}) extends ConsumerWidget {
@@ -169,7 +168,7 @@ class const SettingsScreen({super.key}) extends ConsumerWidget {
                 },
               ),
               ListTile(
-                leading: const Icon(Symbols.chess_pawn),
+                leading: const Icon(LichessIcons.chess_pawn),
                 title: Text(context.l10n.mobileBoardSettings, overflow: TextOverflow.ellipsis),
                 trailing: Theme.of(context).platform == TargetPlatform.iOS
                     ? const CupertinoListTileChevron()

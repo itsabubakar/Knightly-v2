@@ -5,7 +5,6 @@ import 'package:lichess_mobile/src/utils/navigation.dart';
 import 'package:lichess_mobile/src/widgets/list.dart';
 import 'package:lichess_mobile/src/widgets/platform.dart';
 import 'package:lichess_mobile/src/widgets/platform_alert_dialog.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The tag list: rename or remove tags, add your own, bring back the starter ones.
@@ -39,12 +38,12 @@ class const TagListScreen({super.key}) extends ConsumerWidget {
                     ).then((label) => label != null ? tagList.rename(tag.id, label) : null),
                     trailing: IconButton(
                       tooltip: 'Remove ${tag.label}',
-                      icon: const Icon(Symbols.delete),
+                      icon: const Icon(Icons.delete_outline),
                       onPressed: () => tagList.remove(tag.id),
                     ),
                   ),
                 ListTile(
-                  leading: const Icon(Symbols.add),
+                  leading: const Icon(Icons.add),
                   title: Text('Add a tag to ${kind.label.toLowerCase()}'),
                   onTap: () => _editTag(context, title: 'New tag', kind: kind).then((label) {
                     if (label != null) tagList.add(label, kind);
@@ -67,12 +66,12 @@ class const TagListScreen({super.key}) extends ConsumerWidget {
                     ).then((label) => label != null ? verdictList.rename(tag.id, label) : null),
                     trailing: IconButton(
                       tooltip: 'Remove ${tag.label}',
-                      icon: const Icon(Symbols.delete),
+                      icon: const Icon(Icons.delete_outline),
                       onPressed: () => verdictList.remove(tag.id),
                     ),
                   ),
                 ListTile(
-                  leading: const Icon(Symbols.add),
+                  leading: const Icon(Icons.add),
                   title: Text('Add a ${kind.label.toLowerCase()} game tag'),
                   onTap: () => _editTag(context, title: 'New game tag').then((label) {
                     if (label != null) verdictList.add(label, kind);
@@ -83,7 +82,7 @@ class const TagListScreen({super.key}) extends ConsumerWidget {
           ListSection(
             children: [
               ListTile(
-                leading: const Icon(Symbols.restart_alt),
+                leading: const Icon(Icons.restart_alt),
                 title: const Text('Restore the starter tags'),
                 subtitle: const Text('Keeps your own tags'),
                 onTap: () {

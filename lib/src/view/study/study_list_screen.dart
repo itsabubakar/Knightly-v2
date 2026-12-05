@@ -6,6 +6,7 @@ import 'package:lichess_mobile/src/model/user/user.dart';
 import 'package:lichess_mobile/src/tab_navigation.dart';
 import 'package:lichess_mobile/src/utils/l10n_context.dart';
 import 'package:lichess_mobile/src/utils/navigation.dart';
+import 'package:lichess_mobile/src/view/book/book_import_screen.dart';
 import 'package:lichess_mobile/src/view/study/create_study_bottom_sheet.dart';
 import 'package:lichess_mobile/src/view/study/study_list.dart';
 import 'package:lichess_mobile/src/view/study/study_screen.dart';
@@ -13,7 +14,6 @@ import 'package:lichess_mobile/src/widgets/adaptive_bottom_sheet.dart';
 import 'package:lichess_mobile/src/widgets/bottom_search_bar.dart';
 import 'package:lichess_mobile/src/widgets/platform.dart';
 import 'package:lichess_mobile/src/widgets/platform_context_menu_button.dart';
-import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A screen that displays a paginated list of studies
@@ -57,8 +57,12 @@ class _StudyListScreenState() extends ConsumerState<StudyListScreen> {
       context: context,
       isScrollControlled: true,
       useRootNavigator: true,
-      builder: (context) => CreateStudyBottomSheet(
+      builder: (sheetContext) => CreateStudyBottomSheet(
         user: authUser,
+        onFromBook: () {
+          Navigator.of(sheetContext).pop();
+          Navigator.of(context).push(BookImportScreen.buildRoute());
+        },
         onStudyCreated: (context, studyId) =>
             Navigator.of(context)
                 .pushHidingTabBar(StudyScreen.buildRoute((id: studyId, initialChapter: null))),
@@ -124,7 +128,7 @@ class _StudyListScreenState() extends ConsumerState<StudyListScreen> {
       floatingActionButton: authUser != null && !isIOS
           ? PlatformFloatingActionButton(
               onPressed: () => _showCreateStudySheet(authUser),
-              icon: const Icon(Symbols.school_rounded),
+              icon: const Icon(Icons.school_outlined),
               label: context.l10n.studyCreateStudy,
             )
           : null,

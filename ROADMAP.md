@@ -19,43 +19,32 @@ patch` for Dart-only changes, a version bump and `.\release.ps1 major` for the r
 | Openings trainer, mistake puzzles | set aside |
 | XP, achievements, streak, game review, backups | done |
 
-## Next patch
+## 1.5.0 (built, to release)
 
-Collected for the next `.\release.ps1 patch` (Dart only).
+A full release (native files changed): `.elease.ps1 major -Notes "..."`.
 
-- [~] The "Tagged … · +5 XP" snackbar after the Tag sheet closes after 2 seconds (built)
-- [~] Progress: the section rule above Game insights, separating it from Monthly reports (built)
-- [~] No more lessons learned: tags and move notes are the review. The Game tab keeps game tags and
-  tagged moves; Insights loses the lesson filters; weekly rules are kept or written. A game is
-  **reviewed** once gone through to its last move (+20 XP once, the "Review 10 games" achievement,
-  Today's "Review a game"); games reviewed with a lesson before keep their XP. Saved lessons stay
-  in the database, unused (built)
-- [ ] Game screen: the move confirmation card (and every other card) no longer pushes the board
-  up. The card's space is always kept above the bottom bar (fix A in the spec's "Move confirmation
-  without the jump"), in `game_layout.dart`
-- [ ] Correspondence "Next game: your turn" goes to a game where it really is your turn. Today it
-  can cycle through games where you've already moved: it picks from the list of ongoing games,
-  which probably isn't refreshed after your moves
-- [ ] Insights → a pattern → "Go through the cases" includes every tagged move, with the best moves
-  from the saved analysis or from the engine on the phone. One clearly best move: only it is right
-  (as today's puzzles). Several good moves (often positional errors): any move nearly as good as
-  the best is right, then the engine's top moves and your note
-- [ ] Tapping the weekly review notification opens the review
-- [ ] Train tab: tapping Study opens the study last opened, where it was left; the full list one
-  tap away
-- [ ] Train tab: bring it in line with the spec's Train screen (design doc, Train & analysis
-  page); it still shows the older layout
-- [ ] Progress: past weekly reviews reachable. A Weekly review section (header like the others)
-  with this week's review and **Past reviews**: each finished week with its focus, rule and your
-  answer, games reviewed and positions redone, opening a read-only summary of that review
-
-## Next full release
-
-Needs a version bump and `.\release.ps1 major` (native files).
-
-- [ ] The status bar notification icon: delete the old `ic_stat_knightly` PNGs (mdpi to xxhdpi),
-  which Android picks over the new vector, so the new icon shows
-- [ ] Remove the Material Symbols font (about a minute off each build)
+- [~] The tag snackbar closes after 2 seconds
+- [~] Progress: the section rule above Game insights
+- [~] No more lessons learned: tags and move notes are the review; a game is reviewed once gone
+  through to its last move (+20 XP once, the "Review 10 games" achievement, Today's review)
+- [~] Game screen: the action card's space is always kept, so the board never moves when a move to
+  confirm, an offer or the result appears
+- [~] Correspondence "Next game" goes to a game where it really is the user's turn (the games list
+  learns the turn from the game screen)
+- [~] Tapping the weekly review reminder opens the review, also when it opens the app
+- [~] Train: Study continues the study last opened; All studies opens the list
+- [~] Insights: "Go through the cases" makes every tagged move a puzzle (one clear best move: only
+  it is right; several good moves: any nearly as good counts)
+- [~] Train tab as in the spec: Puzzles headline with the rating, Start puzzles, theme chips, Modes
+  with best scores, Learn with the analysis board
+- [~] Weekly review reworked: six steps (Look back with the plan tracked, Review games with
+  reasons, Tag the rest, Redo, What came back, Next week: focus, rule with suggestions, plan), the
+  plan in Today, the rule when a game starts, the midweek check-in, past reviews on Progress
+- [~] A book into a study: a DRM-free EPUB read on the phone, its games replayed (titles, headers,
+  comments, side-lines), checked and fixed, then uploaded as a study (private by default; asks
+  for `study:write`, so a new sign in)
+- [~] The new notification icon in the status bar (old PNGs removed)
+- [~] No Material Symbols font: its icons moved to Material Icons (faster builds, smaller app)
 
 ## Now: the redesign (Minimal Mono)
 

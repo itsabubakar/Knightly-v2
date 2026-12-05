@@ -11,7 +11,6 @@ import 'package:lichess_mobile/src/utils/l10n.dart';
 import 'package:lichess_mobile/src/utils/l10n_context.dart';
 import 'package:lichess_mobile/src/utils/lichess_assets.dart';
 import 'package:lichess_mobile/src/widgets/network_image.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A Wifi icon representing that the user is currently connected (online) or not.
@@ -31,11 +30,10 @@ class const ConnectedIcon({
     return Tooltip(
       message: label,
       child: Icon(
-        isConnected ? Symbols.circle : Symbols.wifi_off,
+        isConnected ? Icons.circle : Icons.wifi_off,
         // Knightly: online in the accent blue, like the other presence dots.
         color: isConnected ? ColorScheme.of(context).primary : textShade(context, 0.3),
         size: size,
-        fill: 1,
       ),
     );
   }

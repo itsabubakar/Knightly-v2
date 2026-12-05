@@ -156,7 +156,8 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
   Future<void> _onMove(Move move) async {
     final card = _card;
     if (card == null) return;
-    final correct = move.uci == card.answer || _sameCastling(card, move);
+    final correct =
+        move.uci == card.answer || card.alsoRight.contains(move.uci) || _sameCastling(card, move);
     final sound = ref.read(soundServiceProvider);
     if (_answer == _Answer.wrong) {
       // Correcting: only the right move goes on.
@@ -354,6 +355,10 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
                                       card.kind == TrainingKind.opening
                                           ? 'Your move: what does your repertoire play?'
                                           : 'Find the move you missed in your game.',
+                                    _Answer.correct
+                                        when _played?.uci != card.answer &&
+                                            card.alsoRight.contains(_played?.uci) =>
+                                      'Good: nearly as strong as the best move.',
                                     _Answer.correct => 'Correct!',
                                     _Answer.wrong => 'Not this one. Play the move shown.',
                                     _Answer.corrected => "That's the move. It comes back later.",

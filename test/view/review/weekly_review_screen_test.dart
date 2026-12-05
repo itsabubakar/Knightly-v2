@@ -1,5 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
+import 'package:lichess_mobile/src/db/knightly_database.dart';
+import 'package:lichess_mobile/src/model/review/weekly_plan.dart';
 import 'package:lichess_mobile/src/network/http.dart';
 import 'package:lichess_mobile/src/view/review/weekly_review_screen.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,7 +21,7 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('four steps, then a rule written for next week', (tester) async {
+  testWidgets('the steps of an empty week, then a rule and a plan for next week', (tester) async {
     final app = await makeTestProviderScopeApp(
       tester,
       authUser: fakeAuthUser,
@@ -33,20 +36,39 @@ void main() {
     await _settle(tester);
 
     expect(find.text('Your week.'), findsOne);
-    for (final title in ['Games to review.', 'Redo your mistakes.', 'Next week.']) {
+    // Nothing to tag or redo in an empty week: those steps are left out.
+    for (final title in [
+      'Your games.',
+      'What came back.',
+      'One focus.',
+      'One rule.',
+      'The plan.',
+    ]) {
       await tester.tap(find.byKey(const ValueKey('weekly-next')));
       await tester.pump();
       expect(find.text(title), findsOne);
+      if (title == 'One rule.') {
+        await tester.tap(find.byKey(const ValueKey('write-rule')));
+        await tester.pump();
+        await tester.enterText(find.byKey(const ValueKey('own-rule')), 'Check every capture');
+      }
     }
 
-    await tester.ensureVisible(find.byKey(const ValueKey('write-rule')));
-    await tester.tap(find.byKey(const ValueKey('write-rule')));
+    // The plan: no check-in this week.
+    await tester.tap(find.byKey(const ValueKey('plan-check-in')));
     await tester.pump();
-    await tester.enterText(find.byKey(const ValueKey('own-rule')), 'Check every capture');
     await tester.tap(find.byKey(const ValueKey('weekly-finish')));
     await _settle(tester);
 
     expect(find.text('Review done.'), findsOne);
     expect(find.text('Check every capture'), findsOne);
+    expect(find.text('10 puzzles a day · redo Mon, Wed, Fri'), findsOne);
+
+    final container = ProviderScope.containerOf(tester.element(find.text('Review done.')));
+    await tester.runAsync(() async {
+      final db = await container.read(knightlyDatabaseProvider.future);
+      final row = (await db.query('weekly_review')).single;
+      expect(decodeWeeklyPlan(row['plan'])?.checkIn, isFalse);
+    });
   });
 }

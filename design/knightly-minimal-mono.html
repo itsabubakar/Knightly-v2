@@ -1350,6 +1350,8 @@ footer p + p{margin-top:8px}
   <div id="game-versions"></div>
 </section>
 
+
+
 <!-- ptp:corr -->
 <section class="docsec" id="confirm-proto">
   <div class="secnum">3 · Prototype · Play</div>
@@ -2284,11 +2286,13 @@ footer p + p{margin-top:8px}
 
 
 
+
+
 <!-- ptp:epub -->
 <section class="docsec" id="epub-proto">
   <div class="secnum">3 · Prototype · Study</div>
   <h2 class="doc">A book into a study<span class="ddir">Clickable prototype</span></h2>
-  <p class="d">Turning a DRM-free EPUB chess book into a private lichess study: pick the book, Knightly reads the chess out of it (whatever the publisher's layout), you check what it found and fix what it couldn't, then it uploads one chapter per game. Not built yet.</p>
+  <p class="d">Turning a DRM-free EPUB chess book into a private lichess study: pick the book, Knightly reads the chess out of it (whatever the publisher's layout), you check what it found and fix what it couldn't, then it uploads one chapter per game. Built in Knightly 1.5.0.</p>
   <div class="ptp"><nav class="ptp-map"></nav><div class="ptp-stage B">
 <!-- ============ Start ============ -->
 <div class="ptp-s" data-sid="b0" data-group="Start" data-title="Studies · create">
@@ -2593,7 +2597,7 @@ footer p + p{margin-top:8px}
       <div class="d1" style="margin:16px 0 4px">Study created.</div>
       <p class="muted" style="font-size:13px">Private · 25 chapters · bookmarked on Home</p>
       <div class="gstats" style="margin-top:14px"><div><b class="num">24</b><span>games</span></div><div><b class="num">2</b><span>cut short</span></div><div><b class="num">186</b><span>side-lines</span></div></div>
-      <div class="row"><svg class="ic s18"><use href="#i-info"/></svg><div class="t"><b>2 games cut short</b><span>Fix them later: the book is kept for a week</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+      <div class="row"><svg class="ic s18"><use href="#i-info"/></svg><div class="t"><b>2 games cut short</b><span>Up to the last move that replayed; the book's text after it is their last comment</span></div></div>
       <div class="grow"></div>
       <span class="btn block" style="margin-top:18px" data-go="b11">Open the study</span>
       <span class="btn txt block" style="margin-top:4px" data-go="b0">Back to studies</span>
@@ -2601,7 +2605,7 @@ footer p + p{margin-top:8px}
   </div></figure>
   <aside class="ptp-note"><h3>Done</h3><ul>
     <li>The study is on your lichess account, so it's on the website and in the official app too.</li>
-    <li>Games that were cut short can be fixed later, while Knightly still has the converted book (kept a week, then deleted). Fixing one replaces that chapter.</li>
+    <li>Games that were cut short stay as they are in the study: Knightly doesn't keep the book once the study is made. To redo one, import the book again.</li>
   </ul></aside>
 </div>
 
@@ -3117,7 +3121,7 @@ footer p + p{margin-top:8px}
 <section class="docsec" id="weekly-proto">
   <div class="secnum">3 · Prototype · Progress</div>
   <h2 class="doc">Weekly review, reworked<span class="ddir">Clickable prototype</span></h2>
-  <p class="d">The reworked weekly review, screen by screen. Tap the phone as you would the app; the list on the left jumps to any screen, and the notes say what changed and why. Six steps (two of them new: <b>Tag the rest</b> and <b>What came back</b>), a weekly <b>plan</b>, and what the week then looks like. Not built yet: the screens in <a href="#weekly-review">Weekly review</a> are the current app.</p>
+  <p class="d">The reworked weekly review, screen by screen. Tap the phone as you would the app; the list on the left jumps to any screen, and the notes say what changed and why. Six steps (two of them new: <b>Tag the rest</b> and <b>What came back</b>), a weekly <b>plan</b>, and what the week then looks like. Built in Knightly 1.5.0.</p>
   <div class="ptp"><nav class="ptp-map"></nav><div class="ptp-stage B">
 <!-- ============ Arrive ============ -->
 <div class="ptp-s" data-sid="e0" data-group="Arrive" data-title="Home · the review is ready">
@@ -3464,7 +3468,7 @@ footer p + p{margin-top:8px}
     </div>
   </div></figure>
   <aside class="ptp-note"><h3>Step 6b · Rule</h3><ul>
-    <li>Rules from two places: one standard habit for the focus's tag (a short fixed list in the app, not generated) and last week's rule with your answer. Or write your own.</li>
+    <li>Rules from two places: a suggested habit for the focus's tag (one per mistake tag, a short fixed list written into the app: Hanging piece → "Before each move, check what's left undefended", Missed tactic → "Checks, captures, threats: every move", Time trouble → "Below a minute, play the safe move"…) and last week's rule with your answer. Or write your own.</li>
     <li>One rule only. A rule is something you do at the board; the plan (next) is the practice between games.</li>
   </ul></aside>
 </div>
@@ -3552,7 +3556,7 @@ footer p + p{margin-top:8px}
     <div class="gesture"></div>
   </div></figure>
   <aside class="ptp-note"><h3>Game start</h3><ul>
-    <li>One line under the board until your first move, then it hides. It's never shown in Blitz or Bullet, where there's no time to read it. (Open question: should Blitz show it too?)</li>
+    <li>One line in the card space under the board until your first move, then it hides. Shown in every game Knightly starts, at any speed (Knightly's Blitz games are casual ones against a friend or the AI). The plan's last switch turns it off.</li>
   </ul></aside>
 </div>
 
@@ -3581,6 +3585,8 @@ footer p + p{margin-top:8px}
   </div><div class="ptp-notes"></div></div>
 </section>
 <!-- /ptp -->
+
+
 
 
 

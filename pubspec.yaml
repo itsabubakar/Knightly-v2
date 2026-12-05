@@ -2,7 +2,7 @@ name: lichess_mobile
 description: Lichess mobile app V2
 publish_to: "none"
 
-version: 1.4.0+010400 # Knightly's version: see README.md for how to bump it
+version: 1.5.0+010500 # Knightly's version: see README.md for how to bump it
 
 environment:
   sdk: ^3.14.0
@@ -12,6 +12,7 @@ environment:
 dependencies:
   app_links: ^7.2.2
   app_settings: ^9.0.1
+  archive: ^4.6.0
   async: ^2.13.1
   auto_size_text: ^3.0.0
   chessground: ^11.1.0
@@ -63,7 +64,6 @@ dependencies:
   liquid_glass_widgets: ^1.16.1
   logging: ^1.3.0
   material_color_utilities: ^0.13.0
-  material_symbols_icons: ^4.2960.0
   material_ui: ^1.10.0
   meta: ^1.19.0
   multistockfish: ^0.6.1

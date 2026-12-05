@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_controller.dart';
@@ -7,6 +9,7 @@ import 'package:lichess_mobile/src/model/puzzle/puzzle_theme.dart';
 import 'package:lichess_mobile/src/model/review/game_review.dart';
 import 'package:lichess_mobile/src/model/review/game_tags.dart';
 import 'package:lichess_mobile/src/model/review/insights.dart';
+import 'package:lichess_mobile/src/model/training/mistake_puzzles.dart';
 import 'package:lichess_mobile/src/styles/knightly_theme.dart';
 import 'package:lichess_mobile/src/styles/styles.dart';
 import 'package:lichess_mobile/src/tab_navigation.dart';
@@ -19,7 +22,6 @@ import 'package:lichess_mobile/src/view/review/tag_move_sheet.dart' show moveLab
 import 'package:lichess_mobile/src/view/training/training_session_screen.dart';
 import 'package:lichess_mobile/src/widgets/platform.dart';
 import 'package:lichess_mobile/src/widgets/platform_alert_dialog.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The lichess puzzle themes to practise for a starter mistake tag.
@@ -96,7 +98,7 @@ class const PatternScreen(final String tagId, {required final InsightsRange rang
         actions: [
           IconButton(
             tooltip: 'Describe the pattern',
-            icon: const Icon(Symbols.edit),
+            icon: const Icon(Icons.edit_outlined),
             onPressed: () => _editDescription(context, ref, description),
           ),
         ],
@@ -117,7 +119,7 @@ class const PatternScreen(final String tagId, {required final InsightsRange rang
             )
           else
             OutlinedButton.icon(
-              icon: const Icon(Symbols.edit),
+              icon: const Icon(Icons.edit_outlined),
               label: const Text('Describe this pattern in your words'),
               onPressed: () => _editDescription(context, ref, null),
             ),
@@ -152,15 +154,36 @@ class const PatternScreen(final String tagId, {required final InsightsRange rang
               key: const ValueKey('go-through-cases'),
               icon: const Icon(Icons.play_arrow),
               label: Text('Go through the ${cases.length} ${cases.length == 1 ? 'case' : 'cases'}'),
-              // The cases the analysis knows the best move of: its mistake cards.
-              onPressed: () => Navigator.of(context).push(
-                TrainingSessionScreen.buildRoute(
-                  title: label,
-                  cardIds: [
-                    for (final c in cases) 'mistake:${c.game.info.gameId.value}:${c.tag.ply - 1}',
-                  ].toIList(),
-                ),
-              ),
+              // Every case: the moves without a puzzle yet get one first, from the engine.
+              onPressed: () async {
+                final navigator = Navigator.of(context);
+                final service = ref.read(mistakePuzzleServiceProvider);
+                showAdaptiveDialog<void>(
+                  context: context,
+                  barrierDismissible: false,
+                  // Closed by the code only, once the positions are ready.
+                  builder: (_) => const PopScope(
+                    canPop: false,
+                    child: PlatformAlertDialog(
+                      content: Row(
+                        children: [
+                          CircularProgressIndicator.adaptive(),
+                          SizedBox(width: 16.0),
+                          Expanded(child: Text('Getting the positions ready…')),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+                final ids = await service.cardsForMoves([
+                  for (final c in cases) (gameId: c.game.info.gameId, ply: c.tag.ply - 1),
+                ]);
+                navigator.pop();
+                if (ids.isEmpty) return;
+                await navigator.push(
+                  TrainingSessionScreen.buildRoute(title: label, cardIds: ids.toIList()),
+                );
+              },
             ),
           ],
           if (themes.isNotEmpty) ...[
@@ -169,7 +192,7 @@ class const PatternScreen(final String tagId, {required final InsightsRange rang
             for (final theme in themes)
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Symbols.extension),
+                leading: const Icon(Icons.extension_outlined),
                 title: Text('Puzzles: ${theme.l10n(context.l10n).name}'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () =>

@@ -4,8 +4,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:lichess_mobile/l10n/l10n.dart';
+import 'package:lichess_mobile/src/styles/lichess_icons.dart';
 import 'package:lichess_mobile/src/widgets/adaptive_bottom_sheet.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Knightly's tabs, organized around the training loop: play, train, see your progress.
@@ -33,20 +33,27 @@ enum BottomTab() {
 
   /// The tab's icon.
   Widget iconWidget({required bool selected, Color? color}) =>
-      Icon(icon, fill: selected ? 1 : 0, color: color);
+      Icon(selected ? icon : outlinedIcon, color: color);
+
+  /// The tab's icon when it isn't selected.
+  IconData get outlinedIcon => switch (this) {
+    BottomTab.home => Icons.home_outlined,
+    BottomTab.profile => Icons.person_outline_rounded,
+    _ => icon,
+  };
 
   IconData get icon {
     switch (this) {
       case BottomTab.home:
-        return Symbols.home_rounded;
+        return Icons.home_rounded;
       case BottomTab.play:
-        return Symbols.chess_pawn_rounded;
+        return LichessIcons.chess_pawn;
       case BottomTab.train:
-        return Symbols.exercise_rounded;
+        return Icons.fitness_center_rounded;
       case BottomTab.progress:
-        return Symbols.insights_rounded;
+        return Icons.insights_rounded;
       case BottomTab.profile:
-        return Symbols.person_rounded;
+        return Icons.person_rounded;
     }
   }
 }

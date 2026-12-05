@@ -13,6 +13,9 @@ import 'package:material_ui/material_ui.dart';
 class const CreateStudyBottomSheet({
   required final LightUser user,
   final void Function(BuildContext, StudyId)? onStudyCreated,
+
+  /// Creating the study from a book instead: closes the sheet and opens the import.
+  final VoidCallback? onFromBook,
   final String? pgn,
   final Side? orientation,
 }) extends ConsumerStatefulWidget {
@@ -57,6 +60,15 @@ class _CreateStudyBottomSheetState() extends ConsumerState<CreateStudyBottomShee
         EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       ),
       children: [
+        if (widget.onFromBook != null && widget.pgn == null)
+          ListTile(
+            key: const ValueKey('study-from-book'),
+            leading: const Icon(Icons.menu_book_outlined),
+            title: const Text('From a book'),
+            subtitle: const Text('An EPUB: its games become chapters'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: widget.onFromBook,
+          ),
         Card.filled(
           margin: Styles.bodySectionPadding,
           child: Padding(

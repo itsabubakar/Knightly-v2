@@ -1,5 +1,6 @@
 import 'package:chessground/chessground.dart';
 import 'package:dartchess/dartchess.dart';
+import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lichess_mobile/src/db/knightly_database.dart';
 import 'package:lichess_mobile/src/model/auth/auth_controller.dart';
@@ -22,10 +23,14 @@ import 'package:material_ui/material_ui.dart';
 class const ToTagScreen({
   /// One game's moves only, when given.
   final String? gameId,
+
+  /// These games' moves only, when given (the weekly review's week).
+  final ISet<String>? gameIds,
   super.key,
 }) extends ConsumerStatefulWidget {
-  static Route<dynamic> buildRoute({String? gameId}) =>
-      buildScreenRoute(screen: ToTagScreen(gameId: gameId));
+  static Route<dynamic> buildRoute({String? gameId, ISet<String>? gameIds}) => buildScreenRoute(
+    screen: ToTagScreen(gameId: gameId, gameIds: gameIds),
+  );
 
   @override
   ConsumerState<ToTagScreen> createState() => _ToTagScreenState();
@@ -122,7 +127,11 @@ class _ToTagScreenState() extends ConsumerState<ToTagScreen> {
     final scheme = ColorScheme.of(context);
     final queue = ref.watch(movesToTagProvider);
     final ofGame = queue.value?.where(
-      (card) => widget.gameId == null || mistakeCardMove(card)?.gameId == widget.gameId,
+      (card) => switch (mistakeCardMove(card)?.gameId) {
+        final id =>
+          (widget.gameId == null || id == widget.gameId) &&
+              (widget.gameIds == null || widget.gameIds!.contains(id)),
+      },
     );
     final cards = ofGame?.where((card) => !_done.contains(card.id)).toList();
     final total = ofGame?.length ?? 0;

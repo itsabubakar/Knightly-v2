@@ -52,6 +52,20 @@ Future<void> saveLastStudyChapter(StudyId id, StudyChapterId chapter) =>
 
 String _studyLastOpenedKey(StudyId id) => 'knightly.studyLastOpened.${id.value}';
 
+/// Where the study last opened in Knightly is kept: its id and name.
+const kLastStudyKey = 'knightly.lastStudy';
+
+/// The study last opened in Knightly, to go back to it from the Train tab.
+typedef LastStudy = ({StudyId id, String name});
+
+/// The study last opened in Knightly, if any.
+final lastStudyProvider = Provider.autoDispose<LastStudy?>((ref) {
+  final value = LichessBinding.instance.sharedPreferences.getString(kLastStudyKey);
+  final bar = value?.indexOf('|') ?? -1;
+  if (value == null || bar < 0) return null;
+  return (id: StudyId(value.substring(0, bar)), name: value.substring(bar + 1));
+}, name: 'LastStudyProvider');
+
 /// When the study was last opened in Knightly, and the index of the chapter it was on.
 typedef StudyLastOpened = ({DateTime openedAt, int chapterIndex});
 
@@ -245,7 +259,12 @@ class StudyController(final StudyOptions options)
       _studyLastOpenedKey(options.id),
       '${DateTime.now().toIso8601String()}|${index < 0 ? 0 : index}',
     );
+    await LichessBinding.instance.sharedPreferences.setString(
+      kLastStudyKey,
+      '${options.id.value}|${study.name}',
+    );
     ref.invalidate(studyLastOpenedProvider(options.id));
+    ref.invalidate(lastStudyProvider);
   }
 
   Future<void> goToChapter(StudyChapterId chapterId) async {

@@ -579,7 +579,16 @@ class _GameLayoutState() extends ConsumerState<GameLayout> {
                   child: bottomTable(boardSize: effectiveBoardSize),
                 ),
               ),
-              ?widget.actionDock,
+              // The dock's space is kept whether it's shown or not: the board never moves when a
+              // card (a move to confirm, an offer, the result) appears or goes.
+              if (widget.actionDockReservedHeight > 0)
+                ConstrainedBox(
+                  key: const ValueKey('action-dock-space'),
+                  constraints: BoxConstraints(minHeight: widget.actionDockReservedHeight),
+                  child: Align(alignment: Alignment.bottomCenter, child: widget.actionDock),
+                )
+              else
+                ?widget.actionDock,
               if (widget.userActionsBar != null) widget.userActionsBar!,
             ],
           );

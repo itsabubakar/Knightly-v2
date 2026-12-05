@@ -3,18 +3,18 @@ import 'package:intl/intl.dart';
 import 'package:lichess_mobile/src/model/progression/achievements.dart';
 import 'package:lichess_mobile/src/model/progression/progression.dart';
 import 'package:lichess_mobile/src/styles/knightly_theme.dart';
+import 'package:lichess_mobile/src/styles/lichess_icons.dart';
 import 'package:lichess_mobile/src/widgets/platform_alert_dialog.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The icon of an achievement [category].
 IconData achievementIcon(AchievementCategory category) => switch (category) {
-  .games => Symbols.swords,
-  .puzzles => Symbols.extension,
-  .levels => Symbols.military_tech,
-  .streak => Symbols.local_fire_department,
-  .review => Symbols.sell,
-  .study => Symbols.menu_book,
+  .games => LichessIcons.crossed_swords,
+  .puzzles => Icons.extension_outlined,
+  .levels => Icons.military_tech_outlined,
+  .streak => Icons.local_fire_department,
+  .review => Icons.sell_outlined,
+  .study => Icons.menu_book_outlined,
 };
 
 /// The achievements as a grid of badges: earned ones in color, the others with their progress.

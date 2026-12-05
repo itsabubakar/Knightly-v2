@@ -5,7 +5,6 @@ import 'package:lichess_mobile/src/model/progression/progression.dart';
 import 'package:lichess_mobile/src/model/study_tracker/study_tracker.dart';
 import 'package:lichess_mobile/src/styles/knightly_theme.dart';
 import 'package:lichess_mobile/src/view/study_tracker/study_tracker_screen.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The top of the Home dashboard, under the greeting: today's games, the streak, the level and its XP, and
@@ -74,7 +73,7 @@ class const TodayCard({
                         // The freezes left, by a snowflake.
                         if ((progression?.streakFreezes ?? 0) > 0) ...[
                           const SizedBox(width: 6.0),
-                          Icon(Symbols.ac_unit, size: 14, color: scheme.onSurfaceVariant),
+                          Icon(Icons.ac_unit, size: 14, color: scheme.onSurfaceVariant),
                           Text(
                             '${progression!.streakFreezes}',
                             style: muted.copyWith(

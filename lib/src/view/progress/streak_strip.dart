@@ -2,7 +2,6 @@ import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:intl/intl.dart';
 import 'package:lichess_mobile/src/model/progression/streak.dart';
 import 'package:lichess_mobile/src/styles/knightly_theme.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _kFreezeBlue = Color(0xFF6EC6FF);
@@ -33,24 +32,15 @@ class const StreakStrip({
               ),
               const SizedBox(height: 4.0),
               switch (status) {
-                StreakDayStatus.played => Icon(
-                  Symbols.local_fire_department,
-                  fill: 1,
-                  color: flame,
-                  size: 28,
-                ),
-                StreakDayStatus.frozen => const Icon(
-                  Symbols.ac_unit,
-                  color: _kFreezeBlue,
-                  size: 28,
-                ),
-                StreakDayStatus.missed => Icon(Symbols.close, color: faded, size: 28),
+                StreakDayStatus.played => Icon(Icons.local_fire_department, color: flame, size: 28),
+                StreakDayStatus.frozen => const Icon(Icons.ac_unit, color: _kFreezeBlue, size: 28),
+                StreakDayStatus.missed => Icon(Icons.close, color: faded, size: 28),
                 StreakDayStatus.pending => Icon(
-                  Symbols.local_fire_department,
+                  Icons.local_fire_department,
                   color: faded,
                   size: 28,
                 ),
-                StreakDayStatus.notCounted => Icon(Symbols.remove, color: faded, size: 28),
+                StreakDayStatus.notCounted => Icon(Icons.remove, color: faded, size: 28),
               },
             ],
           ),

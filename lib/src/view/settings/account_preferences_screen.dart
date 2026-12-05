@@ -14,7 +14,6 @@ import 'package:lichess_mobile/src/widgets/misc.dart';
 import 'package:lichess_mobile/src/widgets/platform.dart';
 import 'package:lichess_mobile/src/widgets/settings.dart';
 import 'package:lichess_mobile/src/widgets/user.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -190,7 +189,7 @@ class _AccountPreferencesScreenState()
               hasLeading: true,
               children: [
                 ListTile(
-                  leading: const Icon(Symbols.sentiment_satisfied),
+                  leading: const Icon(Icons.sentiment_satisfied_outlined),
                   title: Text(kidMode ? context.l10n.disableKidMode : context.l10n.enableKidMode),
                   trailing: const OpenInNewIcon(),
                   onTap: () {
@@ -205,7 +204,7 @@ class _AccountPreferencesScreenState()
               hasLeading: true,
               children: [
                 ListTile(
-                  leading: const Icon(Symbols.lock),
+                  leading: const Icon(Icons.lock_outline),
                   title: Text(context.l10n.changePassword),
                   trailing: const OpenInNewIcon(),
                   onTap: () {
@@ -213,7 +212,7 @@ class _AccountPreferencesScreenState()
                   },
                 ),
                 ListTile(
-                  leading: const Icon(Symbols.security),
+                  leading: const Icon(Icons.security),
                   title: Text(context.l10n.tfaTwoFactorAuth),
                   trailing: const OpenInNewIcon(),
                   onTap: () {
@@ -228,7 +227,7 @@ class _AccountPreferencesScreenState()
               children: [
                 if (Theme.of(context).platform == TargetPlatform.iOS)
                   ListTile(
-                    leading: Icon(Symbols.dangerous, color: ColorScheme.of(context).error),
+                    leading: Icon(Icons.dangerous_outlined, color: ColorScheme.of(context).error),
                     title: Text(
                       context.l10n.mobileDeleteYourAccount,
                       style: TextStyle(color: ColorScheme.of(context).error),
@@ -240,7 +239,7 @@ class _AccountPreferencesScreenState()
                   )
                 else
                   ListTile(
-                    leading: Icon(Symbols.dangerous, color: ColorScheme.of(context).error),
+                    leading: Icon(Icons.dangerous_outlined, color: ColorScheme.of(context).error),
                     title: Text(
                       context.l10n.settingsCloseAccount,
                       style: TextStyle(color: ColorScheme.of(context).error),

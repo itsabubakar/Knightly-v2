@@ -38,6 +38,8 @@ const oauthScopes = [
   'tournament:write',
   'msg:write',
   'study:read',
+  // Creating a study from a book.
+  'study:write',
 ];
 
 /// Storage key of the sign in started in the browser and not completed yet.

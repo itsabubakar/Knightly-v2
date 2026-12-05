@@ -10,7 +10,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 const kKnightlyDatabaseName = 'knightly.db';
 
 /// The current version of [kKnightlyDatabaseName]'s schema.
-const kKnightlyDatabaseVersion = 13;
+const kKnightlyDatabaseVersion = 14;
 
 /// A provider for Knightly's own [Database]: the data that only Knightly has (XP, achievements,
 /// streak, tags, study sessions, goals), backed up by `KnightlyBackup`.
@@ -324,5 +324,16 @@ final Map<int, void Function(Batch batch)> _migrations = {
   13: (batch) {
     batch.execute('ALTER TABLE maia_move ADD COLUMN ladder TEXT');
     batch.execute('ALTER TABLE maia_game ADD COLUMN version INTEGER');
+  },
+  // The other moves a card takes as right: nearly as good as the best (a tagged move's position
+  // with several good moves).
+  14: (batch) {
+    batch.execute('ALTER TABLE training_card ADD COLUMN alsoRight TEXT');
+    // A weekly review keeps the plan chosen for the next week, and what was done in it.
+    batch.execute('ALTER TABLE weekly_review ADD COLUMN plan TEXT');
+    batch.execute('ALTER TABLE weekly_review ADD COLUMN gamesReviewed INTEGER');
+    batch.execute('ALTER TABLE weekly_review ADD COLUMN cardsDone INTEGER');
+    batch.execute('ALTER TABLE weekly_review ADD COLUMN cardsRight INTEGER');
+    batch.execute('ALTER TABLE weekly_review ADD COLUMN tagged INTEGER');
   },
 };

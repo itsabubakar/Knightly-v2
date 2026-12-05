@@ -22,7 +22,6 @@ import 'package:lichess_mobile/src/view/settings/sound_toggle_button.dart';
 import 'package:lichess_mobile/src/widgets/board.dart';
 import 'package:lichess_mobile/src/widgets/glass_modal.dart';
 import 'package:lichess_mobile/src/widgets/platform.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Plays the levels of a learn stage.
@@ -247,8 +246,7 @@ class const _Apple() extends StatelessWidget {
   Widget build(BuildContext context) {
     return const FittedBox(
       child: Icon(
-        Symbols.star_rounded,
-        fill: 1,
+        Icons.star_rounded,
         size: 48.0,
         color: Color(0xFFFFD43B),
         shadows: [Shadow(color: Color(0xAAD86D00), blurRadius: 4.0, offset: Offset(0, 1))],

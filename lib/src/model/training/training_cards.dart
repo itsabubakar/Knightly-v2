@@ -44,6 +44,10 @@ typedef TrainingCard = ({
   /// The move to find (UCI).
   String answer,
 
+  /// The other moves taken as right (UCI): nearly as good as [answer], in a position with several
+  /// good moves. Empty for a position with one clear answer.
+  IList<String> alsoRight,
+
   /// The moves (UCI) from the start position to [fen], to show how the position came about.
   IList<String> path,
   Side orientation,
@@ -133,6 +137,10 @@ TrainingCard _cardFromRow(Map<String, Object?> row) {
     sourceId: row['sourceId']! as String,
     fen: row['fen']! as String,
     answer: row['answer']! as String,
+    alsoRight: switch (row['alsoRight']) {
+      final String moves when moves.isNotEmpty => moves.split(' ').toIList(),
+      _ => const IListConst([]),
+    },
     path: path.isEmpty ? const IListConst([]) : path.split(' ').toIList(),
     orientation: Side.values.byName(row['orientation']! as String),
     title: row['title']! as String,
@@ -168,6 +176,7 @@ Future<void> saveTrainingCard(
   CardEval? beforeEval,
   CardEval? playedEval,
   CardEval? bestEval,
+  Iterable<String> alsoRight = const [],
 }) async {
   final existing = await db.query(
     'training_card',
@@ -188,6 +197,7 @@ Future<void> saveTrainingCard(
     'beforeEval': encodeCardEval(beforeEval),
     'playedEval': encodeCardEval(playedEval),
     'bestEval': encodeCardEval(bestEval),
+    'alsoRight': alsoRight.join(' '),
   };
   if (existing.isEmpty || existing.first['answer'] != answer) {
     await db.insert('training_card', {

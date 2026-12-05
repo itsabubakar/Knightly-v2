@@ -58,7 +58,6 @@ import 'package:lichess_mobile/src/widgets/platform_context_menu_button.dart';
 import 'package:lichess_mobile/src/widgets/user.dart';
 import 'package:lichess_mobile/src/widgets/variant_app_bar_title.dart';
 import 'package:logging/logging.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -622,13 +621,13 @@ class const _BottomBar({
               BottomBarButton(
                 key: const ValueKey('tag-move'),
                 label: 'Tag move',
-                icon: Symbols.sell,
+                icon: Icons.sell_outlined,
                 iconWidget: hasVerdict
                     ? Stack(
                         clipBehavior: Clip.none,
                         children: [
                           Icon(
-                            Symbols.sell,
+                            Icons.sell_outlined,
                             color: isTagged ? ColorScheme.of(context).primary : null,
                           ),
                           Positioned(

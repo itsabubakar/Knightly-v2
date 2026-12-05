@@ -149,6 +149,9 @@ enum ReminderKind() {
   training,
   streak,
   weekly,
+
+  /// The midweek check-in of the weekly review's plan.
+  checkIn,
 }
 
 /// A notification to show at [at].
@@ -302,5 +305,30 @@ IList<PlannedReminder> planWeeklyReminders(ReminderPrefs prefs, DateTime now) {
           body: "The week's games and mistakes, in four short steps.",
           fullId: null,
         ),
+  ].toIList();
+}
+
+/// The midweek check-in, when the plan of the review done on [since] asks for it: the Wednesday
+/// after it, at 19:00, if it's still to come at [now].
+IList<PlannedReminder> planCheckInReminders({
+  required bool checkIn,
+  required DateTime? since,
+  required DateTime now,
+}) {
+  if (!checkIn || since == null) return const IListConst([]);
+  var day = DateTime(since.year, since.month, since.day + 1, 19);
+  while (day.weekday != DateTime.wednesday) {
+    day = DateTime(day.year, day.month, day.day + 1, 19);
+  }
+  if (!day.isAfter(now) || day.difference(since).inDays >= 7) return const IListConst([]);
+  return [
+    (
+      id: reminderId(ReminderKind.checkIn, DateFormat('yyyy-MM-dd').format(day)),
+      kind: ReminderKind.checkIn,
+      at: day,
+      title: 'Midweek check-in',
+      body: 'Your focus so far this week, and your plan.',
+      fullId: null,
+    ),
   ].toIList();
 }

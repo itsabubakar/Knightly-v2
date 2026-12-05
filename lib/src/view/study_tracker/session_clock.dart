@@ -4,7 +4,6 @@ import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lichess_mobile/src/model/progression/xp_rules.dart';
 import 'package:lichess_mobile/src/model/study_tracker/study_tracker.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A session's time as a clock: "0:08", "12:34", "1:02:03".
@@ -85,7 +84,7 @@ class _SessionClockState() extends ConsumerState<SessionClock> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Symbols.timer, size: 16, color: color),
+          Icon(Icons.timer_outlined, size: 16, color: color),
           const SizedBox(width: 4.0),
           Text(
             formatSessionTime(_elapsed),

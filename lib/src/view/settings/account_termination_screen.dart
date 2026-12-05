@@ -9,7 +9,6 @@ import 'package:lichess_mobile/src/utils/navigation.dart';
 import 'package:lichess_mobile/src/widgets/feedback.dart';
 import 'package:lichess_mobile/src/widgets/platform.dart';
 import 'package:lichess_mobile/src/widgets/platform_alert_dialog.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// How an [AccountTerminationScreen] terminates the account.
@@ -313,7 +312,9 @@ class _AccountTerminationScreenState() extends ConsumerState<AccountTerminationS
                   labelText: context.l10n.password,
                   errorText: _passwordError,
                   suffixIcon: IconButton(
-                    icon: Icon(_obscurePassword ? Symbols.visibility : Symbols.visibility_off),
+                    icon: Icon(
+                      _obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                    ),
                     tooltip: context.l10n.showPassword,
                     onPressed: () {
                       setState(() {

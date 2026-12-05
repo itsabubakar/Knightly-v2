@@ -19,7 +19,6 @@ import 'package:lichess_mobile/src/widgets/feedback.dart';
 import 'package:lichess_mobile/src/widgets/list.dart';
 import 'package:lichess_mobile/src/widgets/platform.dart';
 import 'package:lichess_mobile/src/widgets/user.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -138,7 +137,7 @@ class _AccountMenuScreenState()
                   ListTile(
                     textColor: Theme.of(context).colorScheme.primary,
                     iconColor: Theme.of(context).colorScheme.primary,
-                    leading: const Icon(Symbols.sentiment_satisfied, weight: 600),
+                    leading: const Icon(Icons.sentiment_satisfied_outlined, weight: 600),
                     title: Text(
                       context.l10n.kidModeIsEnabled,
                       style: const TextStyle(fontWeight: FontWeight.w600),

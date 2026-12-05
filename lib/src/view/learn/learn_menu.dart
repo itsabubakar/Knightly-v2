@@ -1,66 +1,108 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lichess_mobile/src/model/analysis/analysis_controller.dart';
+import 'package:lichess_mobile/src/model/common/chess.dart';
+import 'package:lichess_mobile/src/model/study/study_controller.dart';
+import 'package:lichess_mobile/src/styles/lichess_icons.dart';
 import 'package:lichess_mobile/src/styles/styles.dart';
 import 'package:lichess_mobile/src/tab_navigation.dart';
 import 'package:lichess_mobile/src/utils/l10n_context.dart';
+import 'package:lichess_mobile/src/view/analysis/analysis_screen.dart';
 import 'package:lichess_mobile/src/view/coordinate_training/coordinate_training_screen.dart';
 import 'package:lichess_mobile/src/view/learn/learn_screen.dart';
 import 'package:lichess_mobile/src/view/practice/practice_screen.dart';
 import 'package:lichess_mobile/src/view/study/study_bookmarks_view.dart';
 import 'package:lichess_mobile/src/view/study/study_list_screen.dart';
+import 'package:lichess_mobile/src/view/study/study_screen.dart';
 import 'package:lichess_mobile/src/view/study_tracker/study_tracker_screen.dart';
 import 'package:lichess_mobile/src/widgets/list.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The learning section of the Train tab: chess basics, practice, coordinates and studies.
-class const LearnMenu({super.key}) extends StatelessWidget {
+/// The learning section of the Train tab: studies, the analysis board, the study timer, practice,
+/// coordinates and chess basics.
+///
+/// Study opens the study last opened, where it was left; All studies opens the list.
+class const LearnMenu({super.key}) extends ConsumerWidget {
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lastStudy = ref.watch(lastStudyProvider);
     final chevron = Theme.of(context).platform == TargetPlatform.iOS
         ? const CupertinoListTileChevron()
         : null;
+    void openList() => Navigator.of(context).pushHidingTabBar(StudyListScreen.buildRoute());
     return ListTileTheme.merge(
       iconColor: Theme.of(context).colorScheme.primary,
-      // No header: section headers are buttons, too small a tap target without an action.
       child: ListSection(
         hasLeading: true,
+        header: const Text('Learn'),
         children: [
           ListTile(
-            leading: const Icon(Symbols.timer),
+            key: const ValueKey('learn-study'),
+            leading: const Icon(Icons.local_library_outlined),
+            trailing: chevron,
+            title: Text(context.l10n.studyMenu, style: Styles.callout),
+            subtitle: lastStudy == null
+                ? null
+                : Text('Continue: ${lastStudy.name}', maxLines: 1, overflow: TextOverflow.ellipsis),
+            onTap: lastStudy == null
+                ? openList
+                : () => Navigator.of(context).pushHidingTabBar(
+                    StudyScreen.buildRoute((id: lastStudy.id, initialChapter: null)),
+                  ),
+          ),
+          if (lastStudy != null)
+            ListTile(
+              key: const ValueKey('learn-all-studies'),
+              leading: const Icon(Icons.list),
+              trailing: chevron,
+              title: const Text('All studies', style: Styles.callout),
+              onTap: openList,
+            ),
+          ListTile(
+            leading: const Icon(Icons.bookmark_border),
+            trailing: chevron,
+            title: const Text('Bookmarked studies', style: Styles.callout),
+            onTap: () => Navigator.of(context).push(BookmarkedStudiesScreen.buildRoute()),
+          ),
+          // A shortcut: its main home is the Profile tab's tools. Its time counts as analysis.
+          ListTile(
+            key: const ValueKey('learn-analysis-board'),
+            leading: const Icon(Icons.biotech),
+            trailing: chevron,
+            title: const Text('Analysis board', style: Styles.callout),
+            subtitle: const Text('Time counts as analysis'),
+            onTap: () => Navigator.of(context).pushHidingTabBar(
+              AnalysisScreen.buildRoute(
+                const AnalysisOptions.standalone(variant: Variant.standard),
+              ),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.timer_outlined),
             trailing: chevron,
             title: const Text('Study timer', style: Styles.callout),
+            subtitle: const Text('Log a session'),
             onTap: () => Navigator.of(context).push(StudyTrackerScreen.buildRoute()),
           ),
           ListTile(
-            leading: const Icon(Symbols.chess_pawn),
-            trailing: chevron,
-            title: Text(context.l10n.chessBasics, style: Styles.callout),
-            onTap: () => Navigator.of(context).push(LearnScreen.buildRoute()),
-          ),
-          ListTile(
-            leading: const Icon(Symbols.exercise),
+            leading: const Icon(Icons.fitness_center),
             trailing: chevron,
             title: Text(context.l10n.practice, style: Styles.callout),
+            subtitle: const Text('Checkmates and endgames against the computer'),
             onTap: () => Navigator.of(context).push(PracticeScreen.buildRoute()),
           ),
           ListTile(
-            leading: const Icon(Symbols.where_to_vote),
+            leading: const Icon(Icons.where_to_vote_outlined),
             trailing: chevron,
             title: Text(context.l10n.coordinatesCoordinateTraining, style: Styles.callout),
             onTap: () =>
                 Navigator.of(context).pushHidingTabBar(CoordinateTrainingScreen.buildRoute()),
           ),
           ListTile(
-            leading: const Icon(Symbols.local_library),
+            leading: const Icon(LichessIcons.chess_pawn),
             trailing: chevron,
-            title: Text(context.l10n.studyMenu, style: Styles.callout),
-            onTap: () => Navigator.of(context).pushHidingTabBar(StudyListScreen.buildRoute()),
-          ),
-          ListTile(
-            leading: const Icon(Symbols.bookmark),
-            trailing: chevron,
-            title: const Text('Bookmarked studies', style: Styles.callout),
-            onTap: () => Navigator.of(context).push(BookmarkedStudiesScreen.buildRoute()),
+            title: Text(context.l10n.chessBasics, style: Styles.callout),
+            onTap: () => Navigator.of(context).push(LearnScreen.buildRoute()),
           ),
         ],
       ),

@@ -22,6 +22,16 @@ class OngoingGamesNotifier() extends AsyncNotifier<IList<OngoingGame>> {
     );
   }
 
+  /// Sets whose turn it is in the game [id], as its game screen knows it: the list from lichess is
+  /// cached, and doesn't see the moves played since (the Board API screen sends no update).
+  void setMyTurn(GameId id, {required bool isMyTurn}) {
+    final games = state.value;
+    if (games == null) return;
+    final index = games.indexWhere((g) => g.id == id);
+    if (index == -1 || games[index].isMyTurn == isMyTurn) return;
+    state = AsyncData(games.replace(index, games[index].copyWith(isMyTurn: isMyTurn)));
+  }
+
   /// Update the game with the given `id` with the new `game` data.
   ///
   /// If the game is not playable anymore, it will be removed from the list.

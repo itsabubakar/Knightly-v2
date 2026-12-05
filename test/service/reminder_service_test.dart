@@ -4,6 +4,7 @@ import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lichess_mobile/l10n/l10n.dart';
 import 'package:lichess_mobile/src/model/common/id.dart';
+import 'package:lichess_mobile/src/model/notifications/notifications.dart';
 import 'package:lichess_mobile/src/model/notifications/reminders.dart';
 import 'package:lichess_mobile/src/service/reminder_service.dart';
 import 'package:material_ui/material_ui.dart';
@@ -67,5 +68,23 @@ void main() {
     expect(await display.getActiveNotifications(), hasLength(1));
     await scheduler.clearShownDeadlines({});
     expect(await display.getActiveNotifications(), isEmpty);
+  });
+
+  test("a tapped weekly reminder is recognised from its payload, other notifications aren't", () {
+    LocalNotification parsed(LocalNotification n) =>
+        LocalNotification.fromJson(jsonDecode(jsonEncode(n.payload)) as Map<String, dynamic>);
+    expect(
+      ReminderService.tappedKindOf(
+        parsed(const KnightlyReminderNotification(7, 'weekly', 'Weekly review', 'Ready')),
+      ),
+      ReminderKind.weekly,
+    );
+    expect(
+      ReminderService.tappedKindOf(
+        parsed(const KnightlyReminderNotification(8, 'training', 'Training', 'Today')),
+      ),
+      ReminderKind.training,
+    );
+    expect(ReminderService.tappedKindOf(const AnnounceNotification('Restart')), isNull);
   });
 }

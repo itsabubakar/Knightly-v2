@@ -17,7 +17,6 @@ import 'package:lichess_mobile/src/view/review/tag_list_screen.dart';
 import 'package:lichess_mobile/src/widgets/adaptive_bottom_sheet.dart';
 import 'package:lichess_mobile/src/widgets/feedback.dart';
 import 'package:lichess_mobile/src/widgets/platform_tab_bar.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The [ReviewedGameInfo] of [game], seen from [mySide].
@@ -310,7 +309,7 @@ class _TagMoveSheetState() extends ConsumerState<TagMoveSheet> with SingleTicker
                           dimension: 18,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Symbols.memory),
+                      : const Icon(Icons.memory),
                   label: Text(_checking ? 'Checking…' : 'Check with engine'),
                   onPressed: _checking ? null : _checkWithEngine,
                 ),
@@ -367,7 +366,7 @@ class _TagMoveSheetState() extends ConsumerState<TagMoveSheet> with SingleTicker
                 ),
                 const Spacer(),
                 TextButton.icon(
-                  icon: const Icon(Symbols.edit),
+                  icon: const Icon(Icons.edit_outlined),
                   label: const Text('Edit tags'),
                   onPressed: () => Navigator.of(context).push(TagListScreen.buildRoute()),
                 ),
@@ -477,7 +476,7 @@ class const ReviewGamePanel({
         Align(
           alignment: Alignment.centerRight,
           child: TextButton.icon(
-            icon: const Icon(Symbols.edit),
+            icon: const Icon(Icons.edit_outlined),
             label: const Text('Edit tags'),
             onPressed: () => Navigator.of(context).push(TagListScreen.buildRoute()),
           ),
@@ -503,7 +502,7 @@ class const _Suggestion({required final String text, final bool isMistake = true
         ),
         child: Row(
           children: [
-            Icon(isMistake ? Symbols.lightbulb : Symbols.check_circle, color: color),
+            Icon(isMistake ? Icons.lightbulb_outline : Icons.check_circle, color: color),
             const SizedBox(width: 8.0),
             Expanded(child: Text(text)),
           ],

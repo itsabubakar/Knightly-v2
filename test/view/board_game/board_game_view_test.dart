@@ -1,14 +1,19 @@
 import 'dart:convert';
 
+import 'package:chessground/chessground.dart';
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lichess_mobile/src/db/knightly_database.dart';
 import 'package:lichess_mobile/src/model/account/account_preferences.dart';
 import 'package:lichess_mobile/src/model/account/account_repository.dart';
+import 'package:lichess_mobile/src/model/account/ongoing_games_notifier.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_controller.dart';
 import 'package:lichess_mobile/src/model/board_api/board_api.dart';
 import 'package:lichess_mobile/src/model/board_api/game_notes.dart';
 import 'package:lichess_mobile/src/model/common/id.dart';
+import 'package:lichess_mobile/src/model/review/weekly_review.dart';
 import 'package:lichess_mobile/src/model/settings/board_preferences.dart';
 import 'package:lichess_mobile/src/network/http.dart';
 import 'package:lichess_mobile/src/service/sound_service.dart';
@@ -277,6 +282,71 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.byKey(const ValueKey('dock-confirm-move')), findsNothing);
     expect(api.posts.map((p) => p.$1), contains('/api/board/game/abcdefgh/move/g1f3'));
+    await closeGame(tester);
+  });
+
+  testWidgets('the board stays in place when the move confirmation appears and goes', (
+    tester,
+  ) async {
+    await openGame(
+      tester,
+      gameFull: gameFullJson(
+        moves: 'e2e4 e7e5',
+        daysPerTurn: 3,
+        wtime: const Duration(days: 2).inMilliseconds,
+        btime: const Duration(days: 3).inMilliseconds,
+      ),
+      defaultPreferences: {
+        'knightly.accountPrefOverrides': jsonEncode({
+          'submitMove': SubmitMove([SubmitMoveChoice.correspondence]).value,
+        }),
+      },
+    );
+    final before = tester.getRect(find.byType(Chessboard));
+
+    await playMove(tester, 'g1', 'f3');
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const ValueKey('dock-confirm-move')), findsOneWidget);
+    expect(tester.getRect(find.byType(Chessboard)), before);
+
+    await tester.tap(find.byKey(const ValueKey('confirm-move')));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const ValueKey('dock-confirm-move')), findsNothing);
+    expect(tester.getRect(find.byType(Chessboard)), before);
+    await closeGame(tester);
+  });
+
+  testWidgets("the week's rule shows when the game starts, until the user's first move", (
+    tester,
+  ) async {
+    // The screen's wake lock answers (the test runs in real time below, where it's called).
+    tester.binding.defaultBinaryMessenger.setMockMessageHandler(
+      'dev.flutter.pigeon.wakelock_plus_platform_interface.WakelockPlusApi.toggle',
+      (_) async => const StandardMessageCodec().encodeMessage(<Object?>[]),
+    );
+    await openGame(tester, gameFull: gameFullJson());
+    final container = ProviderScope.containerOf(tester.element(find.byType(GameScreen)));
+    await tester.runAsync(() async {
+      final db = await container.read(knightlyDatabaseProvider.future);
+      await db.insert('weekly_review', {
+        'weekKey': '2026-11-28',
+        'userId': 'testuser',
+        'focusTag': 'hanging_piece',
+        'rule': 'Check every capture',
+        'doneAt': 0,
+      });
+    });
+    container.invalidate(currentFocusProvider);
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.byKey(const ValueKey('dock-rule')), findsOneWidget);
+    expect(find.text('Check every capture'), findsOneWidget);
+
+    api.gameLines.add(gameStateJson(moves: 'e2e4'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const ValueKey('dock-rule')), findsNothing);
     await closeGame(tester);
   });
 
@@ -764,6 +834,42 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Next game: your turn'), findsOneWidget);
+    await closeGame(tester);
+  });
+
+  testWidgets('correspondence: the list of games learns the turn, so Next game skips this one', (
+    tester,
+  ) async {
+    Map<String, Object> game(String id, {required bool myTurn}) => {
+      'gameId': id,
+      'fullId': '${id}abcd',
+      'color': 'white',
+      'fen': 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+      'perf': 'correspondence',
+      'speed': 'correspondence',
+      'variant': {'key': 'standard', 'name': 'Standard'},
+      'opponent': {'id': 'friend', 'username': 'friend'},
+      'isMyTurn': myTurn,
+    };
+    // lichess's list still says it's the user's turn in this game.
+    api.getResponses['/api/account/playing'] = {
+      'nowPlaying': [game('abcdefgh', myTurn: true), game('zzzzzzzz', myTurn: true)],
+    };
+    await openGame(
+      tester,
+      gameFull: gameFullJson(
+        moves: 'e2e4',
+        daysPerTurn: 3,
+        wtime: const Duration(days: 2).inMilliseconds,
+        btime: const Duration(days: 3).inMilliseconds,
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final container = ProviderScope.containerOf(tester.element(find.byType(GameScreen)));
+    final games = container.read(ongoingGamesProvider).value!;
+    expect(games.firstWhere((g) => g.id.value == 'abcdefgh').isMyTurn, isFalse);
+    expect(games.firstWhere((g) => g.id.value == 'zzzzzzzz').isMyTurn, isTrue);
     await closeGame(tester);
   });
 

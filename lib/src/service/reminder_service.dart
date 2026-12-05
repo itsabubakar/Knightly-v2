@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lichess_mobile/l10n/l10n.dart';
@@ -13,8 +14,12 @@ import 'package:lichess_mobile/src/model/daily_training/daily_training.dart';
 import 'package:lichess_mobile/src/model/notifications/notifications.dart';
 import 'package:lichess_mobile/src/model/notifications/reminders.dart';
 import 'package:lichess_mobile/src/model/progression/progression.dart';
+import 'package:lichess_mobile/src/model/review/weekly_review.dart';
 import 'package:lichess_mobile/src/service/background_check.dart';
 import 'package:lichess_mobile/src/service/notification_service.dart';
+import 'package:lichess_mobile/src/tab_navigation.dart';
+import 'package:lichess_mobile/src/view/review/check_in_screen.dart';
+import 'package:lichess_mobile/src/view/review/weekly_review_screen.dart';
 import 'package:logging/logging.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:workmanager/workmanager.dart';
@@ -114,9 +119,17 @@ final reminderServiceProvider = Provider<ReminderService>((Ref ref) {
 
 /// Plans Knightly's reminders while the app runs: the correspondence deadlines each time the
 /// ongoing games are known (when the app opens, and as games are played), the daily training and
-/// streak reminders each time today's training changes. Also starts or stops the background check.
+/// streak reminders each time today's training changes. Also starts or stops the background check,
+/// and opens the weekly review when its reminder is tapped.
 class ReminderService(final Ref _ref) {
   final List<ProviderSubscription<Object?>> _subscriptions = [];
+  StreamSubscription<ParsedLocalNotification>? _tapSubscription;
+
+  /// The kind of Knightly reminder [notification] is; null for any other notification.
+  static ReminderKind? tappedKindOf(LocalNotification notification) =>
+      notification is KnightlyReminderNotification
+      ? ReminderKind.values.asNameMap()[notification.kind]
+      : null;
 
   ReminderScheduler get _scheduler => ReminderScheduler(
     _ref.read(notificationDisplayProvider),
@@ -131,6 +144,8 @@ class ReminderService(final Ref _ref) {
       }, fireImmediately: true),
       _ref.listen(dailyTrainingProvider, (_, _) => unawaited(_planDaily())),
       _ref.listen(progressionProvider, (_, _) => unawaited(_planDaily())),
+      // The midweek check-in follows the plan of the last weekly review.
+      _ref.listen(currentFocusProvider, (_, _) => unawaited(_planDaily())),
       _ref.listen(reminderPrefsProvider, (_, _) {
         final games = _ref.read(ongoingGamesProvider).value;
         if (games != null) unawaited(_planDeadlines(games));
@@ -141,11 +156,52 @@ class ReminderService(final Ref _ref) {
     ]);
     unawaited(_planDaily());
     unawaited(_updateBackgroundCheck());
+    // A reminder tapped while the app runs, or the one that opened it.
+    _tapSubscription = NotificationService.responseStream.listen((data) {
+      final (_, notification) = data;
+      unawaited(_openTapped(notification));
+    });
+    unawaited(_openFromLaunch());
   }
 
   void dispose() {
     for (final subscription in _subscriptions) {
       subscription.close();
+    }
+    _tapSubscription?.cancel();
+  }
+
+  /// Opens the weekly review if the app was opened by tapping its reminder.
+  Future<void> _openFromLaunch() async {
+    try {
+      final details = await _ref
+          .read(notificationDisplayProvider)
+          .getNotificationAppLaunchDetails();
+      final payload = details?.notificationResponse?.payload;
+      if (details?.didNotificationLaunchApp != true || payload == null) return;
+      final notification = LocalNotification.fromJson(jsonDecode(payload) as Map<String, dynamic>);
+      await _openTapped(notification);
+    } catch (e) {
+      // No launch details on this platform, or not a notification of the app's.
+    }
+  }
+
+  /// Opens what a tapped reminder is about: the weekly review, or the midweek check-in.
+  Future<void> _openTapped(LocalNotification notification) async {
+    final route = switch (tappedKindOf(notification)) {
+      ReminderKind.weekly => WeeklyReviewScreen.buildRoute,
+      ReminderKind.checkIn => CheckInScreen.buildRoute,
+      _ => null,
+    };
+    if (route == null) return;
+    // Once the app's navigator is there: it may still be starting.
+    for (var i = 0; i < 20; i++) {
+      final context = _ref.read(currentNavigatorKeyProvider).currentContext;
+      if (context != null && context.mounted) {
+        Navigator.of(context, rootNavigator: true).push(route());
+        return;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 250));
     }
   }
 
@@ -181,11 +237,18 @@ class ReminderService(final Ref _ref) {
                 todayCounts: progression?.playedToday ?? false,
               ),
               ...planWeeklyReminders(prefs, now),
+              if (_ref.read(currentFocusProvider).value case final focus?)
+                ...planCheckInReminders(
+                  checkIn: focus.plan?.checkIn ?? false,
+                  since: focus.since,
+                  now: now,
+                ),
             ].toIList();
       await _scheduler.replace({
         ReminderKind.training,
         ReminderKind.streak,
         ReminderKind.weekly,
+        ReminderKind.checkIn,
       }, planned);
     } catch (e, st) {
       _logger.warning('Could not plan the daily reminders', e, st);

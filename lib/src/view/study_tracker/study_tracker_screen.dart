@@ -11,7 +11,6 @@ import 'package:lichess_mobile/src/view/study/study_screen.dart';
 import 'package:lichess_mobile/src/widgets/list.dart';
 import 'package:lichess_mobile/src/widgets/platform.dart';
 import 'package:lichess_mobile/src/widgets/platform_alert_dialog.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The countdown lengths offered.
@@ -91,7 +90,7 @@ class _StudyTrackerScreenState() extends ConsumerState<StudyTrackerScreen> {
                     ),
                     if (timer.study case final study?)
                       TextButton.icon(
-                        icon: const Icon(Symbols.menu_book, size: 18),
+                        icon: const Icon(Icons.menu_book_outlined, size: 18),
                         label: Text(study.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                         onPressed: () => Navigator.of(context).pushHidingTabBar(
                           StudyScreen.buildRoute((id: study.id, initialChapter: null)),
@@ -109,7 +108,7 @@ class _StudyTrackerScreenState() extends ConsumerState<StudyTrackerScreen> {
                       children: [
                         Expanded(
                           child: OutlinedButton.icon(
-                            icon: Icon(timer.isPaused ? Symbols.play_arrow : Symbols.pause),
+                            icon: Icon(timer.isPaused ? Icons.play_arrow : Icons.pause),
                             label: Text(timer.isPaused ? 'Resume' : 'Pause'),
                             onPressed: () => timer.isPaused
                                 ? ref.read(studyTimerProvider.notifier).resume()
@@ -119,7 +118,7 @@ class _StudyTrackerScreenState() extends ConsumerState<StudyTrackerScreen> {
                         const SizedBox(width: 8.0),
                         Expanded(
                           child: FilledButton.icon(
-                            icon: const Icon(Symbols.stop),
+                            icon: const Icon(Icons.stop),
                             label: const Text('Stop & save'),
                             onPressed: () => ref.read(studyTimerProvider.notifier).stop(),
                           ),
@@ -148,7 +147,7 @@ class _StudyTrackerScreenState() extends ConsumerState<StudyTrackerScreen> {
             ),
           const SizedBox(height: 16.0),
           OutlinedButton.icon(
-            icon: const Icon(Symbols.edit_calendar),
+            icon: const Icon(Icons.edit_calendar_outlined),
             label: const Text('Log a past session'),
             onPressed: () => _logSession(context),
           ),
@@ -174,7 +173,7 @@ class _StudyTrackerScreenState() extends ConsumerState<StudyTrackerScreen> {
                     ),
                     trailing: IconButton(
                       tooltip: 'Delete session',
-                      icon: const Icon(Symbols.delete),
+                      icon: const Icon(Icons.delete_outline),
                       onPressed: () => ref.read(studySessionsProvider.notifier).delete(session.id),
                     ),
                   ),
@@ -226,7 +225,7 @@ class _StudyTrackerScreenState() extends ConsumerState<StudyTrackerScreen> {
                   onChanged: (value) => setDialogState(() => minutes = value.round()),
                 ),
                 TextButton.icon(
-                  icon: const Icon(Symbols.calendar_today),
+                  icon: const Icon(Icons.calendar_today_outlined),
                   label: Text(DateFormat.yMMMd().format(date)),
                   onPressed: () async {
                     final picked = await showDatePicker(

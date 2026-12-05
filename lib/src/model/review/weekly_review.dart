@@ -15,6 +15,7 @@ import 'package:lichess_mobile/src/model/progression/xp_rules.dart';
 import 'package:lichess_mobile/src/model/review/game_review.dart';
 import 'package:lichess_mobile/src/model/review/game_tags.dart';
 import 'package:lichess_mobile/src/model/review/insights.dart';
+import 'package:lichess_mobile/src/model/review/weekly_plan.dart';
 import 'package:lichess_mobile/src/model/training/training_cards.dart';
 import 'package:logging/logging.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -42,7 +43,7 @@ enum RuleKept(final String label) {
   rarely('Rarely'),
 }
 
-/// A weekly review the user finished: what they chose for the next week.
+/// A weekly review the user finished: what they chose for the next week, and what they did in it.
 typedef WeeklyReviewRecord = ({
   String weekKey,
   String? focusTag,
@@ -51,6 +52,15 @@ typedef WeeklyReviewRecord = ({
   /// How well they kept the rule of the week before.
   RuleKept? ruleKept,
   DateTime doneAt,
+
+  /// The practice planned for the next week; null for a review finished before plans.
+  WeeklyPlan? plan,
+
+  /// The games reviewed, the positions redone (and right the first time), the moves tagged.
+  int gamesReviewed,
+  int cardsDone,
+  int cardsRight,
+  int tagged,
 });
 
 /// A game of the week.
@@ -64,11 +74,29 @@ typedef WeekGame = ({
   /// The mistakes the analysis flagged in it (its mistake cards).
   int flagged,
 
-  /// Whether the user reviewed it (tagged or judged).
+  /// Whether the user reviewed it: went through it to the end, tagged or judged it.
   bool reviewed,
 });
 
-/// A mistake tag as a focus for the next week: this week's moves against the 4 weeks before.
+/// Why [game] is worth reviewing, in a few words: "Lost · 3 flagged moves", "Won, but 2 flagged
+/// moves".
+String weekGameReason(WeekGame game) {
+  final flagged = game.flagged == 0
+      ? null
+      : '${game.flagged} flagged ${game.flagged == 1 ? 'move' : 'moves'}';
+  return switch (game.result) {
+    GameResult.loss => flagged == null ? 'Lost' : 'Lost · $flagged',
+    GameResult.draw => flagged == null ? 'Drawn' : 'Drawn · $flagged',
+    GameResult.win => flagged == null ? 'Won' : 'Won, but $flagged',
+    null => flagged ?? 'Still going',
+  };
+}
+
+/// A tag's latest case in a week: the game and move, to open it.
+typedef FocusCase = ({GameId gameId, int ply, String san, String opponent, DateTime playedAt});
+
+/// A tag as a focus for the next week (or a good habit): this week's moves against the 4 weeks
+/// before, and the game phase most of this week's were in.
 typedef FocusOption = ({String tagId, int thisWeek, double usual, GamePhase? phase});
 
 /// The week of a weekly review, and what it's made of.
@@ -98,6 +126,21 @@ class const WeeklyReviewData({
 
   /// The focus of the week before: its moves this week and the week before.
   required final ({int thisWeek, int weekBefore})? focusCounts,
+
+  /// The good tags (good moves, good plans) with their moves this week and usually.
+  final IList<FocusOption> goodOptions = const IListConst([]),
+
+  /// The focus of the week before: its moves in each of the last 8 weeks (this one last), its
+  /// weekly average over the 4 weeks before this one, and its latest case this week.
+  final IList<int> focusSeries = const IListConst([]),
+  final double? focusUsual,
+  final FocusCase? focusCase,
+
+  /// How the plan chosen in the last review went this week.
+  final PlanProgress? planProgress,
+
+  /// The days with a game this week.
+  final int activeDays = 0,
 }) {
   /// The games to review: up to [kWeeklyGamesToReview], the most worth it first.
   IList<WeekGame> get toReview => games.take(kWeeklyGamesToReview).toIList();
@@ -112,17 +155,18 @@ String weekKeyOf(DateTime readyAt) => DateFormat('yyyy-MM-dd').format(readyAt);
 InsightsRange weekWindow(DateTime readyAt) =>
     (from: readyAt.subtract(const Duration(days: 7)), to: readyAt);
 
-/// The order of the games to review: losses first, then draws, then wins, each the most flagged
-/// first.
+/// The order of the games to review: losses with flagged moves first, then the other games with
+/// flagged moves (a win can have been thrown away and won back), then the other losses, then the
+/// rest; the most flagged first in each.
 int compareWeekGames(WeekGame a, WeekGame b) {
-  int rank(GameResult? result) => switch (result) {
-    GameResult.loss => 0,
-    GameResult.draw => 1,
-    GameResult.win => 2,
-    null => 3,
+  int rank(WeekGame g) => switch ((g.result, g.flagged > 0)) {
+    (GameResult.loss, true) => 0,
+    (_, true) => 1,
+    (GameResult.loss, false) => 2,
+    _ => 3,
   };
-  final byResult = rank(a.result).compareTo(rank(b.result));
-  return byResult != 0 ? byResult : b.flagged.compareTo(a.flagged);
+  final byRank = rank(a).compareTo(rank(b));
+  return byRank != 0 ? byRank : b.flagged.compareTo(a.flagged);
 }
 
 /// The mistake tags of [games] as focus options for the week [window]: their moves this week
@@ -131,6 +175,7 @@ IList<FocusOption> focusOptionsOf(
   Iterable<ReviewedGame> games,
   InsightsRange window, {
   required TagKind? Function(String tagId) kindOf,
+  TagKind kind = TagKind.mistake,
 }) {
   bool inRange(DateTime date, InsightsRange r) => !date.isBefore(r.from) && date.isBefore(r.to);
   final before = (from: window.from.subtract(const Duration(days: 28)), to: window.from);
@@ -138,7 +183,7 @@ IList<FocusOption> focusOptionsOf(
     for (final game in games)
       if (inRange(game.info.playedAt, window) || inRange(game.info.playedAt, before))
         for (final tag in game.tags)
-          if (kindOf(tag.tagId) == TagKind.mistake) tag.tagId,
+          if (kindOf(tag.tagId) == kind) tag.tagId,
   };
   List<MoveTag> movesIn(String tagId, InsightsRange r) => [
     for (final game in games)
@@ -176,7 +221,55 @@ WeeklyReviewRecord _recordOf(Map<String, Object?> row) => (
     _ => null,
   },
   doneAt: DateTime.fromMillisecondsSinceEpoch(row['doneAt']! as int),
+  plan: decodeWeeklyPlan(row['plan']),
+  gamesReviewed: row['gamesReviewed'] as int? ?? 0,
+  cardsDone: row['cardsDone'] as int? ?? 0,
+  cardsRight: row['cardsRight'] as int? ?? 0,
+  tagged: row['tagged'] as int? ?? 0,
 );
+
+/// The moves of [tagId] tagged in [range].
+List<({ReviewedGame game, MoveTag tag})> _casesIn(
+  Iterable<ReviewedGame> games,
+  String tagId,
+  InsightsRange range,
+) => [
+  for (final g in games)
+    if (!g.info.playedAt.isBefore(range.from) && g.info.playedAt.isBefore(range.to))
+      for (final tag in g.tags)
+        if (tag.tagId == tagId) (game: g, tag: tag),
+];
+
+/// How the [plan] went in [window]: the puzzles solved, and the days with positions redone.
+Future<PlanProgress> planProgressOf(
+  Database db,
+  UserId userId,
+  WeeklyPlan plan,
+  InsightsRange window,
+) async {
+  final rows = await db.query(
+    'xp_event',
+    columns: ['source', 'createdAt'],
+    where: "userId = ? AND source IN ('puzzle', 'training') AND createdAt >= ? AND createdAt < ?",
+    whereArgs: [userId.value, window.from.millisecondsSinceEpoch, window.to.millisecondsSinceEpoch],
+  );
+  final days = <String>{};
+  var puzzles = 0;
+  for (final row in rows) {
+    if (row['source'] == 'puzzle') {
+      puzzles++;
+    } else {
+      final at = DateTime.fromMillisecondsSinceEpoch(row['createdAt']! as int);
+      days.add('${at.year}-${at.month}-${at.day}');
+    }
+  }
+  return (
+    puzzles: puzzles,
+    puzzleTarget: plan.puzzlesPerDay == null ? null : plan.puzzlesPerDay! * 7,
+    redoDone: days.length.clamp(0, plan.redoDays.length),
+    redoPlanned: plan.redoDays.length,
+  );
+}
 
 /// The weekly review of the week ready at the last review time (from the reminder settings), for
 /// the signed in user; null when signed out.
@@ -241,7 +334,17 @@ final weeklyReviewProvider = FutureProvider.autoDispose<WeeklyReviewData?>((Ref 
     userId,
     kind: TrainingKind.mistake,
   )).where((card) => gameIds.contains(card.sourceId)).toList();
-  final reviewedIds = {for (final g in reviewed) g.info.gameId.value};
+  final reviewedIds = {
+    for (final g in reviewed) g.info.gameId.value,
+    // Gone through to the end on the analysis board.
+    for (final row in await db.query(
+      'xp_event',
+      columns: ['id'],
+      where: "userId = ? AND id LIKE 'review:%'",
+      whereArgs: [userId.value],
+    ))
+      (row['id']! as String).substring('review:'.length),
+  };
   final taggedMoves = {
     for (final g in reviewed)
       for (final tag in g.tags) '${g.info.gameId.value}:${tag.ply}',
@@ -261,16 +364,39 @@ final weeklyReviewProvider = FutureProvider.autoDispose<WeeklyReviewData?>((Ref 
 
   TagKind? kindOf(String id) => tagList.byId(id)?.kind;
   final focusOptions = focusOptionsOf(reviewed, window, kindOf: kindOf);
+  final goodOptions = focusOptionsOf(reviewed, window, kindOf: kindOf, kind: TagKind.good);
   ({int thisWeek, int weekBefore})? focusCounts;
+  IList<int> focusSeries = const IListConst([]);
+  double? focusUsual;
+  FocusCase? focusCase;
   if (previous?.focusTag case final focus?) {
-    int count(InsightsRange r) => [
-      for (final g in reviewed)
-        if (!g.info.playedAt.isBefore(r.from) && g.info.playedAt.isBefore(r.to))
-          for (final tag in g.tags)
-            if (tag.tagId == focus) tag,
-    ].length;
+    int count(InsightsRange r) => _casesIn(reviewed, focus, r).length;
     focusCounts = (thisWeek: count(window), weekBefore: count(previousRange(window)));
+    InsightsRange weeksBack(int n) => (
+      from: window.from.subtract(Duration(days: 7 * n)),
+      to: window.to.subtract(Duration(days: 7 * n)),
+    );
+    focusSeries = [for (var n = 7; n >= 0; n--) count(weeksBack(n))].toIList();
+    focusUsual = [for (var n = 1; n <= 4; n++) count(weeksBack(n))].reduce((a, b) => a + b) / 4;
+    final cases = _casesIn(reviewed, focus, window)
+      ..sort((a, b) => b.game.info.playedAt.compareTo(a.game.info.playedAt));
+    if (cases.firstOrNull case (:final game, :final tag)?) {
+      focusCase = (
+        gameId: game.info.gameId,
+        ply: tag.ply,
+        san: tag.san,
+        opponent: game.info.opponent,
+        playedAt: game.info.playedAt,
+      );
+    }
   }
+  final previousPlan = previous?.plan;
+  final planProgress = previousPlan == null
+      ? null
+      : await planProgressOf(db, userId, previousPlan, window);
+  final activeDays = {
+    for (final g in lichessGames) '${g.playedAt.year}-${g.playedAt.month}-${g.playedAt.day}',
+  }.length;
 
   return WeeklyReviewData(
     weekKey: key,
@@ -285,15 +411,21 @@ final weeklyReviewProvider = FutureProvider.autoDispose<WeeklyReviewData?>((Ref 
     }).length,
     focusOptions: focusOptions,
     focusCounts: focusCounts,
+    goodOptions: goodOptions,
+    focusSeries: focusSeries,
+    focusUsual: focusUsual,
+    focusCase: focusCase,
+    planProgress: planProgress,
+    activeDays: activeDays,
   );
 }, name: 'WeeklyReviewProvider');
 
-/// The user's current focus and rule: those of their last weekly review.
-final currentFocusProvider = FutureProvider.autoDispose<({String? focusTag, String? rule})>((
-  Ref ref,
-) async {
+/// The user's current focus, rule and plan: those of their last weekly review.
+typedef CurrentFocus = ({String? focusTag, String? rule, WeeklyPlan? plan, DateTime? since});
+
+final currentFocusProvider = FutureProvider.autoDispose<CurrentFocus>((Ref ref) async {
   final authUser = ref.watch(authControllerProvider);
-  if (authUser == null) return (focusTag: null, rule: null);
+  if (authUser == null) return (focusTag: null, rule: null, plan: null, since: null);
   final db = await ref.watch(knightlyDatabaseProvider.future);
   final rows = await db.query(
     'weekly_review',
@@ -302,10 +434,143 @@ final currentFocusProvider = FutureProvider.autoDispose<({String? focusTag, Stri
     orderBy: 'weekKey DESC',
     limit: 1,
   );
-  return rows.isEmpty
-      ? (focusTag: null, rule: null)
-      : (focusTag: rows.first['focusTag'] as String?, rule: rows.first['rule'] as String?);
+  if (rows.isEmpty) return (focusTag: null, rule: null, plan: null, since: null);
+  final record = _recordOf(rows.first);
+  return (
+    focusTag: record.focusTag,
+    rule: record.rule,
+    plan: record.plan,
+    since: DateTime.parse(record.weekKey),
+  );
 }, name: 'CurrentFocusProvider');
+
+/// How many weeks in a row the user finished their review, up to the latest of [past] (the latest
+/// first).
+int weeksInARow(IList<WeeklyReviewRecord> past) {
+  if (past.isEmpty) return 0;
+  var count = 1;
+  for (var i = 1; i < past.length; i++) {
+    final gap = DateTime.parse(past[i - 1].weekKey).difference(DateTime.parse(past[i].weekKey));
+    if (gap.inDays > 8) break;
+    count++;
+  }
+  return count;
+}
+
+/// The weekly reviews the user finished, the latest first.
+final pastReviewsProvider = FutureProvider.autoDispose<IList<WeeklyReviewRecord>>((Ref ref) async {
+  final authUser = ref.watch(authControllerProvider);
+  if (authUser == null) return const IListConst([]);
+  final db = await ref.watch(knightlyDatabaseProvider.future);
+  final rows = await db.query(
+    'weekly_review',
+    where: 'userId = ?',
+    whereArgs: [authUser.user.id.value],
+    orderBy: 'weekKey DESC',
+  );
+  return rows.map(_recordOf).toIList();
+}, name: 'PastReviewsProvider');
+
+/// Today's part of the week's plan: the focus's puzzles solved today against the plan's, and on a
+/// redo day, the focus's positions (their cards) and whether a session was done today.
+typedef PlanToday = ({
+  String focusTag,
+  int? puzzlesTarget,
+  int puzzlesToday,
+  bool redoDay,
+  bool redoneToday,
+  IList<String> focusCardIds,
+});
+
+/// Today's part of the plan of the last weekly review; null without a plan or a focus.
+final planTodayProvider = FutureProvider.autoDispose<PlanToday?>((Ref ref) async {
+  final authUser = ref.watch(authControllerProvider);
+  if (authUser == null) return null;
+  final current = await ref.watch(currentFocusProvider.future);
+  final plan = current.plan;
+  final focus = current.focusTag;
+  if (plan == null || focus == null) return null;
+  // Counted again as the user trains (the XP changes).
+  ref.watch(progressionProvider);
+  final db = await ref.watch(knightlyDatabaseProvider.future);
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final rows = await db.query(
+    'xp_event',
+    columns: ['source'],
+    where: "userId = ? AND source IN ('puzzle', 'training') AND createdAt >= ?",
+    whereArgs: [authUser.user.id.value, today.millisecondsSinceEpoch],
+  );
+  final games = await ref.watch(reviewedGamesProvider.future);
+  final focusMoves = {
+    for (final g in games)
+      for (final tag in g.tags)
+        if (tag.tagId == focus) '${g.info.gameId.value}:${tag.ply}',
+  };
+  final cards = await readTrainingCards(db, authUser.user.id, kind: TrainingKind.mistake);
+  return (
+    focusTag: focus,
+    puzzlesTarget: plan.puzzlesPerDay,
+    puzzlesToday: rows.where((r) => r['source'] == 'puzzle').length,
+    redoDay: plan.redoDays.contains(now.weekday),
+    redoneToday: rows.any((r) => r['source'] == 'training'),
+    focusCardIds: [
+      for (final card in cards)
+        if (mistakeCardMove(card) case final move?
+            when focusMoves.contains('${move.gameId}:${move.ply}'))
+          card.id,
+    ].toIList(),
+  );
+}, name: 'PlanTodayProvider');
+
+/// The midweek check-in: the focus so far this week against its usual pace, how the plan is going,
+/// and the week's cases so far.
+typedef CheckIn = ({
+  String focusTag,
+  int soFar,
+
+  /// The focus's moves usually tagged by now in a week (its weekly average, for the days gone).
+  double usualByNow,
+  PlanProgress? plan,
+  IList<FocusCase> cases,
+});
+
+/// The midweek check-in of the current focus; null without a focus.
+final checkInProvider = FutureProvider.autoDispose<CheckIn?>((Ref ref) async {
+  final authUser = ref.watch(authControllerProvider);
+  if (authUser == null) return null;
+  final current = await ref.watch(currentFocusProvider.future);
+  final focus = current.focusTag;
+  final since = current.since;
+  if (focus == null || since == null) return null;
+  final now = DateTime.now();
+  final games = await ref.watch(reviewedGamesProvider.future);
+  final cases = _casesIn(games, focus, (from: since, to: now))
+    ..sort((a, b) => b.game.info.playedAt.compareTo(a.game.info.playedAt));
+  final before = (from: since.subtract(const Duration(days: 28)), to: since);
+  final weekly = _casesIn(games, focus, before).length / 4;
+  final daysGone = now.difference(since).inHours / 24;
+  final db = await ref.watch(knightlyDatabaseProvider.future);
+  final plan = current.plan;
+  return (
+    focusTag: focus,
+    soFar: cases.length,
+    usualByNow: weekly * (daysGone / 7).clamp(0.0, 1.0),
+    plan: plan == null
+        ? null
+        : await planProgressOf(db, authUser.user.id, plan, (from: since, to: now)),
+    cases: [
+      for (final (:game, :tag) in cases)
+        (
+          gameId: game.info.gameId,
+          ply: tag.ply,
+          san: tag.san,
+          opponent: game.info.opponent,
+          playedAt: game.info.playedAt,
+        ),
+    ].toIList(),
+  );
+}, name: 'CheckInProvider');
 
 /// What the weekly review screen does.
 final weeklyReviewActionsProvider = Provider<WeeklyReviewActions>(
@@ -314,6 +579,19 @@ final weeklyReviewActionsProvider = Provider<WeeklyReviewActions>(
 );
 
 class WeeklyReviewActions(final Ref ref) {
+  /// Where the cards [ids] stand (their right answers in a row, and their misses), to tell after a
+  /// session which were answered right.
+  Future<Map<String, ({int reps, int lapses})>> cardStates(Iterable<String> ids) async {
+    final authUser = ref.read(authControllerProvider);
+    if (authUser == null) return const {};
+    final db = await ref.read(knightlyDatabaseProvider.future);
+    final wanted = ids.toSet();
+    return {
+      for (final card in await readTrainingCards(db, authUser.user.id))
+        if (wanted.contains(card.id)) card.id: (reps: card.reps, lapses: card.lapses),
+    };
+  }
+
   /// Finishes the weekly review of [weekKey]: saves the focus and rule chosen, and gives its XP
   /// once (it counts as today's review).
   Future<void> finish({
@@ -321,12 +599,21 @@ class WeeklyReviewActions(final Ref ref) {
     required String? focusTag,
     required String? rule,
     required RuleKept? ruleKept,
+    WeeklyPlan? plan,
+    ({int gamesReviewed, int cardsDone, int cardsRight, int tagged}) summary = (
+      gamesReviewed: 0,
+      cardsDone: 0,
+      cardsRight: 0,
+      tagged: 0,
+    ),
   }) => _finishWeeklyReview(
     ref,
     weekKey: weekKey,
     focusTag: focusTag,
     rule: rule,
     ruleKept: ruleKept,
+    plan: plan,
+    summary: summary,
   );
 }
 
@@ -336,6 +623,8 @@ Future<void> _finishWeeklyReview(
   required String? focusTag,
   required String? rule,
   required RuleKept? ruleKept,
+  required WeeklyPlan? plan,
+  required ({int gamesReviewed, int cardsDone, int cardsRight, int tagged}) summary,
 }) async {
   final authUser = ref.read(authControllerProvider);
   if (authUser == null) return;
@@ -351,6 +640,11 @@ Future<void> _finishWeeklyReview(
       'rule': rule?.trim().isEmpty ?? true ? null : rule!.trim(),
       'ruleKept': ruleKept?.name,
       'doneAt': now,
+      'plan': plan == null ? null : encodeWeeklyPlan(plan),
+      'gamesReviewed': summary.gamesReviewed,
+      'cardsDone': summary.cardsDone,
+      'cardsRight': summary.cardsRight,
+      'tagged': summary.tagged,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
     await txn.insert('xp_event', {
       'id': 'weekly:$weekKey',
@@ -364,6 +658,7 @@ Future<void> _finishWeeklyReview(
   await progression.recalculate();
   ref.invalidate(weeklyReviewProvider);
   ref.invalidate(currentFocusProvider);
+  ref.invalidate(pastReviewsProvider);
 }
 
 const _kWeeklyNoticeDismissedKey = 'knightly.weeklyReviewNoticeDismissed';

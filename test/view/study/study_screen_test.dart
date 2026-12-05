@@ -314,17 +314,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.descendant(
-          of: find.byType(Scrollable),
-          matching: find.text('Chapter 1'),
-        ),
+        find.descendant(of: find.byType(Scrollable), matching: find.text('Chapter 1')),
         findsOneWidget,
       );
       expect(
-        find.descendant(
-          of: find.byType(Scrollable),
-          matching: find.text('Chapter 2'),
-        ),
+        find.descendant(of: find.byType(Scrollable), matching: find.text('Chapter 2')),
         findsOneWidget,
       );
 

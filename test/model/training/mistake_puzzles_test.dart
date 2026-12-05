@@ -77,4 +77,26 @@ void main() {
       expect(clearBestMove(IList([line('e2e4', 400)]), Side.white), isNull);
     });
   });
+
+  group("goodMoves (a tagged move's puzzle)", () {
+    PvData line(String uci, int cp) => PvData(moves: IList([uci]), cp: cp);
+
+    test('several moves about as good: all of them right, the best first', () {
+      expect(
+        goodMoves(IList([line('g1f3', 40), line('b1c3', 30), line('a2a4', -200)]), Side.white),
+        ['g1f3', 'b1c3'],
+      );
+    });
+
+    test('one move clearly better: only it', () {
+      expect(goodMoves(IList([line('e2e4', 400), line('d2d4', 30)]), Side.white), ['e2e4']);
+    });
+
+    test("seen from Black's side", () {
+      expect(
+        goodMoves(IList([line('e7e5', -40), line('d7d5', -30), line('a7a5', 300)]), Side.black),
+        ['e7e5', 'd7d5'],
+      );
+    });
+  });
 }

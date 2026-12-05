@@ -149,6 +149,46 @@ void main() {
     });
   });
 
+  testWidgets('a move nearly as good as the best is right too', (tester) async {
+    final app = await makeTestProviderScopeApp(
+      tester,
+      authUser: fakeAuthUser,
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => Navigator.of(context).push(TrainingSessionScreen.buildRoute()),
+          child: const Text('Open'),
+        ),
+      ),
+    );
+    await tester.pumpWidget(app);
+    final container = ProviderScope.containerOf(tester.element(find.text('Open')));
+    await tester.runAsync(() async {
+      final db = await container.read(knightlyDatabaseProvider.future);
+      await saveTrainingCard(
+        db,
+        userId: fakeAuthUser.user.id,
+        id: 'mistake:abcdefgh:0',
+        kind: TrainingKind.mistake,
+        sourceId: 'abcdefgh',
+        fen: Chess.initial.fen,
+        answer: 'e2e4',
+        alsoRight: const ['d2d4'],
+        path: const [],
+        orientation: Side.white,
+        title: 'vs opponent, move 1',
+      );
+    });
+    await tester.tap(find.text('Open'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await _settleDb(tester);
+
+    await playMove(tester, 'd2', 'd4');
+    await tester.pump();
+    await _settleDb(tester);
+    expect(find.text('Good: nearly as strong as the best move.'), findsOneWidget);
+  });
+
   testWidgets('a wrong move shows the right one, which the user then plays', (tester) async {
     await openSession(tester);
     await playMove(tester, 'd2', 'd4');

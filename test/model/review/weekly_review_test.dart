@@ -9,6 +9,7 @@ import 'package:lichess_mobile/src/model/progression/progression.dart';
 import 'package:lichess_mobile/src/model/review/game_review.dart';
 import 'package:lichess_mobile/src/model/review/game_tags.dart';
 import 'package:lichess_mobile/src/model/review/insights.dart';
+import 'package:lichess_mobile/src/model/review/weekly_plan.dart';
 import 'package:lichess_mobile/src/model/review/weekly_review.dart';
 import 'package:lichess_mobile/src/network/http.dart';
 
@@ -65,14 +66,46 @@ void main() {
     expect(planWeeklyReminders(const ReminderPrefs(weeklyReview: false), now), isEmpty);
   });
 
-  test('the games to review: losses first, then the most flagged', () {
+  test('the games to review: flagged losses, then flagged wins and draws, then the rest', () {
     final games = [
       _weekGame('win00001', GameResult.win, 5),
       _weekGame('draw0001', GameResult.draw, 0),
       _weekGame('loss0001', GameResult.loss, 1),
       _weekGame('loss0002', GameResult.loss, 3),
+      _weekGame('loss0003', GameResult.loss, 0),
     ]..sort(compareWeekGames);
-    expect(games.map((g) => g.id.value), ['loss0002', 'loss0001', 'draw0001', 'win00001']);
+    expect(games.map((g) => g.id.value), [
+      'loss0002',
+      'loss0001',
+      'win00001',
+      'loss0003',
+      'draw0001',
+    ]);
+    // Why each is worth a look.
+    expect(weekGameReason(games[0]), 'Lost · 3 flagged moves');
+    expect(weekGameReason(games[2]), 'Won, but 5 flagged moves');
+    expect(weekGameReason(games[4]), 'Drawn');
+  });
+
+  test('the plan, saved and read back; in a line', () {
+    const plan = (
+      puzzlesPerDay: 10,
+      redoDays: ISetConst({5, 1, 3}),
+      checkIn: true,
+      ruleAtStart: false,
+    );
+    final read = decodeWeeklyPlan(encodeWeeklyPlan(plan));
+    expect(read?.puzzlesPerDay, 10);
+    expect(read?.redoDays, {1, 3, 5});
+    expect((read?.checkIn, read?.ruleAtStart), (true, false));
+    expect(decodeWeeklyPlan(null), isNull);
+    expect(planSummary(plan), '10 puzzles a day · redo Mon, Wed, Fri · check-in Wed');
+  });
+
+  test('a rule suggested for each mistake tag', () {
+    for (final tag in kStarterTags.where((t) => t.kind == TagKind.mistake)) {
+      expect(kRuleSuggestions[tag.id], isNotNull, reason: tag.id);
+    }
   });
 
   test('the focus options: this week against the 4 weeks before', () {
@@ -124,10 +157,8 @@ void main() {
       ruleKept: RuleKept.mostly,
     );
 
-    expect(await container.read(currentFocusProvider.future), (
-      focusTag: 'hanging_piece',
-      rule: 'Check every capture',
-    ));
+    final current = await container.read(currentFocusProvider.future);
+    expect((current.focusTag, current.rule), ('hanging_piece', 'Check every capture'));
     expect(container.read(progressionProvider).value!.totalXp, kWeeklyReviewXp);
     final db = await container.read(knightlyDatabaseProvider.future);
     expect(await db.query('weekly_review'), hasLength(1));
@@ -202,4 +233,48 @@ void main() {
       expect((result.tagged, result.noted), (3, 1));
     },
   );
+
+  test('the midweek check-in: the Wednesday after the review, at 19:00, when the plan asks', () {
+    final since = DateTime(2026, 11, 28, 11);
+    final planned = planCheckInReminders(checkIn: true, since: since, now: DateTime(2026, 11, 29));
+    expect(planned.single.at, DateTime(2026, 12, 2, 19));
+    expect(planned.single.kind, ReminderKind.checkIn);
+    // Once it's passed, or without a check-in in the plan: none.
+    expect(planCheckInReminders(checkIn: true, since: since, now: DateTime(2026, 12, 3)), isEmpty);
+    expect(
+      planCheckInReminders(checkIn: false, since: since, now: DateTime(2026, 11, 29)),
+      isEmpty,
+    );
+  });
+
+  test("today's plan: the focus's puzzles and its redo days", () async {
+    final container = await makeContainer(
+      authUser: fakeAuthUser,
+      overrides: {
+        httpClientFactoryProvider: httpClientFactoryProvider.overrideWith(
+          (ref) => FakeHttpClientFactory(() => MockClient((_) => mockResponse('', 404))),
+        ),
+      },
+    );
+    final db = await container.read(knightlyDatabaseProvider.future);
+    final today = DateTime.now().weekday;
+    await db.insert('weekly_review', {
+      'weekKey': '2026-11-28',
+      'userId': fakeAuthUser.user.id.value,
+      'focusTag': 'missed_tactic',
+      'rule': 'Checks, captures, threats: every move',
+      'doneAt': 0,
+      'plan': encodeWeeklyPlan((
+        puzzlesPerDay: 10,
+        redoDays: ISet({today}),
+        checkIn: true,
+        ruleAtStart: true,
+      )),
+    });
+    container.listen(planTodayProvider, (_, _) {});
+    final plan = await container.read(planTodayProvider.future);
+    expect(plan?.focusTag, 'missed_tactic');
+    expect((plan?.puzzlesTarget, plan?.puzzlesToday), (10, 0));
+    expect((plan?.redoDay, plan?.redoneToday), (true, false));
+  });
 }

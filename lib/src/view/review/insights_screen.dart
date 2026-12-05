@@ -23,7 +23,6 @@ import 'package:lichess_mobile/src/view/review/tag_list_screen.dart';
 import 'package:lichess_mobile/src/view/review/to_tag_screen.dart';
 import 'package:lichess_mobile/src/widgets/platform.dart';
 import 'package:lichess_mobile/src/widgets/platform_tab_bar.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Game insights: the user's games, tags and notes together, to recognise their patterns and work
@@ -99,7 +98,7 @@ class _InsightsScreenState()
         actions: [
           IconButton(
             tooltip: 'Tags',
-            icon: const Icon(Symbols.sell),
+            icon: const Icon(Icons.sell_outlined),
             onPressed: () => Navigator.of(context).push(TagListScreen.buildRoute()),
           ),
         ],
