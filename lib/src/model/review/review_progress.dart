@@ -3,12 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lichess_mobile/src/db/knightly_database.dart';
 import 'package:lichess_mobile/src/model/auth/auth_controller.dart';
 import 'package:lichess_mobile/src/model/common/id.dart';
+import 'package:lichess_mobile/src/model/progression/progression.dart';
+import 'package:lichess_mobile/src/model/progression/xp_rules.dart';
+import 'package:lichess_mobile/src/model/review/game_review.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// How far the user went through one of their games in the analysis board.
 ///
 /// The best move arrow stays locked until the user has been to the last move: they think about
-/// their own moves first.
+/// their own moves first. Reaching the last move also makes the game reviewed: +[kGameReviewedXp]
+/// XP once, a reviewed game for the achievements and Today's "Review a game".
 @immutable
 class const ReviewProgress({required final int furthestPly, required final bool unlocked}) {
   /// The share of the game gone through, from 0 to 1, for a game of [lastPly] plies.
@@ -48,7 +52,7 @@ class ReviewProgressNotifier(final GameId gameId) extends AsyncNotifier<ReviewPr
         unlocked: rows.first['unlocked'] == 1,
       );
     }
-    // A game reviewed before the lock came (with tags or a lessons learned note) is unlocked.
+    // A game reviewed before the lock came (with tags) is unlocked.
     final tags = await db.query(
       'move_tag',
       columns: ['ply'],
@@ -56,26 +60,39 @@ class ReviewProgressNotifier(final GameId gameId) extends AsyncNotifier<ReviewPr
       whereArgs: [gameId.value, userId],
       limit: 1,
     );
-    final notes = await db.query(
-      'game_review',
-      columns: ['note'],
-      where: "gameId = ? AND userId = ? AND note != ''",
-      whereArgs: [gameId.value, userId],
-      limit: 1,
-    );
-    return ReviewProgress(furthestPly: 0, unlocked: tags.isNotEmpty || notes.isNotEmpty);
+    return ReviewProgress(furthestPly: 0, unlocked: tags.isNotEmpty);
   }
 
   /// The user went to the move at [ply] of the game's main line, which ends at [lastPly].
   ///
-  /// Returns whether this unlocked the best move arrow: the user reached the last move.
+  /// Returns whether this unlocked the best move arrow: the user reached the last move, with the
+  /// arrow still locked.
   Future<bool> reached(int ply, int lastPly) async {
     // The latest state when known: the moves can come faster than the database.
     final current = state.value ?? await future;
-    if (current.unlocked || ply <= current.furthestPly) return false;
-    final unlocked = ply >= lastPly;
-    await _save(ReviewProgress(furthestPly: ply, unlocked: unlocked));
-    return unlocked;
+    if (ply <= current.furthestPly) return false;
+    final atEnd = ply >= lastPly;
+    await _save(ReviewProgress(furthestPly: ply, unlocked: current.unlocked || atEnd));
+    if (atEnd) await _reviewed();
+    return atEnd && !current.unlocked;
+  }
+
+  /// The game was gone through to the end: it's reviewed, which earns XP once.
+  Future<void> _reviewed() async {
+    final authUser = ref.read(authControllerProvider);
+    if (authUser == null) return;
+    final progression = ref.read(progressionProvider.notifier);
+    final db = await ref.read(knightlyDatabaseProvider.future);
+    final added = await db.insert('xp_event', {
+      'id': 'review:${gameId.value}',
+      'userId': authUser.user.id.value,
+      'source': 'review',
+      'xp': kGameReviewedXp,
+      'discipline': Discipline.analysis.name,
+      'createdAt': DateTime.now().millisecondsSinceEpoch,
+    }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    // The XP, level and the review achievements change, the first time only.
+    if (added != 0) await progression.recalculate();
   }
 
   /// Unlocks the best move arrow before the end of the review ("Show anyway").

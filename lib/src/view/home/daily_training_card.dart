@@ -124,8 +124,8 @@ class const DailyTrainingCard({super.key}) extends ConsumerWidget {
                     task.isDone
                         ? 'Done'
                         : task.target > 1
-                        ? '${task.done}/${task.target}: tag moves or note lessons in your games'
-                        : 'Tag a move or note a lesson in one of your games',
+                        ? '${task.done}/${task.target}: tag moves or review your games to the end'
+                        : 'Tag a move or review one of your games to the end',
                   DailyTask.study => '${task.done}/${task.target} min in studies',
                 }),
                 // The minutes studied, as a thin cobalt bar.

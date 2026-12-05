@@ -56,7 +56,7 @@ class const AnalysisSettingsScreen(final AnalysisOptions options) extends Consum
                 // Knightly: the user's own comments, apart from the computer's.
                 SwitchSettingTile(
                   title: const Text('Show my comments'),
-                  subtitle: const Text('Your notes and lessons learned on moves'),
+                  subtitle: const Text('Your notes on moves'),
                   value: prefs.showUserComments,
                   onChanged: (_) =>
                       ref.read(analysisPreferencesProvider.notifier).toggleUserComments(),

@@ -10,7 +10,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 const kKnightlyDatabaseName = 'knightly.db';
 
 /// The current version of [kKnightlyDatabaseName]'s schema.
-const kKnightlyDatabaseVersion = 11;
+const kKnightlyDatabaseVersion = 13;
 
 /// A provider for Knightly's own [Database]: the data that only Knightly has (XP, achievements,
 /// streak, tags, study sessions, goals), backed up by `KnightlyBackup`.
@@ -105,7 +105,7 @@ final Map<int, void Function(Batch batch)> _migrations = {
       )
     ''');
   },
-  // The reviewed games (with their lessons learned note) and their tagged moves.
+  // The reviewed games and their tagged moves (the note column is no longer used).
   4: (batch) {
     batch.execute('''
       CREATE TABLE game_review (
@@ -292,5 +292,37 @@ final Map<int, void Function(Batch batch)> _migrations = {
         PRIMARY KEY (tagId, userId)
       )
     ''');
+  },
+  // The user's moves compared with players at their rating (Maia): whether they played the best
+  // move, and how likely a player at their rating was to; and the games compared.
+  12: (batch) {
+    batch.execute('''
+      CREATE TABLE maia_move (
+        gameId TEXT NOT NULL,
+        userId TEXT NOT NULL,
+        ply INTEGER NOT NULL,
+        found INTEGER NOT NULL,
+        expected REAL NOT NULL,
+        rating INTEGER NOT NULL,
+        san TEXT NOT NULL,
+        opponent TEXT NOT NULL,
+        playedAt INTEGER NOT NULL,
+        PRIMARY KEY (gameId, userId, ply)
+      )
+    ''');
+    batch.execute('''
+      CREATE TABLE maia_game (
+        gameId TEXT NOT NULL,
+        userId TEXT NOT NULL,
+        comparedAt INTEGER NOT NULL,
+        PRIMARY KEY (gameId, userId)
+      )
+    ''');
+  },
+  // The move level: each compared move keeps the chance of its best move at a fixed ladder of
+  // ratings, and each compared game the version of the comparison (older ones are redone).
+  13: (batch) {
+    batch.execute('ALTER TABLE maia_move ADD COLUMN ladder TEXT');
+    batch.execute('ALTER TABLE maia_game ADD COLUMN version INTEGER');
   },
 };

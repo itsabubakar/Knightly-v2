@@ -64,7 +64,7 @@ typedef WeekGame = ({
   /// The mistakes the analysis flagged in it (its mistake cards).
   int flagged,
 
-  /// Whether the user reviewed it (tagged, judged or noted).
+  /// Whether the user reviewed it (tagged or judged).
   bool reviewed,
 });
 
@@ -98,9 +98,6 @@ class const WeeklyReviewData({
 
   /// The focus of the week before: its moves this week and the week before.
   required final ({int thisWeek, int weekBefore})? focusCounts,
-
-  /// The lessons learned of the week's games.
-  required final IList<String> lessons,
 }) {
   /// The games to review: up to [kWeeklyGamesToReview], the most worth it first.
   IList<WeekGame> get toReview => games.take(kWeeklyGamesToReview).toIList();
@@ -288,13 +285,6 @@ final weeklyReviewProvider = FutureProvider.autoDispose<WeeklyReviewData?>((Ref 
     }).length,
     focusOptions: focusOptions,
     focusCounts: focusCounts,
-    lessons: [
-      for (final g in reviewed)
-        if (g.note.isNotEmpty &&
-            !g.info.playedAt.isBefore(window.from) &&
-            g.info.playedAt.isBefore(window.to))
-          g.note,
-    ].toIList(),
   );
 }, name: 'WeeklyReviewProvider');
 

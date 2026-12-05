@@ -165,7 +165,7 @@ class const _SourceTile({
     return ListTile(
       contentPadding: EdgeInsets.zero,
       selected: selected,
-      leading: Icon(selected ? Icons.radio_button_checked : Icons.radio_button_unchecked),
+      leading: Icon(selected ? Icons.check_circle : Icons.circle_outlined),
       title: Text(title),
       subtitle: Text(subtitle),
       trailing: trailing,
@@ -205,14 +205,14 @@ class const ScoutScreen({required final LightUser user, super.key}) extends Cons
       appBar: PlatformAppBar(title: Text('Scout ${user.name}')),
       body: switch (scout.stage) {
         ScoutStage.playing => _Message(
-          icon: Icons.lock_outline,
+          icon: Icons.lock,
           title: "You're playing ${user.name}",
           detail:
               'Scouting opens again once the game is over. Looking them up during a game is '
               "outside help, which lichess doesn't allow.",
         ),
         ScoutStage.cantCheck => _Message(
-          icon: Icons.cloud_off_outlined,
+          icon: Icons.wifi_off_outlined,
           title: "Can't check your current games",
           detail: 'Scouting needs to know you have no game on against them.',
           action: FilledButton(
@@ -221,7 +221,7 @@ class const ScoutScreen({required final LightUser user, super.key}) extends Cons
           ),
         ),
         ScoutStage.failed => _Message(
-          icon: Icons.cloud_off_outlined,
+          icon: Icons.wifi_off_outlined,
           title: "Couldn't fetch their games",
           detail: 'Check your connection and try again.',
           action: FilledButton(
@@ -463,7 +463,7 @@ class const ScoutScreen({required final LightUser user, super.key}) extends Cons
             ],
           ),
           _ => _Message(
-            icon: Icons.search_off,
+            icon: Icons.search,
             title: settings.speed == ScoutSpeed.all ? 'No games yet' : 'No $speedLabel games yet',
             detail: '${user.name} has no standard games against people to read here.',
             action: FilledButton(onPressed: change, child: const Text('Change')),
@@ -526,9 +526,7 @@ class const _Step({
       child: ListTile(
         contentPadding: EdgeInsets.zero,
         leading: Icon(
-          done
-              ? Icons.check_circle
-              : (active ? Icons.radio_button_checked : Icons.radio_button_unchecked),
+          done ? Icons.check_circle : (active ? Icons.check_circle : Icons.circle_outlined),
         ),
         title: Text(title),
         subtitle: Column(

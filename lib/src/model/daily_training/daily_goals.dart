@@ -23,7 +23,7 @@ enum DailyTask() {
   /// Finish a game.
   play,
 
-  /// Review a game: tag a move, or note a lesson learned.
+  /// Review a game: tag a move, or go through a game to its last move.
   review,
 
   /// Study: lichess studies (the clock under the board) or sessions logged; not the analysis
@@ -247,7 +247,7 @@ class const DailyCounts({
   /// The games finished.
   final int games = 0,
 
-  /// The moves tagged and the lessons noted.
+  /// The moves tagged and the games gone through to the end.
   final int reviews = 0,
 
   /// The time studied (not on the analysis board).

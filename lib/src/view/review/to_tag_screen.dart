@@ -19,8 +19,13 @@ import 'package:material_ui/material_ui.dart';
 /// The moves the analysis flagged in the user's games that they haven't tagged, one at a time: the
 /// position before the move and what they played, but not the best move. Naming what went wrong
 /// (a tag, a note) is the work of recognising.
-class const ToTagScreen({super.key}) extends ConsumerStatefulWidget {
-  static Route<dynamic> buildRoute() => buildScreenRoute(screen: const ToTagScreen());
+class const ToTagScreen({
+  /// One game's moves only, when given.
+  final String? gameId,
+  super.key,
+}) extends ConsumerStatefulWidget {
+  static Route<dynamic> buildRoute({String? gameId}) =>
+      buildScreenRoute(screen: ToTagScreen(gameId: gameId));
 
   @override
   ConsumerState<ToTagScreen> createState() => _ToTagScreenState();
@@ -116,8 +121,11 @@ class _ToTagScreenState() extends ConsumerState<ToTagScreen> {
   Widget build(BuildContext context) {
     final scheme = ColorScheme.of(context);
     final queue = ref.watch(movesToTagProvider);
-    final cards = queue.value?.where((card) => !_done.contains(card.id)).toList();
-    final total = queue.value?.length ?? 0;
+    final ofGame = queue.value?.where(
+      (card) => widget.gameId == null || mistakeCardMove(card)?.gameId == widget.gameId,
+    );
+    final cards = ofGame?.where((card) => !_done.contains(card.id)).toList();
+    final total = ofGame?.length ?? 0;
     final card = cards?.firstOrNull;
     final move = card != null ? mistakeCardMove(card) : null;
     final tags = ref.watch(tagListProvider).where((tag) => tag.kind == TagKind.mistake);

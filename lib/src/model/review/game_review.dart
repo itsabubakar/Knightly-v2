@@ -6,14 +6,13 @@ import 'package:lichess_mobile/src/db/knightly_database.dart';
 import 'package:lichess_mobile/src/model/auth/auth_controller.dart';
 import 'package:lichess_mobile/src/model/common/id.dart';
 import 'package:lichess_mobile/src/model/progression/progression.dart';
-import 'package:lichess_mobile/src/model/progression/xp_rules.dart';
 import 'package:lichess_mobile/src/model/review/game_tags.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// The XP for a tagged move.
 const kMoveTaggedXp = 5;
 
-/// The XP for a reviewed game: one with a lessons learned note.
+/// The XP for a reviewed game: one gone through to its last move on the analysis board.
 const kGameReviewedXp = 20;
 
 /// What identifies a reviewed game in the lists: its opponent, date, the user's side and its
@@ -29,12 +28,11 @@ typedef ReviewedGameInfo = ({
 /// A tagged move.
 typedef MoveTag = ({int ply, String san, String tagId});
 
-/// The review of one of the user's games: its tagged moves, its game tags (the user's verdict on
-/// the whole game) and its lessons learned note.
+/// The review of one of the user's games: its tagged moves and its game tags (the user's verdict on
+/// the whole game).
 @immutable
 class const GameReviewState({
   required final IList<MoveTag> tags,
-  required final String note,
   final ISet<String> verdicts = const ISetConst({}),
 }) {
   /// The tags of the move at [ply].
@@ -53,7 +51,7 @@ class GameReviewNotifier(final GameId gameId) extends AsyncNotifier<GameReviewSt
   @override
   Future<GameReviewState> build() async {
     final authUser = ref.watch(authControllerProvider);
-    if (authUser == null) return const GameReviewState(tags: IListConst([]), note: '');
+    if (authUser == null) return const GameReviewState(tags: IListConst([]));
     final db = await ref.watch(knightlyDatabaseProvider.future);
     return await _read(db, authUser.user.id);
   }
@@ -138,43 +136,6 @@ class GameReviewNotifier(final GameId gameId) extends AsyncNotifier<GameReviewSt
     await _afterChange(db, userId, progression);
   }
 
-  /// Saves the lessons learned [note]: a game with a note is reviewed, which earns XP once.
-  Future<void> saveNote(String note, ReviewedGameInfo info) async {
-    final authUser = ref.read(authControllerProvider);
-    if (authUser == null) return;
-    final userId = authUser.user.id;
-    final progression = ref.read(progressionProvider.notifier);
-    final db = await ref.read(knightlyDatabaseProvider.future);
-    final trimmed = note.trim();
-    final eventId = 'review:$gameId';
-    await db.transaction((txn) async {
-      await _saveInfo(txn, userId, info);
-      await txn.update(
-        'game_review',
-        {'note': trimmed, 'updatedAt': DateTime.now().millisecondsSinceEpoch},
-        where: 'gameId = ? AND userId = ?',
-        whereArgs: [gameId.value, userId.value],
-      );
-      if (trimmed.isEmpty) {
-        await txn.delete(
-          'xp_event',
-          where: 'id = ? AND userId = ?',
-          whereArgs: [eventId, userId.value],
-        );
-      } else {
-        await txn.insert('xp_event', {
-          'id': eventId,
-          'userId': userId.value,
-          'source': 'review',
-          'xp': kGameReviewedXp,
-          'discipline': Discipline.analysis.name,
-          'createdAt': DateTime.now().millisecondsSinceEpoch,
-        }, conflictAlgorithm: ConflictAlgorithm.ignore);
-      }
-    });
-    await _afterChange(db, userId, progression);
-  }
-
   Future<void> _saveInfo(Transaction txn, UserId userId, ReviewedGameInfo info) async {
     await txn.insert('game_review', {
       'gameId': gameId.value,
@@ -212,12 +173,6 @@ class GameReviewNotifier(final GameId gameId) extends AsyncNotifier<GameReviewSt
       whereArgs: [gameId.value, userId.value],
       orderBy: 'ply',
     );
-    final review = await db.query(
-      'game_review',
-      columns: ['note'],
-      where: 'gameId = ? AND userId = ?',
-      whereArgs: [gameId.value, userId.value],
-    );
     final verdicts = await db.query(
       'game_verdict',
       columns: ['tag'],
@@ -229,19 +184,13 @@ class GameReviewNotifier(final GameId gameId) extends AsyncNotifier<GameReviewSt
         for (final row in tags)
           (ply: row['ply']! as int, san: row['san']! as String, tagId: row['tag']! as String),
       ].toIList(),
-      note: review.isEmpty ? '' : review.first['note']! as String,
       verdicts: {for (final row in verdicts) row['tag']! as String}.toISet(),
     );
   }
 }
 
 /// A game in the list of reviewed games, with its game tags ([verdicts]).
-typedef ReviewedGame = ({
-  ReviewedGameInfo info,
-  IList<MoveTag> tags,
-  String note,
-  ISet<String> verdicts,
-});
+typedef ReviewedGame = ({ReviewedGameInfo info, IList<MoveTag> tags, ISet<String> verdicts});
 
 /// The games the signed in user tagged or reviewed, most recently played first.
 final reviewedGamesProvider = FutureProvider.autoDispose<IList<ReviewedGame>>((Ref ref) async {
@@ -259,9 +208,8 @@ final reviewedGamesProvider = FutureProvider.autoDispose<IList<ReviewedGame>>((R
   final verdicts = await db.query('game_verdict', where: 'userId = ?', whereArgs: [userId]);
   return [
     for (final game in games)
-      // A game whose tags were all removed and without a note is not reviewed anymore.
-      if (game['note'] != '' ||
-          tags.any((tag) => tag['gameId'] == game['gameId']) ||
+      // A game whose tags were all removed is not reviewed anymore.
+      if (tags.any((tag) => tag['gameId'] == game['gameId']) ||
           verdicts.any((verdict) => verdict['gameId'] == game['gameId']))
         (
           info: (
@@ -276,7 +224,6 @@ final reviewedGamesProvider = FutureProvider.autoDispose<IList<ReviewedGame>>((R
               if (tag['gameId'] == game['gameId'])
                 (ply: tag['ply']! as int, san: tag['san']! as String, tagId: tag['tag']! as String),
           ].toIList(),
-          note: game['note']! as String,
           verdicts: {
             for (final verdict in verdicts)
               if (verdict['gameId'] == game['gameId']) verdict['tag']! as String,

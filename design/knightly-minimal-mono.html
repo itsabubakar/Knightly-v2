@@ -697,6 +697,101 @@ footer p + p{margin-top:8px}
 .mvtext.mvj span{color:var(--muted)}
 .mvtext i.g{font-style:normal;font-family:var(--sans);font-weight:800;font-size:11.5px;margin-left:1px}
 .t .jg{vertical-align:1px}
+/* ptp-css */
+/* ===================================================================
+   Clickable prototypes (section.docsec with a .ptp): a screen map, one phone, its notes
+   =================================================================== */
+.ptp{display:grid;grid-template-columns:220px max-content minmax(260px,1fr);gap:22px;align-items:start;margin-top:22px}
+.ptp-map{position:sticky;top:70px;padding-left:8px;max-height:calc(100vh - 90px);overflow:auto;font-size:13px}
+.ptp-map .ctl{display:flex;flex-direction:column;gap:6px;padding-bottom:12px;margin-bottom:6px;border-bottom:1px solid #141413;font-size:12.5px;color:#3F3E3A}
+.ptp-map h4{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#66655F;margin:14px 0 4px}
+.ptp-map a{display:block;padding:4px 8px;margin:0 -8px;border-radius:4px;color:#141413;text-decoration:none;cursor:pointer}
+.ptp-map a:hover{background:#E9E8E2}
+.ptp-map a.on{background:#141413;color:#FAFAF7}
+.ptp-stage{border-radius:18px;padding:22px;background:#E9E8E2;position:sticky;top:70px}
+.ptp-stage.Bd{background:#0B0B0A}
+.ptp-s{display:none}
+.ptp-s.on{display:block}
+.ptp-stage .phone .screen{height:800px;min-height:0;overflow-y:auto;scrollbar-width:none}
+.ptp-stage .phone .screen::-webkit-scrollbar{display:none}
+.ptp-notes{padding-top:4px;position:sticky;top:70px}
+.ptp-notes .crumb{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#66655F;font-weight:700}
+.ptp-notes h3{font-family:var(--serif);font-weight:500;font-size:22px;line-height:1.2;margin:2px 0 6px}
+.ptp-notes ul{margin-left:18px;font-size:14px;color:#3F3E3A}
+.ptp-notes li{margin:5px 0}
+.ptp-notes code{font-size:12.5px}
+.ptp-notes .nav{display:flex;gap:10px;margin-top:18px;font-size:13px;font-weight:700}
+.ptp-notes .nav a{color:#2A49D8;cursor:pointer}
+.ptp-notes .nav a + a{margin-left:auto}
+.ptp-note{display:none}
+.ptp-stage .toast{transition:opacity .4s}
+.ptp-stage .toast.gone{opacity:0;pointer-events:none}
+.ptp [data-go],.ptp [data-pick],.ptp [data-radio],.ptp [data-tog]{cursor:pointer}
+.ptp.hs .ptp-stage [data-go]{outline:2px solid var(--acc);outline-offset:-2px;background-color:var(--soft)}
+.ptp-stage .flash [data-go]{animation:ptpflash .7s}
+@keyframes ptpflash{0%,60%{outline:2px solid var(--acc);outline-offset:-2px;background-color:var(--soft)}100%{outline-color:transparent}}
+@media (max-width:1180px){.ptp{grid-template-columns:200px max-content}.ptp-notes{grid-column:1/-1;position:static}}
+
+/* Components of the prototyped flows */
+.prog{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;margin:-2px 0 14px}
+.prog i{height:3px;background:var(--line2)}
+.prog i.on{background:var(--acc)}
+.wsteps{border-top:1px solid var(--text);margin-top:12px}
+.stp{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.stp .n{font-family:var(--mono);font-size:12px;color:var(--acc);width:14px}
+.stp .t{flex:1}
+.stp .t b{display:block;font-weight:600;font-size:14.5px}
+.stp .t span{display:block;font-size:12.5px;color:var(--muted)}
+.stp .m{font-size:12px;color:var(--muted);white-space:nowrap}
+.stp.done .t b{color:var(--muted)}
+.stp.now .t b{color:var(--acc)}
+.wbig{display:flex;align-items:center;gap:14px;margin-top:10px}
+.wbig b{font-family:var(--serif);font-size:54px;font-weight:500;line-height:1;color:var(--acc)}
+.wbig span{font-size:13px;line-height:1.35}
+.wbig em{font-style:normal;color:var(--muted)}
+.ptp-stage .cb.part{background:linear-gradient(90deg,var(--text) 50%,transparent 50%);background-clip:content-box;padding:3px;box-sizing:border-box}
+.ptp-s .row .cb svg{visibility:hidden}
+.ptp-s .row.done .cb svg,.ptp-s .row .cb[style] svg{visibility:visible}
+.ptp-s .row.sel .cb{background:var(--acc);border-color:var(--acc)}
+.ptp-s .row.sel .cb svg{visibility:visible;color:var(--bg)}
+.why{font-style:normal;color:var(--text)}
+.wbar{width:54px;height:6px;background:var(--line);position:relative;flex:none}
+.wbar i{position:absolute;left:0;top:0;bottom:0;background:var(--text)}
+.wbar.acc i{background:var(--acc)}
+.wbar u{position:absolute;top:-3px;width:2px;height:12px;background:var(--muted);text-decoration:none}
+.ptp-s .row .meta b{font-family:var(--serif);font-size:18px;font-weight:500}
+.lesson{font-family:var(--serif);font-size:15px;line-height:1.35;margin:8px 0 0}
+.lesson span{display:block;font-family:var(--sans);font-size:12px;color:var(--muted);margin-top:2px}
+.mynote{margin:10px 14px 0;padding:12px 14px;border-left:2px solid var(--acc);background:var(--s1)}
+.mynote p{font-family:var(--serif);font-size:15px;line-height:1.35;margin-top:4px}
+.hint{margin:0 14px 10px;padding:10px 12px;border:1px dashed var(--line2);border-radius:4px;font-size:13px;text-align:center}
+.hint .muted{display:block;font-size:11.5px}
+.chips.sm{margin:-2px 0 6px}
+.chips.sm .chip{padding:4px 10px;font-size:12.5px}
+.days{display:flex;gap:6px;margin:-2px 0 6px}
+.days span{width:32px;height:32px;border-radius:50%;border:1px solid var(--chip);display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:600}
+.days span.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.rulebar{display:flex;gap:10px;align-items:center;margin:10px 14px 0;padding:10px 12px;border-top:1px solid var(--text);border-bottom:1px solid var(--line);font-size:13px}
+.rulebar .ic{color:var(--acc)}
+.rulebar b{display:block;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.wach{display:flex;gap:10px;align-items:center;margin-top:16px;padding:12px;background:var(--soft);font-size:13px}
+.wach .ic{color:var(--acc)}
+.fileic{width:34px;height:42px;border:1px solid var(--line2);border-radius:3px;font-size:8.5px;font-weight:800;letter-spacing:.06em;display:flex;align-items:flex-end;justify-content:center;padding-bottom:5px;box-sizing:border-box;color:var(--acc);flex:none}
+.cover{width:96px;height:132px;background:var(--text);color:var(--bg);display:flex;align-items:flex-end;padding:10px;box-sizing:border-box;font-family:var(--serif);font-size:14px;line-height:1.15;border-radius:2px}
+.pbar{height:3px;background:var(--line);margin-top:14px;position:relative}
+.pbar i{position:absolute;left:0;top:0;bottom:0;background:var(--acc)}
+.warn{width:22px;height:22px;border-radius:50%;background:var(--alert);color:var(--on-alert);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex:none}
+.pic{display:flex;gap:12px;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.pic .img{width:40px;height:40px;border:1px solid var(--line2);display:flex;align-items:center;justify-content:center;font-size:26px;flex:none}
+.pic .t b{display:block;font-weight:600;font-size:14px}
+.pic .t span{display:block;font-size:12.5px;color:var(--muted)}
+.mvtext .cmt{display:block;font-family:var(--serif);font-size:14.5px;color:var(--text);margin:4px 0}
+.mvtext .var{color:var(--muted)}
+.corr .cflex{flex:1}
+.dockslot{flex:none;height:132px;display:flex;flex-direction:column;justify-content:flex-end}
+.ptp.hs .dockslot{outline:1px dashed var(--acc);outline-offset:-3px}
+.dockfloat{position:absolute;left:0;right:0;bottom:72px;z-index:5;box-shadow:0 -8px 24px -12px rgba(0,0,0,.35)}
+/* /ptp-css */
 </style>
 </head>
 <body>
@@ -776,9 +871,11 @@ footer p + p{margin-top:8px}
     <a href="#computer-analysis">Computer analysis</a>
     <a href="#study">Study</a>
     <a href="#chapters">Chapters</a>
+    <a href="#epub-proto">Book into a study</a>
     <a href="#progress">Progress</a>
     <a href="#reports">Reports</a>
     <a href="#weekly-review">Weekly review</a>
+    <a href="#weekly-proto">Weekly prototype</a>
     <a href="#insights">Insights</a>
     <a href="#report-quality">Report quality</a>
     <a href="#profile">Profile</a>
@@ -859,7 +956,7 @@ footer p + p{margin-top:8px}
         <div><span style="font-family:var(--serif);font-size:19px">MarcoP</span><small>19 · serif 500 · player name, rating strip</small></div>
         <div><span style="font-family:var(--serif);font-size:14px">10. Bxg5 Kg7 11. Qf3</span><small>14 · serif 400 · move text</small></div>
         <div><span style="font-size:14.5px;font-weight:600">Review a game</span><small>14.5 · sans 600 · row title</small></div>
-        <div><span style="font-size:12.5px;color:#66655F">Tag a move or note a lesson</span><small>12.5 · sans 400 · secondary</small></div>
+        <div><span style="font-size:12.5px;color:#66655F">Tag a move or review a game to the end</span><small>12.5 · sans 400 · secondary</small></div>
         <div><span style="font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#66655F">Today's training</span><small>11 · sans 700 caps +14% · section label</small></div>
         <div><span style="font-family:var(--mono);font-size:22px">5:58</span><small>22 · mono · game clock</small></div>
       </div>
@@ -1252,6 +1349,53 @@ footer p + p{margin-top:8px}
   <p class="d">After the phone review: a compact player bar (the name in the sans, so the clock never crowds it, and the "last move" line inside the bar), the opponent's presence as a dot (blue online, dark yellow offline), the action dock as a floating card, the connection bars and the menu in the app bar, and Chat in the bottom bar. These replace the bars and docks of the states above where they differ.</p>
   <div id="game-versions"></div>
 </section>
+
+<!-- ptp:corr -->
+<section class="docsec" id="confirm-proto">
+  <div class="secnum">3 · Prototype · Play</div>
+  <h2 class="doc">Move confirmation without the jump<span class="ddir">Clickable prototype</span></h2>
+  <p class="d">In a correspondence game with move confirmation on, the confirmation card pushes the board up, and it drops back once you confirm. Here is today's behaviour, then two fixes: keeping the card's space (A, recommended) or floating the card over the screen (B). Tap the board to play the move.</p>
+  <div class="ptp"><nav class="ptp-map"></nav><div class="ptp-stage B">
+<div class="ptp-s" data-sid="n0" data-group="Today: the board jumps" data-title="Your move">
+  <figure class="phone"><div class="screen fix corr"><div class="sbar" data-t="09:14"></div><div class="gtop"><svg class="ic "><use href="#i-back"/></svg><span>Correspondence · 3 days</span><span class="gact"><svg class="ic "><use href="#i-dots"/></svg></span></div><div class="cflex"></div><div class="pl"><div class="who"><div class="nm"><b>MarcoP</b><span>1550</span></div></div><span class="clk">2 days</span></div><div class="bw" data-go="n1"><div class="board" data-coords data-fen="r1bq1r2/ppp2pk1/2np1n2/2b1p1B1/2B1P3/2PP4/PP3PPP/RN1Q1RK1" data-last="g8,g7"></div></div><div class="pl"><div class="who"><div class="nm"><b>knightrider_07</b><span>1512</span></div></div><span class="clk on">3 days</span></div><div class="mv"><span>9. Nxg5 hxg5</span><span>10. Bxg5 <b>Kg7</b></span></div><div class="status">Your move · tap the board to play 11. Qf3</div><div class="cflex"></div><div class="bb"><div class="items"><div class="it"><svg class="ic s18"><use href="#i-flag"/></svg>Resign</div><div class="it"><svg class="ic s18"><use href="#i-half"/></svg>Draw</div><div class="it"><svg class="ic s18"><use href="#i-cpu"/></svg>Analysis</div><div class="it"><svg class="ic s18"><use href="#i-chat"/></svg>Chat</div></div><div class="nav"><span><svg class="ic s18"><use href="#i-left"/></svg></span><span><svg class="ic s18"><use href="#i-right"/></svg></span></div><div class="gesture"></div></div></div></figure>
+  <aside class="ptp-note"><h3>Today · your move</h3><ul><li>The game screen centres the board between the players, with the free space split above and below it.</li><li>Tap the board to play 11. Qf3 and watch the board.</li></ul></aside>
+</div>
+<div class="ptp-s" data-sid="n1" data-group="Today: the board jumps" data-title="Confirm: the board moves up">
+  <figure class="phone"><div class="screen fix corr"><div class="sbar" data-t="09:14"></div><div class="gtop"><svg class="ic "><use href="#i-back"/></svg><span>Correspondence · 3 days</span><span class="gact"><svg class="ic "><use href="#i-dots"/></svg></span></div><div class="cflex"></div><div class="pl"><div class="who"><div class="nm"><b>MarcoP</b><span>1550</span></div></div><span class="clk">2 days</span></div><div class="bw"><div class="board" data-coords data-fen="r1bq1r2/ppp2pk1/2np1n2/2b1p1B1/2B1P3/2PP1Q2/PP3PPP/RN3RK1" data-pend="d1,f3"></div></div><div class="pl"><div class="who"><div class="nm"><b>knightrider_07</b><span>1512</span></div></div><span class="clk on">3 days</span></div><div class="mv"><span>9. Nxg5 hxg5</span><span>10. Bxg5 <b>Kg7</b></span><span>11. Qf3</span></div><div class="status">Confirm or cancel below</div><div class="cflex"></div><div class="dock"><div class="h">Play Qf3?</div><div class="s">Move confirmation is on.</div><div class="acts"><span class="btn" data-go="n2">Confirm</span><span class="btn ol" data-go="n0">Cancel</span></div></div><div class="bb"><div class="items"><div class="it"><svg class="ic s18"><use href="#i-flag"/></svg>Resign</div><div class="it"><svg class="ic s18"><use href="#i-half"/></svg>Draw</div><div class="it"><svg class="ic s18"><use href="#i-cpu"/></svg>Analysis</div><div class="it"><svg class="ic s18"><use href="#i-chat"/></svg>Chat</div></div><div class="nav"><span><svg class="ic s18"><use href="#i-left"/></svg></span><span><svg class="ic s18"><use href="#i-right"/></svg></span></div><div class="gesture"></div></div></div></figure>
+  <aside class="ptp-note"><h3>The jump</h3><ul><li>The confirmation card is added under the moves, so the free space above and below shrinks and <b>the board moves up</b> by half the card's height. Confirm or Cancel and it moves back down.</li><li>Why: the layout (<code>game_layout.dart</code>) is a centred column, with two flexible areas around the board and the card at the end. Knightly already keeps room for the card when it sizes the board (<code>kActionDockHeight</code>), so the board never gets covered, but it doesn't keep the board's position.</li></ul></aside>
+</div>
+<div class="ptp-s" data-sid="n2" data-group="Today: the board jumps" data-title="Sent: the board moves back">
+  <figure class="phone"><div class="screen fix corr"><div class="sbar" data-t="09:14"></div><div class="gtop"><svg class="ic "><use href="#i-back"/></svg><span>Correspondence · 3 days</span><span class="gact"><svg class="ic "><use href="#i-dots"/></svg></span></div><div class="cflex"></div><div class="pl"><div class="who"><div class="nm"><b>MarcoP</b><span>1550</span></div></div><span class="clk on">2 days</span></div><div class="bw"><div class="board" data-coords data-fen="r1bq1r2/ppp2pk1/2np1n2/2b1p1B1/2B1P3/2PP1Q2/PP3PPP/RN3RK1" data-last="d1,f3"></div></div><div class="pl"><div class="who"><div class="nm"><b>knightrider_07</b><span>1512</span></div></div><span class="clk">3 days</span></div><div class="mv"><span>9. Nxg5 hxg5</span><span>10. Bxg5 <b>Kg7</b></span><span>11. Qf3</span></div><div class="status">Sent · MarcoP to move</div><div class="cflex"></div><div class="bb"><div class="items"><div class="it"><svg class="ic s18"><use href="#i-flag"/></svg>Resign</div><div class="it"><svg class="ic s18"><use href="#i-half"/></svg>Draw</div><div class="it"><svg class="ic s18"><use href="#i-cpu"/></svg>Analysis</div><div class="it"><svg class="ic s18"><use href="#i-chat"/></svg>Chat</div></div><div class="nav"><span><svg class="ic s18"><use href="#i-left"/></svg></span><span><svg class="ic s18"><use href="#i-right"/></svg></span></div><div class="gesture"></div></div></div></figure>
+  <aside class="ptp-note"><h3>And back down</h3><ul><li>The card goes, and the board drops back to where it was: two jumps for every move you play with confirmation on.</li></ul></aside>
+</div>
+<div class="ptp-s" data-sid="a0" data-group="Fix A: a kept space (recommended)" data-title="Your move">
+  <figure class="phone"><div class="screen fix corr"><div class="sbar" data-t="09:14"></div><div class="gtop"><svg class="ic "><use href="#i-back"/></svg><span>Correspondence · 3 days</span><span class="gact"><svg class="ic "><use href="#i-dots"/></svg></span></div><div class="cflex"></div><div class="pl"><div class="who"><div class="nm"><b>MarcoP</b><span>1550</span></div></div><span class="clk">2 days</span></div><div class="bw" data-go="a1"><div class="board" data-coords data-fen="r1bq1r2/ppp2pk1/2np1n2/2b1p1B1/2B1P3/2PP4/PP3PPP/RN1Q1RK1" data-last="g8,g7"></div></div><div class="pl"><div class="who"><div class="nm"><b>knightrider_07</b><span>1512</span></div></div><span class="clk on">3 days</span></div><div class="mv"><span>9. Nxg5 hxg5</span><span>10. Bxg5 <b>Kg7</b></span></div><div class="status">Your move · tap the board to play 11. Qf3</div><div class="cflex"></div><div class="dockslot"></div><div class="bb"><div class="items"><div class="it"><svg class="ic s18"><use href="#i-flag"/></svg>Resign</div><div class="it"><svg class="ic s18"><use href="#i-half"/></svg>Draw</div><div class="it"><svg class="ic s18"><use href="#i-cpu"/></svg>Analysis</div><div class="it"><svg class="ic s18"><use href="#i-chat"/></svg>Chat</div></div><div class="nav"><span><svg class="ic s18"><use href="#i-left"/></svg></span><span><svg class="ic s18"><use href="#i-right"/></svg></span></div><div class="gesture"></div></div></div></figure>
+  <aside class="ptp-note"><h3>Fix A · a kept space</h3><ul><li>The space the card needs is always kept above the bottom bar (outlined when "Show tap areas" is on). The board sits a little higher than today, and stays there.</li><li>Tap the board.</li></ul></aside>
+</div>
+<div class="ptp-s" data-sid="a1" data-group="Fix A: a kept space (recommended)" data-title="Confirm: nothing moves">
+  <figure class="phone"><div class="screen fix corr"><div class="sbar" data-t="09:14"></div><div class="gtop"><svg class="ic "><use href="#i-back"/></svg><span>Correspondence · 3 days</span><span class="gact"><svg class="ic "><use href="#i-dots"/></svg></span></div><div class="cflex"></div><div class="pl"><div class="who"><div class="nm"><b>MarcoP</b><span>1550</span></div></div><span class="clk">2 days</span></div><div class="bw"><div class="board" data-coords data-fen="r1bq1r2/ppp2pk1/2np1n2/2b1p1B1/2B1P3/2PP1Q2/PP3PPP/RN3RK1" data-pend="d1,f3"></div></div><div class="pl"><div class="who"><div class="nm"><b>knightrider_07</b><span>1512</span></div></div><span class="clk on">3 days</span></div><div class="mv"><span>9. Nxg5 hxg5</span><span>10. Bxg5 <b>Kg7</b></span><span>11. Qf3</span></div><div class="status">Confirm or cancel below</div><div class="cflex"></div><div class="dockslot"><div class="dock"><div class="h">Play Qf3?</div><div class="s">Move confirmation is on.</div><div class="acts"><span class="btn" data-go="a2">Confirm</span><span class="btn ol" data-go="a0">Cancel</span></div></div></div><div class="bb"><div class="items"><div class="it"><svg class="ic s18"><use href="#i-flag"/></svg>Resign</div><div class="it"><svg class="ic s18"><use href="#i-half"/></svg>Draw</div><div class="it"><svg class="ic s18"><use href="#i-cpu"/></svg>Analysis</div><div class="it"><svg class="ic s18"><use href="#i-chat"/></svg>Chat</div></div><div class="nav"><span><svg class="ic s18"><use href="#i-left"/></svg></span><span><svg class="ic s18"><use href="#i-right"/></svg></span></div><div class="gesture"></div></div></div></figure>
+  <aside class="ptp-note"><h3>Nothing moves</h3><ul><li>The card fills the kept space. The board, the players and the moves stay exactly where they were.</li><li>This is what the design intended: the spec's game screens keep this flexible space empty when there's no card (see <a href="#game-states">Live game states</a>).</li><li>The same space serves every card: draw offers, takebacks, the result, an opponent who left.</li></ul></aside>
+</div>
+<div class="ptp-s" data-sid="a2" data-group="Fix A: a kept space (recommended)" data-title="Sent">
+  <figure class="phone"><div class="screen fix corr"><div class="sbar" data-t="09:14"></div><div class="gtop"><svg class="ic "><use href="#i-back"/></svg><span>Correspondence · 3 days</span><span class="gact"><svg class="ic "><use href="#i-dots"/></svg></span></div><div class="cflex"></div><div class="pl"><div class="who"><div class="nm"><b>MarcoP</b><span>1550</span></div></div><span class="clk on">2 days</span></div><div class="bw"><div class="board" data-coords data-fen="r1bq1r2/ppp2pk1/2np1n2/2b1p1B1/2B1P3/2PP1Q2/PP3PPP/RN3RK1" data-last="d1,f3"></div></div><div class="pl"><div class="who"><div class="nm"><b>knightrider_07</b><span>1512</span></div></div><span class="clk">3 days</span></div><div class="mv"><span>9. Nxg5 hxg5</span><span>10. Bxg5 <b>Kg7</b></span><span>11. Qf3</span></div><div class="status">Sent · MarcoP to move</div><div class="cflex"></div><div class="dockslot"></div><div class="bb"><div class="items"><div class="it"><svg class="ic s18"><use href="#i-flag"/></svg>Resign</div><div class="it"><svg class="ic s18"><use href="#i-half"/></svg>Draw</div><div class="it"><svg class="ic s18"><use href="#i-cpu"/></svg>Analysis</div><div class="it"><svg class="ic s18"><use href="#i-chat"/></svg>Chat</div></div><div class="nav"><span><svg class="ic s18"><use href="#i-left"/></svg></span><span><svg class="ic s18"><use href="#i-right"/></svg></span></div><div class="gesture"></div></div></div></figure>
+  <aside class="ptp-note"><h3>Sent</h3><ul><li>The card goes; the space stays empty.</li><li>The board's size doesn't change: Knightly already sizes it to leave room for the card. Only its position becomes fixed.</li></ul></aside>
+</div>
+<div class="ptp-s" data-sid="b0" data-group="Fix B: a floating card" data-title="Your move">
+  <figure class="phone"><div class="screen fix corr"><div class="sbar" data-t="09:14"></div><div class="gtop"><svg class="ic "><use href="#i-back"/></svg><span>Correspondence · 3 days</span><span class="gact"><svg class="ic "><use href="#i-dots"/></svg></span></div><div class="cflex"></div><div class="pl"><div class="who"><div class="nm"><b>MarcoP</b><span>1550</span></div></div><span class="clk">2 days</span></div><div class="bw" data-go="b1"><div class="board" data-coords data-fen="r1bq1r2/ppp2pk1/2np1n2/2b1p1B1/2B1P3/2PP4/PP3PPP/RN1Q1RK1" data-last="g8,g7"></div></div><div class="pl"><div class="who"><div class="nm"><b>knightrider_07</b><span>1512</span></div></div><span class="clk on">3 days</span></div><div class="mv"><span>9. Nxg5 hxg5</span><span>10. Bxg5 <b>Kg7</b></span></div><div class="status">Your move · tap the board to play 11. Qf3</div><div class="cflex"></div><div class="bb"><div class="items"><div class="it"><svg class="ic s18"><use href="#i-flag"/></svg>Resign</div><div class="it"><svg class="ic s18"><use href="#i-half"/></svg>Draw</div><div class="it"><svg class="ic s18"><use href="#i-cpu"/></svg>Analysis</div><div class="it"><svg class="ic s18"><use href="#i-chat"/></svg>Chat</div></div><div class="nav"><span><svg class="ic s18"><use href="#i-left"/></svg></span><span><svg class="ic s18"><use href="#i-right"/></svg></span></div><div class="gesture"></div></div></div></figure>
+  <aside class="ptp-note"><h3>Fix B · a floating card</h3><ul><li>The "just place it absolute" option: the layout stays as today, and the card floats over the bottom of the screen when it's needed. Tap the board.</li></ul></aside>
+</div>
+<div class="ptp-s" data-sid="b1" data-group="Fix B: a floating card" data-title="Confirm: the card covers">
+  <figure class="phone"><div class="screen fix corr"><div class="sbar" data-t="09:14"></div><div class="gtop"><svg class="ic "><use href="#i-back"/></svg><span>Correspondence · 3 days</span><span class="gact"><svg class="ic "><use href="#i-dots"/></svg></span></div><div class="cflex"></div><div class="pl"><div class="who"><div class="nm"><b>MarcoP</b><span>1550</span></div></div><span class="clk">2 days</span></div><div class="bw"><div class="board" data-coords data-fen="r1bq1r2/ppp2pk1/2np1n2/2b1p1B1/2B1P3/2PP1Q2/PP3PPP/RN3RK1" data-pend="d1,f3"></div></div><div class="pl"><div class="who"><div class="nm"><b>knightrider_07</b><span>1512</span></div></div><span class="clk on">3 days</span></div><div class="mv"><span>9. Nxg5 hxg5</span><span>10. Bxg5 <b>Kg7</b></span><span>11. Qf3</span></div><div class="status">Confirm or cancel below</div><div class="cflex"></div><div class="bb"><div class="items"><div class="it"><svg class="ic s18"><use href="#i-flag"/></svg>Resign</div><div class="it"><svg class="ic s18"><use href="#i-half"/></svg>Draw</div><div class="it"><svg class="ic s18"><use href="#i-cpu"/></svg>Analysis</div><div class="it"><svg class="ic s18"><use href="#i-chat"/></svg>Chat</div></div><div class="nav"><span><svg class="ic s18"><use href="#i-left"/></svg></span><span><svg class="ic s18"><use href="#i-right"/></svg></span></div><div class="gesture"></div></div><div class="dockfloat"><div class="dock"><div class="h">Play Qf3?</div><div class="s">Move confirmation is on.</div><div class="acts"><span class="btn" data-go="b2">Confirm</span><span class="btn ol" data-go="b0">Cancel</span></div></div></div></div></figure>
+  <aside class="ptp-note"><h3>It covers what's under it</h3><ul><li>The board doesn't move.</li><li>But the card sits on top of whatever is below the board: here the moves and the status; on a shorter phone, <b>your own name and clock</b>. In a live game, a draw offer covering your running clock is a problem; in correspondence it matters less.</li></ul></aside>
+</div>
+<div class="ptp-s" data-sid="b2" data-group="Fix B: a floating card" data-title="Sent">
+  <figure class="phone"><div class="screen fix corr"><div class="sbar" data-t="09:14"></div><div class="gtop"><svg class="ic "><use href="#i-back"/></svg><span>Correspondence · 3 days</span><span class="gact"><svg class="ic "><use href="#i-dots"/></svg></span></div><div class="cflex"></div><div class="pl"><div class="who"><div class="nm"><b>MarcoP</b><span>1550</span></div></div><span class="clk on">2 days</span></div><div class="bw"><div class="board" data-coords data-fen="r1bq1r2/ppp2pk1/2np1n2/2b1p1B1/2B1P3/2PP1Q2/PP3PPP/RN3RK1" data-last="d1,f3"></div></div><div class="pl"><div class="who"><div class="nm"><b>knightrider_07</b><span>1512</span></div></div><span class="clk">3 days</span></div><div class="mv"><span>9. Nxg5 hxg5</span><span>10. Bxg5 <b>Kg7</b></span><span>11. Qf3</span></div><div class="status">Sent · MarcoP to move</div><div class="cflex"></div><div class="bb"><div class="items"><div class="it"><svg class="ic s18"><use href="#i-flag"/></svg>Resign</div><div class="it"><svg class="ic s18"><use href="#i-half"/></svg>Draw</div><div class="it"><svg class="ic s18"><use href="#i-cpu"/></svg>Analysis</div><div class="it"><svg class="ic s18"><use href="#i-chat"/></svg>Chat</div></div><div class="nav"><span><svg class="ic s18"><use href="#i-left"/></svg></span><span><svg class="ic s18"><use href="#i-right"/></svg></span></div><div class="gesture"></div></div></div></figure>
+  <aside class="ptp-note"><h3>Sent</h3><ul><li>The card goes and everything is visible again.</li><li>Both fixes are a small change to <code>game_layout.dart</code> (Dart only, so a patch). A is the safer one: nothing is ever covered and nothing moves.</li></ul></aside>
+</div>
+
+  </div><div class="ptp-notes"></div></div>
+</section>
+<!-- /ptp -->
 
 <section class="docsec" id="chat">
   <div class="secnum">3 · Screens · Live game</div>
@@ -1742,7 +1886,7 @@ footer p + p{margin-top:8px}
     <div class="aside notes">
       <h3>Analysis menu (action sheet)</h3>
       <ul>
-        <li>Groups: board (Settings, Flip board), Knightly (Lessons learned), sharing (FEN, PGN), lichess analysis (request a computer analysis, learn from your mistakes), tools (board editor, continue from here, add to study), then Clear local data on its own.</li>
+        <li>Groups: board (Settings, Flip board), Knightly (Review this game), sharing (FEN, PGN), lichess analysis (request a computer analysis, learn from your mistakes), tools (board editor, continue from here, add to study), then Clear local data on its own.</li>
         <li><b>Variant</b> only shows on the standalone analysis board (not for a game); it's drawn greyed out here to show where it goes.</li>
         <li>Clear local data asks for confirmation with a dialog.</li>
       </ul>
@@ -1759,7 +1903,7 @@ footer p + p{margin-top:8px}
           <div class="sec" style="margin-top:6px"><span class="cap"><b>Display</b></span></div>
           <div class="mrow"><div class="t">Sound</div><span class="tog on"></span></div>
           <div class="mrow"><div class="t">Inline notation<span>Moves as a paragraph instead of a table</span></div><span class="tog on"></span></div>
-          <div class="mrow"><div class="t">Show my comments<span>Your notes and lessons learned on moves</span></div><span class="tog on"></span></div>
+          <div class="mrow"><div class="t">Show my comments<span>Your notes on moves</span></div><span class="tog on"></span></div>
           <div class="mrow"><div class="t">Engine lines<span>The lines panel under the board</span></div><span class="tog on"></span></div>
           <div class="mrow"><div class="t">Opening explorer</div><span class="tog"></span></div>
           <div class="sec"><span class="cap"><b>Computer analysis</b></span></div>
@@ -2132,6 +2276,361 @@ footer p + p{margin-top:8px}
   </div>
 </section>
 
+
+
+
+
+
+
+
+
+<!-- ptp:epub -->
+<section class="docsec" id="epub-proto">
+  <div class="secnum">3 · Prototype · Study</div>
+  <h2 class="doc">A book into a study<span class="ddir">Clickable prototype</span></h2>
+  <p class="d">Turning a DRM-free EPUB chess book into a private lichess study: pick the book, Knightly reads the chess out of it (whatever the publisher's layout), you check what it found and fix what it couldn't, then it uploads one chapter per game. Not built yet.</p>
+  <div class="ptp"><nav class="ptp-map"></nav><div class="ptp-stage B">
+<!-- ============ Start ============ -->
+<div class="ptp-s" data-sid="b0" data-group="Start" data-title="Studies · create">
+  <figure class="phone"><div class="screen">
+    <div class="sbar" data-t="20:10"></div>
+    <div class="body">
+      <div class="appbar"><svg class="ic"><use href="#i-back"/></svg><span class="ttl">Studies</span><span class="icons"><svg class="ic"><use href="#i-search"/></svg><svg class="ic" data-go="b0s"><use href="#i-plus"/></svg></span></div>
+      <div class="seg" style="margin:4px 0 6px"><span class="on">All</span><span>Mine</span><span>Bookmarked</span></div>
+      <div class="row"><svg class="ic s18"><use href="#i-book"/></svg><div class="t"><b>Caro-Kann repertoire</b><span>Private · 14 chapters · opened yesterday</span></div></div>
+      <div class="row"><svg class="ic s18"><use href="#i-book"/></svg><div class="t"><b>Rook endgames</b><span>Private · 9 chapters</span></div></div>
+      <div class="row"><svg class="ic s18"><use href="#i-book"/></svg><div class="t"><b>Games vs club players</b><span>Unlisted · 22 chapters</span></div></div>
+    </div>
+    <div class="tabbar" data-tab="train"></div>
+  </div></figure>
+  <aside class="ptp-note"><h3>Where it starts</h3><ul>
+    <li>Your studies, as today. <b>+</b> (top right) opens the create choices. Tap it.</li>
+    <li>Importing needs you to be signed in, since the book becomes a study on your lichess account.</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="b0s" data-group="Start" data-title="Create · from a book">
+  <figure class="phone"><div class="screen fix">
+    <div class="sbar" data-t="20:10"></div>
+    <div class="body" style="opacity:.35">
+      <div class="appbar"><svg class="ic"><use href="#i-back"/></svg><span class="ttl">Studies</span><span class="icons"><svg class="ic"><use href="#i-search"/></svg><svg class="ic"><use href="#i-plus"/></svg></span></div>
+      <div class="row"><svg class="ic s18"><use href="#i-book"/></svg><div class="t"><b>Caro-Kann repertoire</b><span>Private · 14 chapters</span></div></div>
+      <div class="row"><svg class="ic s18"><use href="#i-book"/></svg><div class="t"><b>Rook endgames</b><span>Private · 9 chapters</span></div></div>
+    </div>
+    <div class="grow"></div>
+    <div class="sheet">
+      <div class="handle"></div>
+      <div class="sh"><b>New study</b><span></span><svg class="ic s18" data-go="b0"><use href="#i-x"/></svg></div>
+      <div class="row"><svg class="ic s18"><use href="#i-plus"/></svg><div class="t"><b>Empty study</b><span>Add chapters yourself</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+      <div class="row"><svg class="ic s18"><use href="#i-upload"/></svg><div class="t"><b>From PGN</b><span>Paste or pick a .pgn file</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+      <div class="row" data-go="b1"><svg class="ic s18"><use href="#i-book"/></svg><div class="t"><b>From a book<span class="yt">New</span></b><span>An EPUB: its games become chapters</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+    </div>
+    <div class="gesture"></div>
+  </div></figure>
+  <aside class="ptp-note"><h3>From a book</h3><ul>
+    <li>A third way to create a study, next to the existing two.</li>
+    <li>EPUB only, and DRM-free only. Kindle, Adobe-protected books and app books such as Forward Chess can't be read. Scanned PDFs go through the PC route first (OCR, then Calibre to EPUB) and come in here as an EPUB.</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="b1" data-group="Start" data-title="Pick the EPUB">
+  <figure class="phone"><div class="screen">
+    <div class="sbar" data-t="20:11"></div>
+    <div class="body">
+      <div class="appbar"><svg class="ic" data-go="b0s"><use href="#i-x"/></svg><span class="ttl" style="font-size:19px">Downloads</span><svg class="ic"><use href="#i-search"/></svg></div>
+      <p class="muted" style="font-size:12px;margin:-4px 0 4px">System file picker · showing .epub</p>
+      <div class="row" data-go="b2"><span class="fileic">EPUB</span><div class="t"><b>Classic Games Explained.epub</b><span>4.2 MB · 2 Dec</span></div></div>
+      <div class="row"><span class="fileic">EPUB</span><div class="t"><b>Endgame Manual (sample).epub</b><span>1.1 MB · 18 Nov</span></div></div>
+      <div class="row"><span class="fileic">EPUB</span><div class="t"><b>Opening Repertoire.epub</b><span>6.8 MB · 3 Oct</span></div></div>
+      <div class="inote"><svg class="ic s14"><use href="#i-info"/></svg><span>The book stays on your phone. Only the games you upload go to lichess, as a study (private unless you choose otherwise).</span></div>
+    </div>
+  </div></figure>
+  <aside class="ptp-note"><h3>Picking the file</h3><ul>
+    <li>Android's own file picker, filtered to .epub. It uses <code>file_picker</code>, already in the app, so this can ship as a patch.</li>
+    <li>The sample book here is made up. The real test was the Nunn EPUB: all 30 games replayed legally from the text.</li>
+  </ul></aside>
+</div>
+
+<!-- ============ Read ============ -->
+<div class="ptp-s" data-sid="b2" data-group="Read the book" data-title="Reading the book">
+  <figure class="phone"><div class="screen">
+    <div class="sbar" data-t="20:11"></div>
+    <div class="body">
+      <div class="appbar"><svg class="ic" data-go="b1"><use href="#i-x"/></svg><span class="ct">Import · 1 of 4 · Read</span></div>
+      <div class="prog" data-step="1" data-of="4"></div>
+      <div class="cover"><span>Classic Games<br>Explained</span></div>
+      <div class="d1" style="margin:14px 0 4px;font-size:28px">Reading the book.</div>
+      <p class="muted" style="font-size:13px">Classic Games Explained · A. Writer</p>
+      <div class="wsteps">
+        <div class="stp done"><span class="n">✓</span><div class="t"><b>Unpacked</b><span>34 pages, in the book's order</span></div></div>
+        <div class="stp done"><span class="n">✓</span><div class="t"><b>Found the chess</b><span>1,912 moves · 41 diagrams</span></div></div>
+        <div class="stp now"><span class="n">3</span><div class="t"><b>Replaying the moves</b><span>Game 17 of 24</span></div></div>
+        <div class="stp"><span class="n">4</span><div class="t"><b>Checking the diagrams</b><span>Against the replayed positions</span></div></div>
+      </div>
+      <div class="pbar"><i style="width:68%"></i></div>
+      <p class="muted" style="font-size:12px;margin-top:6px">About 20 seconds. Nothing is uploaded yet.</p>
+      <span class="btn ol block" style="margin-top:20px" data-go="b3">(Prototype: skip ahead)</span>
+    </div>
+  </div></figure>
+  <aside class="ptp-note"><h3>Reading</h3><ul>
+    <li>All on the phone: unzip, read the pages in the book's order, then find the chess. The converter works on the chess, not the layout, so it isn't tied to one publisher:
+      <ul><li>text that looks like moves is tried on a board: real moves stay legal in sequence, while words that only resemble moves fail;</li><li>games are found where the moves restart, at "Game 6" headers, or at "Name – Name, year" lines, not from the EPUB's chapters, which are often broken;</li><li>a move that restarts from an earlier position becomes a side-line.</li></ul></li>
+    <li>Diagrams are read by board vision and compared with the replayed position, which catches typos.</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="b3" data-group="Read the book" data-title="What was found">
+  <figure class="phone"><div class="screen">
+    <div class="sbar" data-t="20:12"></div>
+    <div class="body">
+      <div class="appbar"><svg class="ic" data-go="b1"><use href="#i-x"/></svg><span class="ct">Import · 2 of 4 · Check</span></div>
+      <div class="prog" data-step="2" data-of="4"></div>
+      <div class="d1" style="margin-top:0">24 games.</div>
+      <div class="gstats"><div><b class="num">22</b><span>replay fully</span></div><div><b class="num">2</b><span>need a look</span></div><div><b class="num">186</b><span>side-lines</span></div></div>
+      <div class="sec"><span class="cap"><b>Chapters</b></span><span class="ct">1 study · 25 of 64</span></div>
+      <div class="row"><div class="t"><b>One chapter per game</b><span>Named "Game 4 · Byrne – Fischer"</span></div><span class="tog on" data-tog></span></div>
+      <div class="row"><div class="t"><b>Introduction as chapter 1</b><span>The text before the first game</span></div><span class="tog on" data-tog></span></div>
+      <div class="row"><div class="t"><b>Side-lines from the text</b><span>Lines inside the prose, as real variations</span></div><span class="tog on" data-tog></span></div>
+      <div class="row"><div class="t"><b>Mark the book's diagrams</b><span>"Diagram" in the comment of the move the book shows one after</span></div><span class="tog on" data-tog></span></div>
+      <div class="sec"><span class="cap"><b>Parts</b></span></div>
+      <p class="muted" style="font-size:12.5px;margin-top:6px">1 Attack (8) · 2 Defence (6) · 3 Endgames (10)</p>
+      <span class="btn block" style="margin-top:20px" data-go="b4">Check the games</span>
+    </div>
+  </div></figure>
+  <aside class="ptp-note"><h3>What was found</h3><ul>
+    <li>The count first: how many games replay to the end, how many need you, and how many side-lines were found in the prose.</li>
+    <li>A study holds at most <b>64 chapters</b>. A bigger book becomes several private studies, "Book (1/2)", "Book (2/2)", split at a part boundary.</li>
+    <li>"Side-lines from the text" can be turned off if a book's prose produces odd lines: then the prose stays as comments only.</li>
+  </ul></aside>
+</div>
+
+<!-- ============ Check ============ -->
+<div class="ptp-s" data-sid="b4" data-group="Check the games" data-title="The games, checked">
+  <figure class="phone"><div class="screen">
+    <div class="sbar" data-t="20:12"></div>
+    <div class="body">
+      <div class="appbar"><svg class="ic" data-go="b3"><use href="#i-back"/></svg><span class="ct">Import · 2 of 4 · Check</span></div>
+      <div class="prog" data-step="2" data-of="4"></div>
+      <div class="chips" style="margin:2px 0 6px"><span class="chip" data-radio="f">All 24</span><span class="chip on" data-radio="f">Need a look · 2</span><span class="chip" data-radio="f">Skipped</span></div>
+      <div class="sec" style="margin-top:12px"><span class="cap"><b>1 · Attack</b></span></div>
+      <div class="row" data-go="b5"><span class="cb" style="background:var(--acc);border-color:var(--acc)"><svg class="ic s14 b" style="color:var(--bg)"><use href="#i-check"/></svg></span><div class="t"><b>Game 1 · Morphy – Duke Karl / Count Isouard</b><span>Paris 1858 · 17 moves · 9 side-lines</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+      <div class="row lift" data-go="b6"><span class="warn">!</span><div class="t"><b>Game 3 · Rotlewi – Rubinstein</b><span>Stops at move 23: two knights can go to d5</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+      <div class="sec"><span class="cap"><b>3 · Endgames</b></span></div>
+      <div class="row lift" data-go="b7"><span class="warn">!</span><div class="t"><b>Game 19 · Lasker – Tarrasch</b><span>Pieces drawn as pictures: name them once</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+      <span class="btn block" style="margin-top:22px" data-go="b8">Upload 24 games</span>
+      <p class="muted" style="font-size:12px;text-align:center;margin-top:8px">Not fixed? Game 3 is uploaded up to move 22; the book's text after it goes in as the last comment.</p>
+    </div>
+  </div></figure>
+  <aside class="ptp-note"><h3>Checking the games</h3><ul>
+    <li>Every game, grouped by the book's parts, with a cobalt tick when it replays to the end. The list opens filtered to the ones that need you.</li>
+    <li>"Need a look" happens while <b>reading the book</b>, before anything is uploaded: the converter replays every move on a board, and stops where the book's text doesn't give one legal move. Here the book wrote "23 Nd5" when two knights can go to d5 (the book's own ambiguity, or a typo). It's not a problem with lichess or the study.</li>
+    <li>You don't have to fix them. An unfixed game is still uploaded, up to the last move that replayed (move 22 here), with the rest of the book's text as its last comment, so one unclear move never blocks the book.</li>
+    <li>Tap a ticked game to preview its chapter, or a flagged one to fix it.</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="b5" data-group="Check the games" data-title="Preview a chapter">
+  <figure class="phone"><div class="screen fix">
+    <div class="sbar" data-t="20:13"></div>
+    <div class="gtop"><svg class="ic" data-go="b4"><use href="#i-back"/></svg><span>Chapter 2 of 25 · Game 1</span><svg class="ic" data-go="b4"><use href="#i-menu"/></svg></div>
+    <div class="st"><b>Morphy – Duke Karl / Count Isouard</b><span>Paris 1858 · Philidor Defence · 1–0</span></div>
+    <div class="bw"><div class="board" data-coords data-fen="rn2kb1r/ppp1qppp/5n2/4p3/2B1P3/1QN5/PPP2PPP/R1B1K2R" data-last="b1,c3"></div></div>
+    <div class="mvtext" style="padding:10px 14px 0;font-size:13.5px;line-height:1.55">
+      <span>6. Bc4 Nf6 7. Qb3 Qe7</span> <b style="box-shadow:inset 0 -2px 0 var(--acc)">8. Nc3</b>
+      <span class="cmt">The book's comment on the move, as the chapter's comment. (Sample text.)</span>
+      <span class="var">(8. Qxb7 Qb4+ 9. Qxb4 Bxb4+)</span> 8… c6 9. Bg5 b5
+    </div>
+    <div class="grow"></div>
+    <div style="display:flex;gap:8px;padding:0 14px 26px"><span class="btn ol" style="flex:1" data-go="b4">‹ Introduction</span><span class="btn ol" style="flex:none;width:96px" data-pick>Leave out</span><span class="btn" style="flex:1" data-go="b5b">Game 2 ›</span></div>
+    <div class="gesture"></div>
+  </div></figure>
+  <aside class="ptp-note"><h3>A chapter, before uploading</h3><ul>
+    <li>Exactly what the study chapter will hold: the PGN headers from the game's heading, the moves, the book's comments on their moves, and side-lines in brackets.</li>
+    <li><b>The whole book can be paged through</b>, chapter by chapter: ‹ and › at the bottom go to the previous and next chapter (the introduction, then each game), and ☰ at the top goes back to the list. It's a preview of the whole study before it exists.</li>
+    <li>Step through each game with the board. "Leave out" keeps that chapter out of the study.</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="b5b" data-group="Check the games" data-title="Preview: the next chapter">
+  <figure class="phone"><div class="screen fix">
+    <div class="sbar" data-t="20:13"></div>
+    <div class="gtop"><svg class="ic" data-go="b4"><use href="#i-back"/></svg><span>Chapter 3 of 25 · Game 2</span><svg class="ic" data-go="b4"><use href="#i-menu"/></svg></div>
+    <div class="st"><b>Anderssen – Kieseritzky</b><span>London 1851 · King's Gambit · 1–0</span></div>
+    <div class="bw"><div class="board" data-coords data-fen="rnb1kbnr/pppp1ppp/8/8/2B1Pp1q/8/PPPP2PP/RNBQ1KNR" data-last="e1,f1"></div></div>
+    <div class="mvtext" style="padding:10px 14px 0;font-size:13.5px;line-height:1.55">
+      <span>1. e4 e5 2. f4 exf4 3. Bc4 Qh4+</span> <b style="box-shadow:inset 0 -2px 0 var(--acc)">4. Kf1</b>
+      <span class="cmt">The book's comment on the move. (Sample text.) Diagram</span>
+      4… b5 5. Bxb5 Nf6 6. Nf3 Qh6
+    </div>
+    <div class="grow"></div>
+    <div style="display:flex;gap:8px;padding:0 14px 26px"><span class="btn ol" style="flex:1" data-go="b5">‹ Game 1</span><span class="btn ol" style="flex:none;width:96px" data-pick>Leave out</span><span class="btn" style="flex:1" data-go="b6">Game 3 ›</span></div>
+    <div class="gesture"></div>
+  </div></figure>
+  <aside class="ptp-note"><h3>The next chapter</h3><ul>
+    <li>Paging on from Game 1. "Diagram" at the end of the comment is the <b>Mark the book's diagrams</b> option: the book shows a diagram after 4. Kf1, so the study says so there, a cue to stop and look at the position as the book intends.</li>
+    <li>Paging reaches Game 3 next, which needs a look, so › opens it on the move to fix.</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="b6" data-group="Check the games" data-title="Fix a move">
+  <figure class="phone"><div class="screen fix">
+    <div class="sbar" data-t="20:14"></div>
+    <div class="gtop"><svg class="ic" data-go="b4"><use href="#i-back"/></svg><span>Game 3 · move 23</span><span style="width:24px"></span></div>
+    <div class="st"><b>Which knight?</b><span>The book says "23 Nd5": both knights can go there</span></div>
+    <div class="bw"><div class="board" data-coords data-fen="2r2rk1/pp3ppp/8/8/1N6/4N3/PP3PPP/2R2RK1" data-arrow="e3,d5"></div></div>
+    <div class="ub"><span>The diagram after this move shows the knight from <b style="color:var(--text)">e3</b></span></div>
+    <div style="padding:8px 14px 0">
+      <div class="chips"><span class="chip on" data-radio="k">Ned5 · from e3 · matches the diagram</span><span class="chip" data-radio="k">Nbd5 · from b4</span></div>
+    </div>
+    <div class="grow"></div>
+    <div style="display:flex;gap:8px;padding:0 14px 26px"><span class="btn ol" style="flex:1" data-go="b4">Cut the game here</span><span class="btn" style="flex:1" data-go="b4">Use Ned5 · continue</span></div>
+    <div class="gesture"></div>
+  </div></figure>
+  <aside class="ptp-note"><h3>Fixing a move</h3><ul>
+    <li>Where the replay stops, Knightly says why in plain words and offers the legal moves closest to what the book wrote, best guess first. The best guess comes from the next diagram when there is one.</li>
+    <li>Other cases use the same screen: a typo ("Bd6" where only Bd3 is legal), a missing move, or a move read wrongly from a scan.</li>
+    <li>"Cut the game here" keeps everything up to this move, with the rest of the text as the last comment.</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="b7" data-group="Check the games" data-title="Name the piece pictures">
+  <figure class="phone"><div class="screen">
+    <div class="sbar" data-t="20:15"></div>
+    <div class="body">
+      <div class="appbar"><svg class="ic" data-go="b4"><use href="#i-back"/></svg><span class="ttl" style="font-size:19px">Piece pictures</span><span></span></div>
+      <p class="muted" style="font-size:13px;margin:0 0 6px">This part of the book draws pieces as small pictures in the moves. Say once what each one is.</p>
+      <div class="pic"><span class="img">♘</span><div class="t"><b>Used 214 times</b><span>"23 <i>[picture]</i>d5"</span></div></div>
+      <div class="chips sm"><span class="chip" data-radio="p1">King</span><span class="chip" data-radio="p1">Queen</span><span class="chip" data-radio="p1">Rook</span><span class="chip" data-radio="p1">Bishop</span><span class="chip on" data-radio="p1">Knight</span></div>
+      <div class="pic"><span class="img">♗</span><div class="t"><b>Used 187 times</b><span>Guess: bishop (only a bishop fits 91 %)</span></div></div>
+      <div class="chips sm"><span class="chip" data-radio="p2">King</span><span class="chip" data-radio="p2">Queen</span><span class="chip" data-radio="p2">Rook</span><span class="chip on" data-radio="p2">Bishop</span><span class="chip" data-radio="p2">Knight</span></div>
+      <div class="pic"><span class="img">♖</span><div class="t"><b>Used 160 times</b><span>Guess: rook (only a rook fits 97 %)</span></div></div>
+      <div class="chips sm"><span class="chip" data-radio="p3">King</span><span class="chip" data-radio="p3">Queen</span><span class="chip on" data-radio="p3">Rook</span><span class="chip" data-radio="p3">Bishop</span><span class="chip" data-radio="p3">Knight</span></div>
+      <span class="btn block" style="margin-top:20px" data-go="b4">Replay with these</span>
+    </div>
+  </div></figure>
+  <aside class="ptp-note"><h3>Pieces drawn as pictures</h3><ul>
+    <li>Some books draw figurines as tiny images instead of text. Knightly groups identical images, guesses each from the moves where only one piece fits, and asks you to confirm. Then it replays the affected games.</li>
+    <li>The same idea fixes scanned books where OCR turned ♘ into junk like "&": the junk is learned per book.</li>
+  </ul></aside>
+</div>
+
+<!-- ============ Upload ============ -->
+<div class="ptp-s" data-sid="b8" data-group="Upload" data-title="Name the study">
+  <figure class="phone"><div class="screen">
+    <div class="sbar" data-t="20:16"></div>
+    <div class="body">
+      <div class="appbar"><svg class="ic" data-go="b4"><use href="#i-back"/></svg><span class="ct">Import · 3 of 4 · Upload</span></div>
+      <div class="prog" data-step="3" data-of="4"></div>
+      <div class="d1" style="margin-top:0">Your study.</div>
+      <div class="cap" style="font-size:10.5px">Name</div>
+      <div class="field" style="margin-top:6px"><span class="ph">Classic Games Explained<i></i></span></div>
+      <div class="sec"><span class="cap"><b>Visibility</b></span></div>
+      <div class="seg" style="margin-top:10px"><span class="on" data-radio="vis">Private</span><span data-radio="vis">Unlisted</span><span data-radio="vis">Public</span></div>
+      <p class="muted" style="font-size:12px;margin-top:6px">Private: only you. Choose Unlisted or Public only for a book you may share, such as a free or openly licensed one.</p>
+      <div class="sec"><span class="cap"><b>Afterwards</b></span></div>
+      <div class="row"><div class="t"><b>Bookmark on Home</b><span>In your studies, most recent first</span></div><span class="tog on" data-tog></span></div>
+      <div class="row"><div class="t"><b>Orientation</b><span>From the side the book's comments follow</span></div><span class="meta">Auto</span></div>
+      <span class="btn block" style="margin-top:22px" data-go="b8p">Create study · 25 chapters</span>
+    </div>
+  </div></figure>
+  <aside class="ptp-note"><h3>Naming the study</h3><ul>
+    <li>Named after the book's title.</li>
+    <li><b>Private by default</b>, with Unlisted and Public available, since some books are free or openly licensed and can be shared. Sharing a commercial book's content publicly wouldn't be fine, which is why Private is the default.</li>
+    <li>Orientation: a book written from Black's side (a Black repertoire, say) shows the board from Black.</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="b8p" data-group="Upload" data-title="Permission to write studies">
+  <figure class="phone"><div class="screen fix">
+    <div class="sbar" data-t="20:16"></div>
+    <div class="body" style="opacity:.35"><div class="appbar"><svg class="ic"><use href="#i-back"/></svg><span class="ct">Import · 3 of 4 · Upload</span></div><div class="d1">Your study.</div></div>
+    <div class="grow"></div>
+    <div class="sheet">
+      <div class="handle"></div>
+      <div class="sh"><b>One more permission</b><span></span><svg class="ic s18" data-go="b8"><use href="#i-x"/></svg></div>
+      <p style="font-size:13.5px;margin-top:12px;line-height:1.45">Knightly can read your studies but not create them yet. Sign in to lichess again and allow <b>Create, update and delete studies</b>. You only do this once.</p>
+      <p class="muted" style="font-size:12px;margin-top:8px">Your games and progress stay as they are. Nothing is uploaded before you come back.</p>
+      <span class="btn block" style="margin-top:14px" data-go="b9">Sign in to lichess</span>
+      <span class="btn txt block" style="margin-top:4px" data-go="b8">Not now</span>
+    </div>
+    <div class="gesture"></div>
+  </div></figure>
+  <aside class="ptp-note"><h3>The permission</h3><ul>
+    <li>Knightly only asks lichess for <code>study:read</code> today. Creating studies needs <code>study:write</code>, so you sign in once more through lichess's own page (the usual OAuth sign-in, not the official app's login).</li>
+    <li>Shown only the first time. After that, Create goes straight to the upload.</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="b9" data-group="Upload" data-title="Uploading">
+  <figure class="phone"><div class="screen">
+    <div class="sbar" data-t="20:17"></div>
+    <div class="body">
+      <div class="appbar"><span></span><span class="ct">Import · 4 of 4 · Upload</span></div>
+      <div class="prog" data-step="4" data-of="4"></div>
+      <div class="d1" style="margin-top:0">Uploading.</div>
+      <div class="wbig"><b class="num">12</b><span>of 25 chapters<br><em>about a minute left</em></span></div>
+      <div class="pbar"><i style="width:48%"></i></div>
+      <div class="sec"><span class="cap"><b>Chapters</b></span></div>
+      <div class="row done"><span class="cb"><svg class="ic s14 b"><use href="#i-check"/></svg></span><div class="t"><b>Game 11 · Steinitz – von Bardeleben</b></div></div>
+      <div class="row"><span class="cb part"></span><div class="t"><b>Game 12 · Capablanca – Marshall</b><span>Uploading…</span></div></div>
+      <div class="row"><span class="cb"></span><div class="t"><b>Game 13 · Nimzowitsch – Sämisch</b></div></div>
+      <p class="muted" style="font-size:12px;margin-top:10px">Keep Knightly open. If it stops (no connection, app closed), it resumes from Game 12 next time.</p>
+      <span class="btn ol block" style="margin-top:16px" data-go="b10">(Prototype: finish)</span>
+    </div>
+  </div></figure>
+  <aside class="ptp-note"><h3>Uploading</h3><ul>
+    <li>The study is created with the introduction, then the games are added one by one through the study API (<code>import-pgn</code>), slowly enough to stay within lichess's limits.</li>
+    <li><b>It can resume.</b> Each uploaded chapter is remembered, so an interruption picks up where it stopped instead of duplicating chapters.</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="b10" data-group="Upload" data-title="Study created">
+  <figure class="phone"><div class="screen">
+    <div class="sbar" data-t="20:18"></div>
+    <div class="body" style="display:flex;flex-direction:column">
+      <div class="appbar"><span></span><svg class="ic" data-go="b0"><use href="#i-x"/></svg></div>
+      <div class="cover" style="margin-top:6px"><span>Classic Games<br>Explained</span></div>
+      <div class="d1" style="margin:16px 0 4px">Study created.</div>
+      <p class="muted" style="font-size:13px">Private · 25 chapters · bookmarked on Home</p>
+      <div class="gstats" style="margin-top:14px"><div><b class="num">24</b><span>games</span></div><div><b class="num">2</b><span>cut short</span></div><div><b class="num">186</b><span>side-lines</span></div></div>
+      <div class="row"><svg class="ic s18"><use href="#i-info"/></svg><div class="t"><b>2 games cut short</b><span>Fix them later: the book is kept for a week</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+      <div class="grow"></div>
+      <span class="btn block" style="margin-top:18px" data-go="b11">Open the study</span>
+      <span class="btn txt block" style="margin-top:4px" data-go="b0">Back to studies</span>
+    </div>
+  </div></figure>
+  <aside class="ptp-note"><h3>Done</h3><ul>
+    <li>The study is on your lichess account, so it's on the website and in the official app too.</li>
+    <li>Games that were cut short can be fixed later, while Knightly still has the converted book (kept a week, then deleted). Fixing one replaces that chapter.</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="b11" data-group="Upload" data-title="The study, opened"><figure class="phone"><div class="screen fix">
+        <div class="sbar" data-t="18:55"></div>
+        <div class="gtop"><svg class="ic" data-go="b0"><use href="#i-back"/></svg><span>Study</span><svg class="ic"><use href="#i-dots"/></svg></div>
+        <div class="st"><b>Classic Games Explained</b><span>Chapter 5 of 25 · Game 4</span></div>
+        <div class="bw"><div class="board" data-coords data-fen="r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P3/2PP1N2/PP3PPP/RNBQ1RK1" data-last="e8,g8"></div></div>
+        <div class="ub"><span>White to play · move 7</span><span class="sc"><i></i><svg class="ic s14"><use href="#i-clock"/></svg>12:40</span></div>
+        <div class="ptabs" style="margin:2px 14px 0"><span class="on">Moves</span><span>Chapters · 8</span></div>
+        <div class="mvtext">1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 <span>4. c3 Nf6 5. d3 d6 6. O‑O</span> <b>O‑O</b>
+          <q>White keeps the tension: c3 and d3 prepare b4 or a later d4, while the queen's knight heads for g3 via d2 and f1.</q>
+          <span>7. Re1</span> a6 8. a4 Ba7 9. Nbd2</div>
+        <div class="grow"></div>
+        <div class="bb">
+          <div class="items"><div class="it"><svg class="ic s18"><use href="#i-menu"/></svg>Chapters</div><div class="it"><svg class="ic s18"><use href="#i-chat"/></svg>Comments</div><div class="it"><svg class="ic s18"><use href="#i-bolt"/></svg>Engine</div><div class="it"><svg class="ic s18"><use href="#i-flip"/></svg>Flip</div></div>
+          <div class="nav"><span><svg class="ic s18"><use href="#i-left"/></svg></span><span><svg class="ic s18"><use href="#i-right"/></svg></span></div>
+          <div class="gesture"></div>
+        </div>
+      </div></figure>
+  <aside class="ptp-note"><h3>Reading the book as a study</h3><ul>
+    <li>The usual study screen: chapters for games, the book's comments inline, side-lines in the move list. Back returns to your studies.</li>
+  </ul></aside>
+</div>
+
+  </div><div class="ptp-notes"></div></div>
+</section>
+<!-- /ptp -->
+
 <section class="docsec" id="progress">
   <div class="secnum">3 · Screens</div>
   <h2 class="doc">Progress</h2>
@@ -2164,8 +2663,19 @@ footer p + p{margin-top:8px}
           <div class="sec"><span class="cap"><b>Achievements</b></span><span class="ct">9 of 20</span></div>
           <div class="row"><svg class="ic s18"><use href="#i-flame"/></svg><div class="t"><b>Next: Week Warrior</b><span>Keep a 7-day streak · 3 / 7</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
 
+          <div class="sec"><span class="cap"><b>Weekly review</b></span><span class="ct">Saturdays 11:00</span></div>
+          <div class="row"><svg class="ic s18"><use href="#i-target"/></svg><div class="t"><b>This week's review<span class="yt">Ready</span></b><span>Focus: Hanging piece · rule: Check every capture</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+
           <div class="sec"><span class="cap"><b>Monthly reports</b></span></div>
           <div class="row"><svg class="ic s18"><use href="#i-progress"/></svg><div class="t"><b>November report<span class="yt">New</span></b><span>41 games · 22 active days</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+
+          <div class="sec"><span class="cap"><b>Game insights</b></span><span class="ct">30 days</span></div>
+          <div style="display:flex;gap:12px;align-items:flex-end;margin-top:6px"><p style="font-family:var(--serif);font-size:19px;line-height:1.2;flex:1">Missed tactic keeps coming back.</p><svg viewBox="0 0 100 22" preserveAspectRatio="none" style="width:92px;height:22px;flex:none"><polyline points="0,18 14,16 28,17 42,13 56,14 70,9 84,7 100,3" fill="none" stroke="var(--text)" stroke-width="1.5" vector-effect="non-scaling-stroke"/><circle cx="98" cy="3" r="2.5" fill="var(--acc)"/></svg></div>
+          <p class="muted" style="font-size:12.5px;margin-top:4px">11 moves in 9 games, up from 5 · mostly in the middlegame</p>
+          <div class="row" style="border-top:1px solid var(--line);margin-top:10px"><svg class="ic s18" style="color:var(--acc)"><use href="#i-target"/></svg><div class="t"><b style="color:var(--acc)">Your focus · Hanging piece</b><span>2 this week, down from 4 · rule: Check every capture</span></div><svg viewBox="0 0 100 18" preserveAspectRatio="none" style="width:64px;height:18px;flex:none"><polyline points="0,3 20,6 40,5 60,10 80,12 100,15" fill="none" stroke="var(--acc)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg></div>
+          <div class="row"><svg class="ic s18"><use href="#i-tag"/></svg><div class="t"><b>4 moves to tag</b><span>The analysis flagged them. What went wrong?</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+          <div class="row"><svg class="ic s18"><use href="#i-check"/></svg><div class="t"><b>12 games reviewed</b><span>Their tags, game by game</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+          <span class="btn ol block" style="margin-top:12px">Open insights</span>
 
           <div class="sec"><span class="cap"><b>Rating history</b></span><span class="ct">Rapid · 30 days</span></div>
           <svg class="spark" viewBox="0 0 300 54" preserveAspectRatio="none"><line x1="0" y1="53" x2="300" y2="53" stroke="var(--line)" stroke-width="1"/><polyline points="0,40 30,42 60,36 90,38 120,30 150,33 180,26 210,28 240,20 270,18 300,12" fill="none" stroke="var(--text)" stroke-width="1.5" vector-effect="non-scaling-stroke"/><circle cx="297" cy="12" r="3" fill="var(--acc)"/></svg>
@@ -2187,6 +2697,47 @@ footer p + p{margin-top:8px}
         <li><b>Rating history</b>: a 30-day line for one speed at a time, with the monthly change. With ratings hidden, this block becomes "Games by speed this month".</li>
         <li><b>Removed from Progress</b>: the journey table (games, puzzles, reviews, XP today: now in the monthly report), the four "next up" achievements, the time-track proposals (they live in the achievements list) and the levels screen.</li>
         <li><b>Titles</b> change every 10 levels, The Grandmaster at 100: Newcomer 1–9, Learner 10–19, Apprentice 20–29, Practitioner 30–39, Tactician 40–49, Strategist 50–59, Expert 60–69, Virtuoso 70–79, Master 80–89, Sage 90–99, Grandmaster 100+. They start at 0 · 1,800 · 6,175 · 13,050 · 22,425 · 34,300 · 48,675 · 65,550 · 84,925 · 106,800 · 131,175 XP (<code>xpAtLevelStart</code>, unchanged).</li>
+      </ul>
+    </div>
+  </div>
+  <div class="duo" data-pair>
+    <div class="stage l B">
+      <div class="cap2">Light</div>
+      <div class="panel" data-name="Insights card">
+        <div class="comp"><div class="clabel">the card · patterns, a focus, work waiting</div>
+          <div class="sec"><span class="cap"><b>Game insights</b></span><span class="ct">30 days</span></div>
+          <div style="display:flex;gap:12px;align-items:flex-end;margin-top:6px"><p style="font-family:var(--serif);font-size:19px;line-height:1.2;flex:1">Missed tactic keeps coming back.</p><svg viewBox="0 0 100 22" preserveAspectRatio="none" style="width:92px;height:22px;flex:none"><polyline points="0,18 14,16 28,17 42,13 56,14 70,9 84,7 100,3" fill="none" stroke="var(--text)" stroke-width="1.5" vector-effect="non-scaling-stroke"/><circle cx="98" cy="3" r="2.5" fill="var(--acc)"/></svg></div>
+          <p class="muted" style="font-size:12.5px;margin-top:4px">11 moves in 9 games, up from 5 · mostly in the middlegame</p>
+          <div class="row" style="border-top:1px solid var(--line);margin-top:10px"><svg class="ic s18" style="color:var(--acc)"><use href="#i-target"/></svg><div class="t"><b style="color:var(--acc)">Your focus · Hanging piece</b><span>2 this week, down from 4 · rule: Check every capture</span></div><svg viewBox="0 0 100 18" preserveAspectRatio="none" style="width:64px;height:18px;flex:none"><polyline points="0,3 20,6 40,5 60,10 80,12 100,15" fill="none" stroke="var(--acc)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg></div>
+          <div class="row"><svg class="ic s18"><use href="#i-tag"/></svg><div class="t"><b>4 moves to tag</b><span>The analysis flagged them. What went wrong?</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+          <div class="row"><svg class="ic s18"><use href="#i-check"/></svg><div class="t"><b>12 games reviewed</b><span>Their tags, game by game</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+          <span class="btn ol block" style="margin-top:12px">Open insights</span>
+        </div>
+        <div class="comp"><div class="clabel">getting better · no weekly review yet</div>
+          <div class="sec"><span class="cap"><b>Game insights</b></span><span class="ct">30 days</span></div>
+          <div style="display:flex;gap:12px;align-items:flex-end;margin-top:6px"><p style="font-family:var(--serif);font-size:19px;line-height:1.2;flex:1">Hanging piece is fading.</p><svg viewBox="0 0 100 22" preserveAspectRatio="none" style="width:92px;height:22px;flex:none"><polyline points="0,18 14,16 28,17 42,13 56,14 70,9 84,7 100,3" fill="none" stroke="var(--text)" stroke-width="1.5" vector-effect="non-scaling-stroke"/><circle cx="98" cy="3" r="2.5" fill="var(--acc)"/></svg></div>
+          <p class="muted" style="font-size:12.5px;margin-top:4px">3 moves in 3 games, down from 7 · keep going</p>
+          <div class="row"><svg class="ic s18"><use href="#i-check"/></svg><div class="t"><b>8 games reviewed</b><span>Their tags, game by game</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+          <span class="btn ol block" style="margin-top:12px">Open insights</span>
+        </div>
+        <div class="comp"><div class="clabel">nothing tagged yet</div>
+          <div class="sec"><span class="cap"><b>Game insights</b></span><span class="ct">30 days</span></div>
+          <div style="display:flex;gap:12px;align-items:flex-end;margin-top:6px"><p style="font-family:var(--serif);font-size:19px;line-height:1.2;flex:1">Your patterns come together here.</p></div>
+          <div class="row"><svg class="ic s18"><use href="#i-tag"/></svg><div class="t"><b>6 moves to tag</b><span>Mistakes the analysis found in your recent games</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+          <span class="btn ol block" style="margin-top:12px">Start with the moves to tag</span>
+        </div>
+      </div>
+      <div class="cap2">Game insights card, three states</div>
+    </div>
+    <div class="aside notes">
+      <h3>Game insights on Progress</h3>
+      <ul>
+        <li>One card, one way in (no separate "Reviewed" button). It answers "what's my pattern right now, and what's waiting for me?" in a glance, then leads into Insights.</li>
+        <li><b>Headline</b> in serif with the last 30 days' line of that pattern (the cobalt dot is now): "keeps coming back" when it grew, "is fading" when it dropped, "is your most frequent pattern" otherwise. Under it, the numbers and where it happens.</li>
+        <li><b>Your focus</b> (from the weekly review) in cobalt, with this week against the week before, its own small line and your rule. Without a weekly review yet, the row isn't there.</li>
+        <li><b>Work waiting</b>: "N moves to tag" opens the To tag queue; "N games reviewed" opens Insights on the Games tab. Rows only when there's something to say.</li>
+        <li><b>Open insights</b> (outlined: the card isn't the page's main action). With nothing tagged yet, the card asks you to start with the moves to tag instead.</li>
+        <li>On Progress it sits under the weekly review and the monthly reports, the three review tools together.</li>
       </ul>
     </div>
   </div>
@@ -2389,6 +2940,7 @@ footer p + p{margin-top:8px}
   <div class="secnum">3 · Screens · Progress</div>
   <h2 class="doc">Weekly review<span class="ddir">Design direction · not built</span></h2>
   <p class="d">The monthly report looks back; the weekly review is something you <b>do</b>. Once a week (Saturday 11:00 by default) Knightly puts together the week's games and mistakes, and you go through them in four short steps: check last week's focus, review the games that need it, redo your mistakes, and choose what to work on next. Choosing is your job: Knightly shows the evidence, it doesn't pick for you. 10–15 minutes.</p>
+  <div class="callout"><b>Rework in progress.</b> The reworked flow (intro, six steps with a new "Tag the rest", "What came back" and a weekly plan, then the week itself) is a clickable prototype: <a href="#weekly-proto">Weekly review, reworked</a>. The screens below are the current build.</div>
 
   <div class="duo" data-pair>
     <div class="stage l B">
@@ -2474,7 +3026,7 @@ footer p + p{margin-top:8px}
           <div class="row"><div class="board mini" data-fen="r1bq1r2/ppp2pk1/2np1n2/2b1p1B1/2B1P3/2PP4/PP3PPP/RN1Q1RK1" data-last="g8,g7"></div><div class="t"><b>vs MarcoP · Lost</b><span>Rapid 10+5 · 3 moves flagged</span></div><span class="meta" style="color:var(--acc);font-weight:700">Review</span></div>
           <div class="row"><div class="board mini" data-flip data-fen="rnbqkb1r/1p2pppp/p2p1n2/8/3NP3/2N1B3/PPP2PPP/R2QKB1R" data-last="c1,e3"></div><div class="t"><b>vs Lena_K · Lost</b><span>Correspondence · 2 moves flagged</span></div><span class="meta" style="color:var(--acc);font-weight:700">Review</span></div>
           <div class="row done"><span class="cb"><svg class="ic s14 b"><use href="#i-check"/></svg></span><div class="t"><b>vs AnaB · Drawn</b><span>Rapid 15+10 · reviewed · 3 moves tagged</span></div></div>
-          <p class="muted" style="font-size:12px;margin-top:10px">Each opens on the analysis board with the best move arrow locked until you reach the end. Tag the moves that matter and note the lesson.</p>
+          <p class="muted" style="font-size:12px;margin-top:10px">Each opens on the analysis board with the best move arrow locked until you reach the end. Tag the moves that matter and judge the game.</p>
           <div class="sec"><span class="cap"><b>The rest of the week</b></span><span class="ct">6 games</span></div>
           <div class="row"><svg class="ic s18"><use href="#i-cpu"/></svg><div class="t"><b>2 games not analysed yet</b><span>Analyse them for this week's numbers</span></div><span class="meta">Analyse</span></div>
           <span class="btn block" style="margin-top:18px">Next: redo your mistakes</span>
@@ -2540,9 +3092,8 @@ footer p + p{margin-top:8px}
           <div class="row done"><span class="cb" style="background:var(--acc);border-color:var(--acc)"><svg class="ic s14 b" style="color:var(--bg)"><use href="#i-check"/></svg></span><div class="t"><b>Hanging piece</b><span>2 · usually 4 · keep going</span></div><span class="meta" style="color:var(--acc)">▼ 2</span></div>
           <div class="row"><span class="cb"></span><div class="t"><b>Time trouble</b><span>3 · usually 3 · you lost 2 of those 3</span></div><span class="meta">–</span></div>
           <div class="row"><span class="cb"></span><div class="t"><b>Endgame technique</b><span>1 · usually 1</span></div><span class="meta">–</span></div>
-          <div class="sec"><span class="cap"><b>Your rule</b></span><span class="ct">from your lessons learned</span></div>
+          <div class="sec"><span class="cap"><b>Your rule</b></span><span class="ct">kept or written</span></div>
           <div class="row done"><span class="cb" style="background:var(--acc);border-color:var(--acc)"><svg class="ic s14 b" style="color:var(--bg)"><use href="#i-check"/></svg></span><div class="t"><b>Check every capture</b><span>Kept from last week</span></div></div>
-          <div class="row"><span class="cb"></span><div class="t"><b>Count the attackers before taking</b><span>Lesson from vs MarcoP, Thursday</span></div></div>
           <div class="row"><svg class="ic s18"><use href="#i-plus"/></svg><div class="t"><b>Write a rule</b></div></div>
           <span class="btn block" style="margin-top:18px">Finish review · +50 XP</span>
         </div>
@@ -2553,7 +3104,7 @@ footer p + p{margin-top:8px}
       <h3>Step 4 · Choose</h3>
       <ul>
         <li><b>Your focus</b>: your mistake tags with this week's count against the 4-week average, and one fact each (the phase they happen in, what they cost). No recommendation: you choose. Last week's focus starts selected.</li>
-        <li><b>Your rule</b>: one short rule, kept from last week, taken from one of the week's lessons learned, or written. It shows as one line when a game starts ("Your rule: Check every capture") and is asked about next Saturday.</li>
+        <li><b>Your rule</b>: one short rule, kept from last week or written. It shows as one line when a game starts ("Your rule: Check every capture") and is asked about next Saturday.</li>
         <li>The focus shows on Home (Today), on Game insights (cobalt row) and in the monthly report.</li>
         <li>Finish saves the review: numbers, the games reviewed, the cards done, focus and rule. A short sheet confirms: "Review done · +50 XP · see you Saturday 5 December".</li>
       </ul>
@@ -2562,10 +3113,487 @@ footer p + p{margin-top:8px}
   <div class="callout"><b>As built.</b> Where the app differs from this design:<ul style="margin:8px 0 0 18px"><li>Step 2, <b>Games to review</b>, needs a connection: the week's games come from lichess. Offline, the step shows no games; the other steps work.</li><li>Step 1 shows the games and results and the work ahead; the active days aren't shown.</li></ul></div>
 </section>
 
+<!-- ptp:weekly -->
+<section class="docsec" id="weekly-proto">
+  <div class="secnum">3 · Prototype · Progress</div>
+  <h2 class="doc">Weekly review, reworked<span class="ddir">Clickable prototype</span></h2>
+  <p class="d">The reworked weekly review, screen by screen. Tap the phone as you would the app; the list on the left jumps to any screen, and the notes say what changed and why. Six steps (two of them new: <b>Tag the rest</b> and <b>What came back</b>), a weekly <b>plan</b>, and what the week then looks like. Not built yet: the screens in <a href="#weekly-review">Weekly review</a> are the current app.</p>
+  <div class="ptp"><nav class="ptp-map"></nav><div class="ptp-stage B">
+<!-- ============ Arrive ============ -->
+<div class="ptp-s" data-sid="e0" data-group="Arrive" data-title="Home · the review is ready">
+  <figure class="phone"><div class="screen">
+    <div class="sbar" data-t="11:00"></div>
+    <div class="toast" style="top:40px;justify-content:flex-start" data-go="s1"><span><b style="color:inherit;font-family:var(--serif);font-weight:500">Knightly</b> · Your weekly review is ready: 11 games, 3 to review</span></div>
+    <div class="body">
+      <div class="appbar"><span class="wm">Knightly</span><span class="icons"><svg class="ic"><use href="#i-edit"/></svg><svg class="ic"><use href="#i-bell"/></svg></span></div>
+      <div class="notice" data-go="s1"><span class="dot"></span><div class="t"><b>Your weekly review is ready</b><span>29 Nov – 5 Dec · 11 games · 3 to review</span></div><span class="go">Start</span></div>
+      <div class="stats" style="margin-top:14px"><div><b class="num">1</b><span>game today</span></div><div><b class="num">12</b><span>day streak</span></div><div><b class="num">9</b><span>level</span></div></div>
+      <div class="sec"><span class="cap"><b>Today</b></span><span class="ct">1 of 3</span></div>
+      <div class="row"><span class="cb"></span><div class="t"><b>Puzzle of the day</b><span>Lichess's puzzle of the day</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+      <div class="row done"><span class="cb"><svg class="ic s14 b"><use href="#i-check"/></svg></span><div class="t"><b>Play a game</b><span>1 today</span></div></div>
+      <div class="row" data-go="s1"><span class="cb"></span><div class="t"><b>Review a game</b><span>Your weekly review counts</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+      <div class="sec"><span class="cap"><b>This week's focus</b></span><span class="ct">ends today</span></div>
+      <div class="row"><svg class="ic s18"><use href="#i-target"/></svg><div class="t"><b>Hanging piece</b><span>Rule: Check every capture · plan 2 of 3 done</span></div></div>
+    </div>
+    <div class="tabbar" data-tab="home"></div>
+  </div></figure>
+  <aside class="ptp-note"><h3>How it arrives</h3><ul>
+    <li>Saturday 11:00 by default (Settings → Notifications). The notification and the Home notice both open the review; so does <b>Review a game</b> in Today, which the review counts for.</li>
+    <li>Start opens step 1 directly. Each step can be skipped, and ✕ keeps your place until next Saturday.</li>
+    <li>The notice stays until the review is done or the next one replaces it. Missed weeks don't pile up.</li>
+  </ul></aside>
+</div>
+
+
+<!-- ============ 1 Look back ============ -->
+<div class="ptp-s" data-sid="s1" data-group="1 · Look back" data-title="Last week: focus, plan, rule">
+  <figure class="phone"><div class="screen">
+    <div class="sbar" data-t="11:02"></div>
+    <div class="body">
+      <div class="appbar"><svg class="ic" data-go="e0"><use href="#i-x"/></svg><span class="ct">1 of 6 · Look back</span></div>
+      <div class="prog" data-step="1"></div>
+      <div class="d1" style="margin-top:0">Your week.</div>
+      <div class="stats"><div><b class="num">11</b><span>games</span></div><div><b class="num">6–1–4</b><span>won · drawn · lost</span></div><div><b class="num">5</b><span>days played</span></div></div>
+
+      <div class="rsec"><span class="cap"><b>Last week's focus</b></span><span class="ct">Hanging piece</span></div>
+      <div class="wbig"><b class="num">1</b><span>time this week<br><em>usually 3 · the fewest in 8 weeks</em></span></div>
+      <svg class="spark" viewBox="0 0 300 40" preserveAspectRatio="none" style="height:36px"><line x1="0" y1="39" x2="300" y2="39" stroke="var(--line)" stroke-width="1"/><polyline points="0,10 43,6 86,14 129,10 172,18 215,14 258,22 300,32" fill="none" stroke="var(--text)" stroke-width="1.5" vector-effect="non-scaling-stroke"/><circle cx="297" cy="32" r="3" fill="var(--acc)"/></svg>
+      <div class="row" data-go="s1b"><div class="board mini" data-fen="2r3k1/pp3ppp/4p3/3q4/3P4/P3Q3/1P3PPP/2R3K1" data-last="c2,c1"></div><div class="t"><b>The one this week</b><span>vs Tomas_R · Wednesday · move 23</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+
+      <div class="rsec"><span class="cap"><b>Your plan</b></span><span class="ct">tracked by Knightly</span></div>
+      <div class="row done"><span class="cb"><svg class="ic s14 b"><use href="#i-check"/></svg></span><div class="t"><b>Redo Hanging piece positions</b><span>3 of 3 sessions</span></div></div>
+      <div class="row"><span class="cb part"></span><div class="t"><b>Hanging piece puzzles · 10 a day</b><span>48 of 70 · 5 days</span></div><span class="meta">69 %</span></div>
+
+      <div class="rsec"><span class="cap"><b>Your rule</b></span><span class="ct">Check every capture</span></div>
+      <p class="muted" style="font-size:13px;margin:6px 0 10px">Did you follow it? You saw it before 11 games.</p>
+      <div class="chips"><span class="chip" data-radio="rule">Always</span><span class="chip on" data-radio="rule">Mostly</span><span class="chip" data-radio="rule">Rarely</span></div>
+      <span class="btn block" style="margin-top:22px" data-go="s2">Next: review games</span>
+    </div>
+  </div></figure>
+  <aside class="ptp-note"><h3>Step 1 · Look back</h3><ul>
+    <li>Last week you chose a focus, a rule and a plan. This step checks all three, so the choices you make in step 6 have consequences.</li>
+    <li><b>The focus</b>: one big number, with the usual level as the comparison. The line shows 8 weeks. It's cobalt when it went the right way.</li>
+    <li><b>New: the cases are linked.</b> "The one this week" opens the position. Usually you'd have to look for it in Insights.</li>
+    <li><b>New: the plan is tracked automatically.</b> Drill sessions and puzzles done on the focus's themes are counted. You don't tick anything.</li>
+    <li><b>The rule</b> is still your honest answer, since Knightly can't see whether you checked captures. The answer is saved and appears in the monthly report.</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="s1b" data-group="1 · Look back" data-title="The focus case, in the game"><figure class="phone"><div class="screen fix"><div class="sbar" data-t="11:03"></div><div class="gtop"><svg class="ic" data-go="s1"><use href="#i-back"/></svg><span>Analysis</span><svg class="ic "><use href="#i-dots"/></svg></div><div class="st"><b>Your game vs Tomas_R · Won</b><span>Move 23 · White · you played Rc1? · tagged Hanging piece</span></div><div class="an"><div class="ev"><i style="height:30%"></i></div><div class="board" data-coords data-fen="2r3k1/pp3ppp/4p3/3q4/3P4/P3Q3/1P3PPP/2R3K1" data-last="c2,c1"></div></div><div class="ub"><span><b class="mono" style="color:var(--text)">−2.1</b> · Stockfish 17 · depth 22</span><span class="sc"><i></i><svg class="ic s14"><use href="#i-clock"/></svg>14:02</span></div><div class="ptabs four" style="margin:8px 14px 0"><span class="on">Moves</span><span>Computer analysis</span><span>Explorer</span><span>Move times</span></div><div class="mvtext"><span>… 20. Rfc1 e6 21. Qe3 Rfc8 22. Rc2 Qd5</span> <b style="box-shadow:inset 0 -2px 0 var(--acc)">23. Rc1?</b> h6? 24. Rxc8+ Rxc8 25. Qc3 …</div><div class="grow"></div><div class="bb"><div class="items"><div class="it"><svg class="ic s18"><use href="#i-menu"/></svg>Menu</div><div class="it w2"><span class="icw" style="width:26px;height:26px;margin:-4px 0;align-items:center;justify-content:center"><svg viewBox="0 0 26 26" style="position:absolute;inset:0;width:26px;height:26px;transform:rotate(-90deg)"><circle cx="13" cy="13" r="11.5" fill="none" stroke="var(--line)" stroke-width="2"/><circle cx="13" cy="13" r="11.5" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linecap="round" stroke-dasharray="23 73"/></svg><svg class="ic s14" style="color:var(--faint)"><use href="#i-arrow"/></svg></span>Best move arrow</div><div class="it on"><span class="icw"><svg class="ic s18"><use href="#i-tag"/></svg></span>Tag</div><div class="it on"><span class="tog on"></span>Engine</div></div><div class="nav"><span><svg class="ic s18"><use href="#i-left"/></svg></span><span><svg class="ic s18"><use href="#i-right"/></svg></span></div><div class="gesture"></div></div></div></figure>
+  <aside class="ptp-note"><h3>A case from step 1</h3><ul>
+    <li>"The one this week" opens the game on the analysis board you always review on, at the move: 23. Rc1?, tagged Hanging piece (the Tag button is cobalt). Everything works as usual: step through, look at the engine, tag, read your note.</li>
+    <li>Back returns to the review.</li>
+    <li>Won games count: improving shows up as fewer of your own misses, whatever the opponent did.</li>
+  </ul></aside>
+</div>
+
+<!-- ============ 2 Review games ============ -->
+<div class="ptp-s" data-sid="s2" data-group="2 · Review games" data-title="The games picked for you">
+  <figure class="phone"><div class="screen">
+    <div class="sbar" data-t="11:04"></div>
+    <div class="body">
+      <div class="appbar"><svg class="ic" data-go="s1"><use href="#i-back"/></svg><span class="ct">2 of 6 · Review games</span></div>
+      <div class="prog" data-step="2"></div>
+      <div class="d1" style="margin-top:0">Three games.</div>
+      <p class="muted" style="font-size:13px;margin:-6px 0 6px">Go through each to the end and tag what matters. Picked from your 11, not reviewed yet.</p>
+      <div class="row" data-go="g1"><div class="board mini" data-fen="r1bq1rk1/ppp2p2/2np1n1p/2b1p1N1/2B1P2B/2PP4/PP3PPP/RN1Q1RK1" data-last="f3,g5"></div><div class="t"><b>vs MarcoP · Lost</b><span>Rapid 10+5 · <em class="why">3 flagged moves</em></span></div><span class="go">Review</span></div>
+      <div class="row" data-go="g1"><div class="board mini" data-flip data-fen="r4rk1/pp3ppp/2n1b3/q2p4/3P4/2PB1N2/P4PPP/R2Q1RK1" data-last="e7,e6"></div><div class="t"><b>vs Lena_K · Won</b><span>Rapid 15+10 · <em class="why">+3 thrown away, then won back</em></span></div><span class="go">Review</span></div>
+      <div class="row" data-go="g1"><div class="board mini" data-fen="8/5pk1/6p1/3R4/5P2/6K1/r5P1/8" data-last="a3,a2"></div><div class="t"><b>vs ChessWiz9 · Drawn</b><span>Blitz 5+3 · <em class="why">a won endgame drawn</em></span></div><span class="go">Review</span></div>
+      <div class="sec"><span class="cap"><b>Why these</b></span></div>
+      <p class="muted" style="font-size:12.5px;margin-top:6px;line-height:1.45">Losses with flagged moves first, then the biggest swings in games you won or drew. A lucky win teaches as much as a loss.</p>
+      <div class="row" data-go="s2pick"><svg class="ic s18"><use href="#i-edit"/></svg><div class="t"><b>Choose other games</b><span>All 11 from this week</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+      <span class="btn ol block" style="margin-top:16px" data-go="s3">Skip this step</span>
+    </div>
+  </div></figure>
+  <aside class="ptp-note"><h3>Step 2 · Review games</h3><ul>
+    <li><b>New: each pick says why</b> ("+3 thrown away, then won back", "a won endgame drawn"). Before, only losses and low accuracy were picked, so wins you nearly threw away were never looked at.</li>
+    <li><b>New: Choose other games</b>, to swap a pick for a game you want to look at.</li>
+    <li>"Review" opens the game on the analysis board, at the start, with the best move arrow locked until the end. Your usual tagging flow runs there unchanged. Try it: tap a game.</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="s2pick" data-group="2 · Review games" data-title="Choose other games">
+  <figure class="phone"><div class="screen">
+    <div class="sbar" data-t="11:04"></div>
+    <div class="body">
+      <div class="appbar"><svg class="ic" data-go="s2"><use href="#i-back"/></svg><span class="ttl" style="font-size:19px">This week's games</span><span class="done" data-go="s2">Done</span></div>
+      <p class="muted" style="font-size:12.5px;margin:0 0 4px">Pick up to three.</p>
+      <div class="row sel" data-pick><span class="cb"><svg class="ic s14 b"><use href="#i-check"/></svg></span><div class="t"><b>vs MarcoP · Lost</b><span>Rapid · Thursday · 3 flagged</span></div></div>
+      <div class="row sel" data-pick><span class="cb"><svg class="ic s14 b"><use href="#i-check"/></svg></span><div class="t"><b>vs Lena_K · Won</b><span>Rapid · Tuesday · swing +3</span></div></div>
+      <div class="row sel" data-pick><span class="cb"><svg class="ic s14 b"><use href="#i-check"/></svg></span><div class="t"><b>vs ChessWiz9 · Drawn</b><span>Blitz · Friday · 2 flagged</span></div></div>
+      <div class="row" data-pick><span class="cb"><svg class="ic s14 b"><use href="#i-check"/></svg></span><div class="t"><b>vs Tomas_R · Won</b><span>Blitz · Wednesday · 1 flagged · your focus</span></div></div>
+      <div class="row" data-pick><span class="cb"><svg class="ic s14 b"><use href="#i-check"/></svg></span><div class="t"><b>vs kasparov_fan · Lost</b><span>Blitz · Wednesday · lost on time</span></div></div>
+      <div class="row" data-pick><span class="cb"><svg class="ic s14 b"><use href="#i-check"/></svg></span><div class="t"><b>vs Ola_M · Won</b><span>Correspondence · reviewed</span></div></div>
+      <div class="row" data-pick><span class="cb"><svg class="ic s14 b"><use href="#i-check"/></svg></span><div class="t"><b>vs PawnStorm · Lost</b><span>Rapid · Monday · not analysed</span></div><span class="meta">Analyse</span></div>
+      <p class="muted" style="font-size:12px;margin-top:8px">+ 4 more</p>
+    </div>
+  </div></figure>
+  <aside class="ptp-note"><h3>Choosing games</h3><ul>
+    <li>All of the week's games, with what makes each worth a look. Reviewed games are shown but come last.</li>
+    <li>A game without an analysis can be analysed here. The week's numbers need it.</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="g1" data-group="2 · Review games" data-title="The game, on the analysis board"><figure class="phone"><div class="screen fix"><div class="sbar" data-t="11:00"></div><div class="gtop"><svg class="ic" data-go="s2"><use href="#i-back"/></svg><span>Review · game 1 of 3</span><svg class="ic "><use href="#i-dots"/></svg></div><div class="st"><b>Your game vs MarcoP · Lost</b><span>Move 9 · White · you played Nxg5?!</span></div><div class="an"><div class="ev"><i style="height:46%"></i></div><div class="board" data-coords data-fen="r1bq1rk1/ppp2p2/2np1n1p/2b1p1N1/2B1P2B/2PP4/PP3PPP/RN1Q1RK1" data-last="f3,g5"></div></div><div class="ub"><span><b class="mono" style="color:var(--text)">−0.2</b> · Stockfish 17 · depth 22</span><span class="sc"><i></i><svg class="ic s14"><use href="#i-clock"/></svg>14:02</span></div><div class="ptabs four" style="margin:8px 14px 0"><span class="on">Moves</span><span>Computer analysis</span><span>Explorer</span><span>Move times</span></div><div class="mvtext"><span>1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d3 d6 6. O‑O O‑O 7. Bg5 h6 8. Bh4 g5</span> <b style="box-shadow:inset 0 -2px 0 var(--acc)">9. Nxg5?!</b> hxg5 10. Bxg5 Kg7 11. Qf3 …</div><div class="grow"></div><div class="bb"><div class="items"><div class="it"><svg class="ic s18"><use href="#i-menu"/></svg>Menu</div><div class="it w2"><span class="icw" style="width:26px;height:26px;margin:-4px 0;align-items:center;justify-content:center"><svg viewBox="0 0 26 26" style="position:absolute;inset:0;width:26px;height:26px;transform:rotate(-90deg)"><circle cx="13" cy="13" r="11.5" fill="none" stroke="var(--line)" stroke-width="2"/><circle cx="13" cy="13" r="11.5" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linecap="round" stroke-dasharray="23 73"/></svg><svg class="ic s14" style="color:var(--faint)"><use href="#i-arrow"/></svg></span>Best move arrow</div><div class="it" data-go="g2"><span class="icw"><svg class="ic s18"><use href="#i-tag"/></svg></span>Tag</div><div class="it on"><span class="tog on"></span>Engine</div></div><div class="nav"><span><svg class="ic s18"><use href="#i-left"/></svg></span><span><svg class="ic s18"><use href="#i-right"/></svg></span></div><div class="gesture"></div></div></div></figure>
+  <aside class="ptp-note"><h3>The game</h3><ul>
+    <li>The analysis board you already use, with a weekly-review strip above it: "Game 1 of 3". Back returns to the review.</li>
+    <li>Step through. On 9. Nxg5?! tap <b>Tag</b>.</li>
+  </ul></aside>
+</div>
+<div class="ptp-s" data-sid="g2" data-group="2 · Review games" data-title="Tag the move"><figure class="phone"><div class="screen fix"><div class="sbar" data-t="11:00"></div><div class="gtop"><svg class="ic" data-go="s2"><use href="#i-back"/></svg><span>Review · game 1 of 3</span><svg class="ic "><use href="#i-dots"/></svg></div><div class="st"><b>Your game vs MarcoP · Lost</b><span>Move 9 · White · you played Nxg5?!</span></div><div class="an"><div class="ev"><i style="height:46%"></i></div><div class="board" data-coords data-fen="r1bq1rk1/ppp2p2/2np1n1p/2b1p1N1/2B1P2B/2PP4/PP3PPP/RN1Q1RK1" data-last="f3,g5"></div></div><div class="ub"><span><b class="mono" style="color:var(--text)">−0.2</b> · Stockfish 17 · depth 22</span><span class="sc"><i></i><svg class="ic s14"><use href="#i-clock"/></svg>14:02</span></div><div class="ptabs four" style="margin:8px 14px 0"><span class="on">Moves</span><span>Computer analysis</span><span>Explorer</span><span>Move times</span></div><div class="mvtext"><span>1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d3 d6 6. O‑O O‑O 7. Bg5 h6 8. Bh4 g5</span> <b style="box-shadow:inset 0 -2px 0 var(--acc)">9. Nxg5?!</b> hxg5 10. Bxg5 Kg7 11. Qf3 …</div><div class="grow"></div><div class="bb"><div class="items"><div class="it"><svg class="ic s18"><use href="#i-menu"/></svg>Menu</div><div class="it w2"><span class="icw" style="width:26px;height:26px;margin:-4px 0;align-items:center;justify-content:center"><svg viewBox="0 0 26 26" style="position:absolute;inset:0;width:26px;height:26px;transform:rotate(-90deg)"><circle cx="13" cy="13" r="11.5" fill="none" stroke="var(--line)" stroke-width="2"/><circle cx="13" cy="13" r="11.5" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linecap="round" stroke-dasharray="23 73"/></svg><svg class="ic s14" style="color:var(--faint)"><use href="#i-arrow"/></svg></span>Best move arrow</div><div class="it"><span class="icw"><svg class="ic s18"><use href="#i-tag"/></svg></span>Tag</div><div class="it on"><span class="tog on"></span>Engine</div></div><div class="nav"><span><svg class="ic s18"><use href="#i-left"/></svg></span><span><svg class="ic s18"><use href="#i-right"/></svg></span></div><div class="gesture"></div></div><div class="scrim"><div class="sheet"><div class="handle"></div><div class="ptabs" style="margin:0 0 12px"><span class="on">Move 9 · Nxg5</span><span>Game</span></div><div class="sec" style="margin-top:0"><span class="cap"><b>Mistakes</b></span></div><div class="chips" style="margin-top:10px"><span class="chip" data-pick>Hanging piece</span><span class="chip" data-pick>Missed tactic</span><span class="chip" data-pick>Calculation error</span><span class="chip" data-pick>Time trouble</span><span class="chip" data-pick>Opening mistake</span><span class="chip on" data-pick>Positional error</span></div><div class="sec"><span class="cap"><b>Good decisions</b></span></div><div class="chips" style="margin-top:10px"><span class="chip" data-pick>Good move</span><span class="chip" data-pick>Good plan</span><span class="chip">+ New tag</span></div><div class="field" style="margin-top:12px"><span class="ph">Sacrificed the knight too early: two pawns aren't enough.<i></i></span></div><span data-go="g3" class="btn block" style="margin-top:12px">Done</span></div></div></div></figure>
+  <aside class="ptp-note"><h3>Tag the move</h3><ul><li>The same Tag sheet as always: Move tab, tags, and your note. Tap chips to try them, then Done.</li></ul></aside>
+</div>
+<div class="ptp-s" data-sid="g3" data-group="2 · Review games" data-title="Tagged, carry on"><figure class="phone"><div class="screen fix"><div class="sbar" data-t="11:01"></div><div class="gtop"><svg class="ic" data-go="s2b"><use href="#i-back"/></svg><span>Review · game 1 of 3</span><svg class="ic "><use href="#i-dots"/></svg></div><div class="st"><b>Your game vs MarcoP · Lost</b><span>Move 9 · White · you played Nxg5?!</span></div><div class="an"><div class="ev"><i style="height:46%"></i></div><div class="board" data-coords data-fen="r1bq1rk1/ppp2p2/2np1n1p/2b1p1N1/2B1P2B/2PP4/PP3PPP/RN1Q1RK1" data-last="f3,g5"></div></div><div class="ub"><span><b class="mono" style="color:var(--text)">−0.2</b> · Stockfish 17 · depth 22</span><span class="sc"><i></i><svg class="ic s14"><use href="#i-clock"/></svg>14:02</span></div><div class="ptabs four" style="margin:8px 14px 0"><span class="on">Moves</span><span>Computer analysis</span><span>Explorer</span><span>Move times</span></div><div class="mvtext"><span>1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d3 d6 6. O‑O O‑O 7. Bg5 h6 8. Bh4 g5</span> <b style="box-shadow:inset 0 -2px 0 var(--acc)">9. Nxg5?!</b><span style="display:inline-flex;align-items:center;margin-left:3px;color:var(--acc)"><svg class="ic s14"><use href="#i-tag"/></svg></span> hxg5 10. Bxg5 Kg7 11. Qf3 …</div><div class="toast" style="bottom:96px"><span>Tagged Positional error · +5 XP</span></div><div class="grow"></div><div class="bb"><div class="items"><div class="it"><svg class="ic s18"><use href="#i-menu"/></svg>Menu</div><div class="it w2"><span class="icw" style="width:26px;height:26px;margin:-4px 0;align-items:center;justify-content:center"><svg viewBox="0 0 26 26" style="position:absolute;inset:0;width:26px;height:26px;transform:rotate(-90deg)"><circle cx="13" cy="13" r="11.5" fill="none" stroke="var(--line)" stroke-width="2"/><circle cx="13" cy="13" r="11.5" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linecap="round" stroke-dasharray="23 73"/></svg><svg class="ic s14" style="color:var(--faint)"><use href="#i-arrow"/></svg></span>Best move arrow</div><div class="it on" data-go="g5"><span class="icw"><svg class="ic s18"><use href="#i-tag"/></svg></span>Tag</div><div class="it on"><span class="tog on"></span>Engine</div></div><div class="nav"><span><svg class="ic s18"><use href="#i-left"/></svg></span><span><svg class="ic s18"><use href="#i-right"/></svg></span></div><div class="gesture"></div></div></div></figure>
+  <aside class="ptp-note"><h3>Tagged</h3><ul><li>"Tagged · +5 XP". Carry on to the end. At the last move tap <b>Tag</b> again for the Game tab.</li></ul></aside>
+</div>
+<div class="ptp-s" data-sid="g5" data-group="2 · Review games" data-title="Tag the game"><figure class="phone"><div class="screen fix"><div class="sbar" data-t="11:02"></div><div class="gtop"><svg class="ic" data-go="s2b"><use href="#i-back"/></svg><span>Review · game 1 of 3</span><svg class="ic "><use href="#i-dots"/></svg></div><div class="st"><b>Your game vs MarcoP · Lost</b><span>Final position · 0–1 · White resigned</span></div><div class="an"><div class="ev"><i style="height:46%"></i></div><div class="board" data-coords data-fen="6k1/5p2/6p1/8/3r4/6P1/5PKP/8" data-last="d8,d4"></div></div><div class="ub"><span><b class="mono" style="color:var(--text)">−4.1</b> · move 38</span><span class="sc"><i></i><svg class="ic s14"><use href="#i-clock"/></svg>14:02</span></div><div class="ptabs four" style="margin:8px 14px 0"><span class="on">Moves</span><span>Computer analysis</span><span>Explorer</span><span>Move times</span></div><div class="mvtext"><span>1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d3 d6 6. O‑O O‑O 7. Bg5 h6 8. Bh4 g5</span> 9. Nxg5?!<span style="display:inline-flex;align-items:center;margin-left:3px;color:var(--acc)"><svg class="ic s14"><use href="#i-tag"/></svg></span> hxg5 … 27. Rd1<span style="display:inline-flex;align-items:center;margin-left:3px;color:var(--acc)"><svg class="ic s14"><use href="#i-tag"/></svg></span> … 38. Kg2 <b style="box-shadow:inset 0 -2px 0 var(--acc)">Rd4</b> <span class="muted">0–1</span></div><div class="grow"></div><div class="bb"><div class="items"><div class="it"><svg class="ic s18"><use href="#i-menu"/></svg>Menu</div><div class="it w2"><svg class="ic s18"><use href="#i-arrow"/></svg>Best move arrow</div><div class="it"><span class="icw"><svg class="ic s18"><use href="#i-tag"/></svg></span>Tag</div><div class="it on"><span class="tog on"></span>Engine</div></div><div class="nav"><span><svg class="ic s18"><use href="#i-left"/></svg></span><span><svg class="ic s18"><use href="#i-right"/></svg></span></div><div class="gesture"></div></div><div class="scrim"><div class="sheet"><div class="handle"></div><div class="ptabs" style="margin:0 0 12px"><span>Move 38 · …Rd4</span><span class="on">Game</span></div><div class="sec" style="margin-top:0"><span class="cap"><b>The game</b></span><span class="ct">your verdict</span></div><div class="chips" style="margin-top:10px"><span class="chip" data-pick>Strong game</span><span class="chip on" data-pick>Good fight</span><span class="chip" data-pick>Comeback</span><span class="chip" data-pick>Lucky result</span><span class="chip on" data-pick>Instructive</span><span class="chip" data-pick>Collapsed</span><span class="chip">+ New</span></div><div class="sec"><span class="cap"><b>Tagged moves</b></span><span class="ct">2 · tap to go there</span></div><p style="font-size:13px">Positional error (9) · Hanging piece (27)</p><span data-go="g6" class="btn block" style="margin-top:12px">Done</span></div></div></div></figure>
+  <aside class="ptp-note"><h3>Tag the game</h3><ul><li>Your verdict on the whole game, and its tagged moves. Tags and your move notes are all the review keeps: no separate lessons.</li></ul></aside>
+</div>
+<div class="ptp-s" data-sid="g6" data-group="2 · Review games" data-title="Game done, back to the review"><figure class="phone"><div class="screen fix"><div class="sbar" data-t="11:03"></div><div class="gtop"><svg class="ic" data-go="s2b"><use href="#i-back"/></svg><span>Review · game 1 of 3</span><svg class="ic "><use href="#i-dots"/></svg></div><div class="st"><b>Your game vs MarcoP · Lost</b><span>Final position · 0–1 · White resigned</span></div><div class="an"><div class="ev"><i style="height:46%"></i></div><div class="board" data-coords data-fen="6k1/5p2/6p1/8/3r4/6P1/5PKP/8" data-last="d8,d4"></div></div><div class="ub"><span><b class="mono" style="color:var(--text)">−4.1</b> · move 38</span><span class="sc"><i></i><svg class="ic s14"><use href="#i-clock"/></svg>14:02</span></div><div class="ptabs four" style="margin:8px 14px 0"><span class="on">Moves</span><span>Computer analysis</span><span>Explorer</span><span>Move times</span></div><div class="mvtext"><span>1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d3 d6 6. O‑O O‑O 7. Bg5 h6 8. Bh4 g5</span> 9. Nxg5?!<span style="display:inline-flex;align-items:center;margin-left:3px;color:var(--acc)"><svg class="ic s14"><use href="#i-tag"/></svg></span> hxg5 … 27. Rd1<span style="display:inline-flex;align-items:center;margin-left:3px;color:var(--acc)"><svg class="ic s14"><use href="#i-tag"/></svg></span> … 38. Kg2 <b style="box-shadow:inset 0 -2px 0 var(--acc)">Rd4</b> <span class="muted">0–1</span></div><div class="toast" style="bottom:96px"><span>Game tagged · Good fight, Instructive</span></div><div class="grow"></div><div class="bb"><div class="items"><div class="it"><svg class="ic s18"><use href="#i-menu"/></svg>Menu</div><div class="it w2"><svg class="ic s18"><use href="#i-arrow"/></svg>Best move arrow</div><div class="it"><span class="icw"><svg class="ic s18"><use href="#i-tag"/></svg><span style="position:absolute;top:-3px;right:-5px;width:7px;height:7px;border-radius:50%;background:var(--acc)"></span></span>Tag</div><div class="it on"><span class="tog on"></span>Engine</div></div><div class="nav"><span><svg class="ic s18"><use href="#i-left"/></svg></span><span><svg class="ic s18"><use href="#i-right"/></svg></span></div><div class="gesture"></div></div></div></figure>
+  <aside class="ptp-note"><h3>Done</h3><ul><li>Back (top left) returns to the review with the game ticked.</li></ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="s2b" data-group="2 · Review games" data-title="One game reviewed">
+  <figure class="phone"><div class="screen">
+    <div class="sbar" data-t="11:09"></div>
+    <div class="body">
+      <div class="appbar"><svg class="ic" data-go="s1"><use href="#i-back"/></svg><span class="ct">2 of 6 · Review games</span></div>
+      <div class="prog" data-step="2"></div>
+      <div class="d1" style="margin-top:0">Three games.</div>
+      <div class="row done"><span class="cb" style="background:var(--acc);border-color:var(--acc)"><svg class="ic s14 b" style="color:var(--bg)"><use href="#i-check"/></svg></span><div class="t"><b>vs MarcoP · Lost</b><span>Reviewed to the end · 2 moves tagged · Good fight</span></div></div>
+      <div class="row" data-go="g1"><div class="board mini" data-flip data-fen="r4rk1/pp3ppp/2n1b3/q2p4/3P4/2PB1N2/P4PPP/R2Q1RK1" data-last="e7,e6"></div><div class="t"><b>vs Lena_K · Won</b><span>Rapid 15+10 · <em class="why">+3 thrown away, then won back</em></span></div><span class="go">Review</span></div>
+      <div class="row" data-go="g1"><div class="board mini" data-fen="8/5pk1/6p1/3R4/5P2/6K1/r5P1/8" data-last="a3,a2"></div><div class="t"><b>vs ChessWiz9 · Drawn</b><span>Blitz 5+3 · <em class="why">a won endgame drawn</em></span></div><span class="go">Review</span></div>
+      <div class="toast" style="bottom:24px"><span>1 of 3 reviewed. Today's "Review a game" is done.</span></div>
+      <span class="btn block" style="margin-top:16px" data-go="s3">Next: tag the rest</span>
+      <span class="btn txt block" style="margin-top:4px" data-go="s3">Do the other two later</span>
+    </div>
+  </div></figure>
+  <aside class="ptp-note"><h3>Back in the review</h3><ul>
+    <li>The game ticks itself once you've been through it to the end, using the review lock's progress.</li>
+    <li>"Later" keeps the other two in the review until next Saturday. They also stay in Insights → Games → To review.</li>
+  </ul></aside>
+</div>
+
+<!-- ============ 3 Tag the rest ============ -->
+<div class="ptp-s" data-sid="s3" data-group="3 · Tag the rest" data-title="A flagged move to tag">
+  <figure class="phone"><div class="screen fix">
+    <div class="sbar" data-t="11:10"></div>
+    <div class="gtop"><svg class="ic" data-go="s2b"><use href="#i-back"/></svg><span>3 of 6 · Tag the rest · 1 of 5</span><span style="width:24px"></span></div>
+    <div class="prog" data-step="3" style="margin:0 14px 8px"></div>
+    <div class="st"><b>What went wrong?</b><span>vs kasparov_fan · Blitz · move 31 · you played Kh1</span></div>
+    <div class="bw"><div class="board" data-coords data-fen="5rk1/1b3ppp/p3p3/1p6/3q4/1P3Q2/P4PPP/3R2K1"></div></div>
+    <div class="ub"><span>Flagged as a <b style="color:var(--text)">mistake</b> · 9 s on the clock</span><span class="sc">0.0 → −1.6</span></div>
+    <div style="padding:6px 14px 0">
+      <div class="chips"><span class="chip" data-pick>Hanging piece</span><span class="chip" data-pick>Missed tactic</span><span class="chip" data-pick>Calculation error</span><span class="chip on" data-pick>Time trouble</span><span class="chip" data-pick>Positional error</span><span class="chip" data-pick>+ New</span></div>
+      <div class="field" style="margin-top:10px;height:40px"><span class="ph muted">Note (optional)</span></div>
+    </div>
+    <div class="grow"></div>
+    <div style="display:flex;gap:8px;padding:0 14px 26px"><span class="btn ol" style="flex:1" data-go="s3b">Not a mistake</span><span class="btn" style="flex:1" data-go="s3b">Tag · next</span></div>
+    <div class="gesture"></div>
+  </div></figure>
+  <aside class="ptp-note"><h3>Step 3 · Tag the rest</h3><ul>
+    <li><b>New step.</b> The analysis flags more moves than you tag, and an untagged move never reaches a pattern. Here they come one at a time: the position, what you played, the swing, and your clock.</li>
+    <li><b>The best move isn't shown</b>: the same positions come back in step 4. You tag from what you remember thinking.</li>
+    <li><b>Not a mistake</b> clears the flag, for when the engine is right but the move was a fair practical choice. Each tag: +5 XP, as usual.</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="s3b" data-group="3 · Tag the rest" data-title="All tagged">
+  <figure class="phone"><div class="screen">
+    <div class="sbar" data-t="11:12"></div>
+    <div class="body">
+      <div class="appbar"><svg class="ic" data-go="s3"><use href="#i-back"/></svg><span class="ct">3 of 6 · Tag the rest</span></div>
+      <div class="prog" data-step="3"></div>
+      <div class="d1" style="margin-top:0">All tagged.</div>
+      <div class="gstats"><div><b class="num">4</b><span>tagged</span></div><div><b class="num">1</b><span>not a mistake</span></div><div><b class="num">+20</b><span>XP</span></div></div>
+      <div class="sec"><span class="cap"><b>What you tagged</b></span></div>
+      <div class="row"><div class="t"><b>Time trouble</b><span>vs kasparov_fan · move 31</span></div></div>
+      <div class="row"><div class="t"><b>Missed tactic</b><span>vs Lena_K · move 18 · vs PawnStorm · move 12</span></div></div>
+      <div class="row"><div class="t"><b>Calculation error</b><span>vs ChessWiz9 · move 44</span></div></div>
+      <span class="btn block" style="margin-top:22px" data-go="s4">Next: redo your mistakes</span>
+    </div>
+  </div></figure>
+  <aside class="ptp-note"><h3>Step 3 done</h3><ul><li>A short summary, so the patterns in step 5 make sense: they now include these tags.</li></ul></aside>
+</div>
+
+<!-- ============ 4 Redo ============ -->
+<div class="ptp-s" data-sid="s4" data-group="4 · Redo mistakes" data-title="Find the move">
+  <figure class="phone"><div class="screen fix">
+    <div class="sbar" data-t="11:13"></div>
+    <div class="gtop"><svg class="ic" data-go="s3b"><use href="#i-back"/></svg><span>4 of 6 · Redo · 1 of 6</span><span style="width:24px"></span></div>
+    <div class="prog" data-step="4" style="margin:0 14px 8px"></div>
+    <div class="st"><b>White to play · find the best move</b><span>From vs MarcoP · Thursday · move 9</span></div>
+    <div class="bw"><div class="board" data-coords data-fen="r1bq1rk1/ppp2p2/2np1n1p/2b1p1p1/2B1P2B/2PP1N2/PP3PPP/RN1Q1RK1" data-last="g7,g5"></div></div>
+    <div class="ub"><span>Your tag and note are hidden until you answer</span></div>
+    <div class="grow"></div>
+    <div class="hint" data-go="s4b">Play a move on the board <span class="muted">(in the prototype: tap here, you'll play Nxg5 again)</span></div>
+    <div style="display:flex;gap:8px;padding:0 14px 26px"><span class="btn ol" style="flex:1" data-go="s4b">Show the answer</span></div>
+    <div class="gesture"></div>
+  </div></figure>
+  <aside class="ptp-note"><h3>Step 4 · Redo your mistakes</h3><ul>
+    <li>The week's mistakes as positions to solve: the ones you tagged in steps 2 and 3, and the analysis's blunders. They're the same spaced-repetition cards as Training, limited to this week.</li>
+    <li>Nothing gives the answer away: no tag, no note, no evaluation.</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="s4b" data-group="4 · Redo mistakes" data-title="Answered: your note appears">
+  <figure class="phone"><div class="screen fix">
+    <div class="sbar" data-t="11:14"></div>
+    <div class="gtop"><svg class="ic" data-go="s4"><use href="#i-back"/></svg><span>4 of 6 · Redo · 1 of 6</span><span style="width:24px"></span></div>
+    <div class="prog" data-step="4" style="margin:0 14px 8px"></div>
+    <div class="st"><b>Not this time</b><span>You played Nxg5 again · tagged Positional error</span></div>
+    <div class="bw"><div class="board" data-coords data-fen="r1bq1rk1/ppp2p2/2np1n1p/2b1p1p1/2B1P2B/2PP1N2/PP3PPP/RN1Q1RK1" data-last="g7,g5" data-arrow="h4,g3"></div></div>
+    <div class="ub"><span><b style="color:var(--text)">Bg3</b> · the best move</span><span class="sc">+0.6 → −0.2</span></div>
+    <div class="mynote"><div class="cap" style="font-size:10.5px">Your note on this move</div><p>"Sacrificed the knight too early: two pawns aren't enough."</p></div>
+    <div class="grow"></div>
+    <div style="display:flex;gap:8px;padding:0 14px 26px"><span class="btn ol" style="flex:1" data-go="s4c">Again tomorrow</span><span class="btn" style="flex:1" data-go="s4c">Got it · next</span></div>
+    <div class="gesture"></div>
+  </div></figure>
+  <aside class="ptp-note"><h3>After the answer</h3><ul>
+    <li>The best move as an arrow, what you played, the swing, then <b>your note</b> as the feedback. It's the only place notes are shown on their own.</li>
+    <li>Repeating the same mistake is useful to know: "Not this time" counts towards the pattern's "still missing it" in step 5.</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="s4c" data-group="4 · Redo mistakes" data-title="Redo done">
+  <figure class="phone"><div class="screen">
+    <div class="sbar" data-t="11:19"></div>
+    <div class="body">
+      <div class="appbar"><svg class="ic" data-go="s4b"><use href="#i-back"/></svg><span class="ct">4 of 6 · Redo</span></div>
+      <div class="prog" data-step="4"></div>
+      <div class="d1" style="margin-top:0">4 of 6 solved.</div>
+      <p class="muted" style="font-size:13px;margin:-6px 0 6px">The two you missed come back in Training tomorrow.</p>
+      <div class="row"><span class="cb" style="background:var(--acc);border-color:var(--acc)"><svg class="ic s14 b" style="color:var(--bg)"><use href="#i-check"/></svg></span><div class="t"><b>Missed tactic</b><span>2 of 2</span></div></div>
+      <div class="row"><span class="cb"></span><div class="t"><b>Positional error</b><span>0 of 1 · the same move again</span></div></div>
+      <div class="row"><span class="cb" style="background:var(--acc);border-color:var(--acc)"><svg class="ic s14 b" style="color:var(--bg)"><use href="#i-check"/></svg></span><div class="t"><b>Time trouble</b><span>1 of 1 · easy with time</span></div></div>
+      <div class="row"><span class="cb"></span><div class="t"><b>Calculation error</b><span>1 of 2</span></div></div>
+      <span class="btn block" style="margin-top:22px" data-go="s5">Next: what came back</span>
+    </div>
+  </div></figure>
+  <aside class="ptp-note"><h3>Step 4 done</h3><ul>
+    <li>Results by tag. "Easy with time" (solved now, missed in the game with little clock) separates clock problems from chess problems.</li>
+  </ul></aside>
+</div>
+
+<!-- ============ 5 Patterns ============ -->
+<div class="ptp-s" data-sid="s5" data-group="5 · What came back" data-title="This week's patterns">
+  <figure class="phone"><div class="screen">
+    <div class="sbar" data-t="11:20"></div>
+    <div class="body">
+      <div class="appbar"><svg class="ic" data-go="s4c"><use href="#i-back"/></svg><span class="ct">5 of 6 · What came back</span></div>
+      <div class="prog" data-step="5"></div>
+      <div class="d1" style="margin-top:0">What came back.</div>
+      <p class="muted" style="font-size:13px;margin:-6px 0 4px">Your tags this week, against your usual week.</p>
+      <div class="sec"><span class="cap"><b>Mistakes</b></span><span class="ct">this week · usual</span></div>
+      <div class="row" data-go="s5b"><div class="t"><b>Missed tactic</b><span>Middlegame · 3 of 4 · redo 2 of 2</span></div><div class="wbar"><i style="width:80%"></i><u style="left:40%"></u></div><span class="meta"><b>4</b>2</span></div>
+      <div class="row" data-go="s5b"><div class="t"><b>Time trouble</b><span>After move 30 · lost 2 of 3</span></div><div class="wbar"><i style="width:60%"></i><u style="left:60%"></u></div><span class="meta"><b>3</b>3</span></div>
+      <div class="row" data-go="s5b"><div class="t"><b>Calculation error</b><span>Redo 1 of 2</span></div><div class="wbar"><i style="width:40%"></i><u style="left:20%"></u></div><span class="meta"><b>2</b>1</span></div>
+      <div class="row" data-go="s5b"><div class="t"><b>Hanging piece<span class="yt">Focus</span></b><span>Fewest in 8 weeks</span></div><div class="wbar acc"><i style="width:20%"></i><u style="left:60%"></u></div><span class="meta"><b style="color:var(--acc)">1</b>3</span></div>
+      <div class="sec"><span class="cap"><b>Going well</b></span></div>
+      <div class="row"><div class="t"><b>Good plan</b><span>3 this week · in 2 wins</span></div><span class="meta"><b>3</b>1</span></div>
+      <span class="btn block" style="margin-top:20px" data-go="s6">Next: next week</span>
+    </div>
+  </div></figure>
+  <aside class="ptp-note"><h3>Step 5 · What came back</h3><ul>
+    <li><b>New step.</b> Before, the patterns were only on the choosing screen, squeezed into one line each. Now there's room for the evidence you need before choosing.</li>
+    <li>Each tag: this week (bar) against your usual week (tick), plus the one fact that matters: the game phase, what it cost, how the redo went.</li>
+    <li>Your move notes aren't listed here, since a note can give the move away. They show in step 4 after you answer, and on their move in the analysis board.</li>
+    <li>Tap a pattern to see its cases.</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="s5b" data-group="5 · What came back" data-title="A pattern's cases">
+  <figure class="phone"><div class="screen">
+    <div class="sbar" data-t="11:21"></div>
+    <div class="body">
+      <div class="appbar"><svg class="ic" data-go="s5"><use href="#i-back"/></svg><span class="ttl" style="font-size:19px">Missed tactic</span><span></span></div>
+      <div class="gstats"><div><b class="num">4</b><span>this week</span></div><div><b class="num">2</b><span>usual</span></div><div><b class="num">3</b><span>in middlegames</span></div></div>
+      <div class="row"><div class="board mini" data-flip data-fen="r4rk1/pp3ppp/2n1b3/q2p4/3P4/2PB1N2/P4PPP/R2Q1RK1" data-last="e7,e6"></div><div class="t"><b>vs Lena_K · move 18</b><span>Rapid · redo solved</span></div><span class="meta">Note</span></div>
+      <div class="row"><div class="board mini" data-fen="r1bqk2r/pppp1ppp/2n2n2/4p3/1bB1P3/2N2N2/PPPP1PPP/R1BQK2R" data-last="f8,b4"></div><div class="t"><b>vs PawnStorm · move 12</b><span>Rapid · redo solved</span></div><span class="meta">Note</span></div>
+      <div class="row"><div class="board mini" data-fen="2kr3r/ppp2ppp/2n5/3q4/3P4/2P2N2/P4PPP/R2Q1RK1" data-last="d7,d5"></div><div class="t"><b>vs Ola_M · move 21</b><span>Correspondence · not redone</span></div><span class="meta">–</span></div>
+      <div class="row"><div class="board mini" data-fen="6k1/5ppp/8/8/8/5N2/q4PPP/3Q2K1" data-last="a5,a2"></div><div class="t"><b>vs Tomas_R · move 40</b><span>Blitz · endgame</span></div><span class="meta">Note</span></div>
+      <div class="sec"><span class="cap"><b>Practise it</b></span></div>
+      <div class="row"><svg class="ic s18"><use href="#i-target"/></svg><div class="t"><b>Puzzles: Fork, Pin, Discovered attack</b><span>Lichess themes closest to your cases</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+      <div class="row"><svg class="ic s18"><use href="#i-undo"/></svg><div class="t"><b>All your Missed tactic positions</b><span>19 cards in Training</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+    </div>
+  </div></figure>
+  <aside class="ptp-note"><h3>A pattern's cases</h3><ul>
+    <li>The week's cases as positions. "Note" shows your note on that move: tapping reveals it, since it can give the move away.</li>
+    <li><b>Practise it</b> offers what the plan in step 6 can include: the lichess puzzle themes mapped to this tag, and your own cards.</li>
+    <li>This is the same screen as Insights → Patterns → a pattern, limited to the week.</li>
+  </ul></aside>
+</div>
+
+<!-- ============ 6 Next week ============ -->
+<div class="ptp-s" data-sid="s6" data-group="6 · Next week" data-title="Choose a focus">
+  <figure class="phone"><div class="screen">
+    <div class="sbar" data-t="11:22"></div>
+    <div class="body">
+      <div class="appbar"><svg class="ic" data-go="s5"><use href="#i-back"/></svg><span class="ct">6 of 6 · Next week · 1 of 3</span></div>
+      <div class="prog" data-step="6"></div>
+      <div class="d1" style="margin-top:0">One focus.</div>
+      <p class="muted" style="font-size:13px;margin:-6px 0 4px">What do you want to see less of next week? You choose; the evidence is in step 5.</p>
+      <div class="row sel" data-radio="focus"><span class="cb"><svg class="ic s14 b"><use href="#i-check"/></svg></span><div class="t"><b>Missed tactic</b><span>4 · usually 2 · up two weeks running</span></div></div>
+      <div class="row" data-radio="focus"><span class="cb"><svg class="ic s14 b"><use href="#i-check"/></svg></span><div class="t"><b>Time trouble</b><span>3 · usually 3 · cost you 2 games</span></div></div>
+      <div class="row" data-radio="focus"><span class="cb"><svg class="ic s14 b"><use href="#i-check"/></svg></span><div class="t"><b>Hanging piece</b><span>Keep it · 1 · usually 3</span></div></div>
+      <div class="row" data-radio="focus"><span class="cb"><svg class="ic s14 b"><use href="#i-check"/></svg></span><div class="t"><b>Calculation error</b><span>2 · usually 1</span></div></div>
+      <div class="inote"><svg class="ic s14"><use href="#i-info"/></svg><span>Hanging piece stays tracked in Insights after you move on: if it comes back, step 1 will say so.</span></div>
+      <span class="btn block" style="margin-top:20px" data-go="s6b">Next: your rule</span>
+    </div>
+  </div></figure>
+  <aside class="ptp-note"><h3>Step 6a · Focus</h3><ul>
+    <li>One focus a week, picked from your tags. It's still your choice: no recommendation, only one plain fact per tag. Last week's focus is listed as "Keep it".</li>
+    <li><b>New:</b> a focus you leave keeps being watched. If it comes back to its old level, next week's step 1 flags it ("Hanging piece is back: 3").</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="s6b" data-group="6 · Next week" data-title="Choose a rule">
+  <figure class="phone"><div class="screen">
+    <div class="sbar" data-t="11:23"></div>
+    <div class="body">
+      <div class="appbar"><svg class="ic" data-go="s6"><use href="#i-back"/></svg><span class="ct">6 of 6 · Next week · 2 of 3</span></div>
+      <div class="prog" data-step="6"></div>
+      <div class="d1" style="margin-top:0">One rule.</div>
+      <p class="muted" style="font-size:13px;margin:-6px 0 4px">A short habit, shown before each game. Asked about next Saturday.</p>
+      <div class="sec"><span class="cap"><b>For Missed tactic</b></span></div>
+      <div class="row sel" data-radio="rl"><span class="cb"><svg class="ic s14 b"><use href="#i-check"/></svg></span><div class="t"><b>Checks, captures, threats: every move</b><span>A common habit for this pattern</span></div></div>
+      <div class="sec"><span class="cap"><b>Last week's</b></span></div>
+      <div class="row" data-radio="rl"><span class="cb"><svg class="ic s14 b"><use href="#i-check"/></svg></span><div class="t"><b>Check every capture</b><span>You said: Mostly</span></div></div>
+      <div class="row"><svg class="ic s18"><use href="#i-plus"/></svg><div class="t"><b>Write a rule</b></div></div>
+      <span class="btn block" style="margin-top:18px" data-go="s6c">Next: your plan</span>
+    </div>
+  </div></figure>
+  <aside class="ptp-note"><h3>Step 6b · Rule</h3><ul>
+    <li>Rules from two places: one standard habit for the focus's tag (a short fixed list in the app, not generated) and last week's rule with your answer. Or write your own.</li>
+    <li>One rule only. A rule is something you do at the board; the plan (next) is the practice between games.</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="s6c" data-group="6 · Next week" data-title="Make a plan">
+  <figure class="phone"><div class="screen">
+    <div class="sbar" data-t="11:24"></div>
+    <div class="body">
+      <div class="appbar"><svg class="ic" data-go="s6b"><use href="#i-back"/></svg><span class="ct">6 of 6 · Next week · 3 of 3</span></div>
+      <div class="prog" data-step="6"></div>
+      <div class="d1" style="margin-top:0">The plan.</div>
+      <p class="muted" style="font-size:13px;margin:-6px 0 4px">Practice for Missed tactic. Knightly tracks it; next Saturday shows how it went.</p>
+      <div class="row"><div class="t"><b>Puzzles: Fork, Pin, Discovered attack</b><span>Shown in Today</span></div><span class="tog on" data-tog></span></div>
+      <div class="chips sm"><span class="chip" data-radio="pz">5 a day</span><span class="chip on" data-radio="pz">10 a day</span><span class="chip" data-radio="pz">20 a day</span></div>
+      <div class="row"><div class="t"><b>Redo your Missed tactic positions</b><span>19 cards</span></div><span class="tog on" data-tog></span></div>
+      <div class="days"><span class="on" data-pick>M</span><span data-pick>T</span><span class="on" data-pick>W</span><span data-pick>T</span><span class="on" data-pick>F</span><span data-pick>S</span><span data-pick>S</span></div>
+      <div class="row"><div class="t"><b>Midweek check-in</b><span>Wednesday evening: your focus so far</span></div><span class="tog on" data-tog></span></div>
+      <div class="row"><div class="t"><b>Show the rule before each game</b></div><span class="tog on" data-tog></span></div>
+      <span class="btn block" style="margin-top:20px" data-go="done">Finish review · +50 XP</span>
+    </div>
+  </div></figure>
+  <aside class="ptp-note"><h3>Step 6c · Plan</h3><ul>
+    <li><b>New step.</b> Before, the review ended at a focus and a rule, and nothing during the week helped you work on them. The plan turns the focus into practice, built from what already exists:
+      <ul><li>lichess puzzles on the focus's themes (each tag maps to a few lichess themes);</li><li>your own spaced-repetition cards for that tag, on chosen days (a reminder on those days);</li><li>a midweek check-in;</li><li>the rule before each game.</li></ul></li>
+    <li>Everything is counted automatically, and that's what step 1 shows next Saturday.</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="done" data-group="Done" data-title="Review done">
+  <figure class="phone"><div class="screen">
+    <div class="sbar" data-t="11:24"></div>
+    <div class="body" style="display:flex;flex-direction:column">
+      <div class="appbar"><span></span><svg class="ic" data-go="w1"><use href="#i-x"/></svg></div>
+      <div class="cap" style="margin-top:10px">Week 49 · done</div>
+      <div class="d1" style="margin-top:4px">Next week,<br>Missed tactic.</div>
+      <div class="gstats"><div><b class="num">+70</b><span>XP · 50 + tags</span></div><div><b class="num">4</b><span>weeks in a row</span></div><div><b class="num">1</b><span>game reviewed</span></div></div>
+      <div class="sec"><span class="cap"><b>Your week ahead</b></span></div>
+      <div class="row"><svg class="ic s18"><use href="#i-target"/></svg><div class="t"><b>Focus · Missed tactic</b><span>4 this week · usually 2</span></div></div>
+      <div class="row"><svg class="ic s18"><use href="#i-flag"/></svg><div class="t"><b>Rule</b><span>Checks, captures, threats: every move</span></div></div>
+      <div class="row"><svg class="ic s18"><use href="#i-train"/></svg><div class="t"><b>Plan</b><span>10 puzzles a day · redo Mon, Wed, Fri · check-in Wed</span></div></div>
+      <div class="wach"><svg class="ic s18"><use href="#i-trophy"/></svg><span><b>Weekly reviewer</b> · 4 reviews in a row</span></div>
+      <div class="grow"></div>
+      <span class="btn block" style="margin-top:20px" data-go="w1">See you Saturday 12 December</span>
+    </div>
+  </div></figure>
+  <aside class="ptp-note"><h3>Done</h3><ul>
+    <li>A full screen rather than a sheet: the week ahead in three lines, which is what Home shows all week.</li>
+    <li>XP: 50 for the review plus what the steps earned (tags). The streak counts weeks in a row, and 4 gives the achievement.</li>
+  </ul></aside>
+</div>
+
+<!-- ============ During the week ============ -->
+<div class="ptp-s" data-sid="w1" data-group="During the week" data-title="Home · the week's plan in Today">
+  <figure class="phone"><div class="screen">
+    <div class="sbar" data-t="09:12"></div>
+    <div class="body">
+      <div class="appbar"><span class="wm">Knightly</span><span class="icons"><svg class="ic"><use href="#i-edit"/></svg><svg class="ic"><use href="#i-bell"/></svg></span></div>
+      <div class="stats"><div><b class="num">0</b><span>games today</span></div><div><b class="num">14</b><span>day streak</span></div><div><b class="num">9</b><span>level</span></div></div>
+      <div class="sec"><span class="cap"><b>Today</b></span><span class="ct">Monday · 0 of 4</span></div>
+      <div class="row"><span class="cb"></span><div class="t"><b>Puzzle of the day</b><span>Lichess's puzzle of the day</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+      <div class="row"><span class="cb part"></span><div class="t"><b>Focus puzzles · 4 of 10</b><span>Fork, Pin, Discovered attack</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+      <div class="row"><span class="cb"></span><div class="t"><b>Redo Missed tactic</b><span>Session 1 of 3</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+      <div class="row"><span class="cb"></span><div class="t"><b>Play a game</b><span>Your rule shows when it starts</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+      <div class="sec"><span class="cap"><b>This week's focus</b></span><span class="ct">review Saturday</span></div>
+      <div class="row" data-go="w3"><svg class="ic s18"><use href="#i-target"/></svg><div class="t"><b>Missed tactic · 0 so far</b><span>Rule: Checks, captures, threats</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+      <div class="row" data-go="w2"><svg class="ic s18"><use href="#i-play"/></svg><div class="t"><b>Play</b><span>See the rule at game start</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+    </div>
+    <div class="tabbar" data-tab="home"></div>
+  </div></figure>
+  <aside class="ptp-note"><h3>During the week · Home</h3><ul>
+    <li>The plan becomes items in <b>Today</b> on the chosen days, so the practice happens where you already look every day.</li>
+    <li>The focus block shows the running count of the focus tag (from analysed and tagged games) and the rule.</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="w2" data-group="During the week" data-title="Game start · the rule">
+  <figure class="phone"><div class="screen fix">
+    <div class="sbar" data-t="19:30"></div>
+    <div class="gtop"><svg class="ic" data-go="w1"><use href="#i-back"/></svg><span>Rapid 10+5</span><svg class="ic"><use href="#i-dots"/></svg></div>
+    <div class="pl"><div class="who"><div class="nm"><b>NightOwl22</b><span>1540</span></div></div><span class="clk">10:00</span></div>
+    <div class="bw"><div class="board" data-fen="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR"></div></div>
+    <div class="pl"><div class="who"><div class="nm"><b>knightrider_07</b><span>1528</span></div></div><span class="clk">10:00</span></div>
+    <div class="rulebar"><svg class="ic s16"><use href="#i-flag"/></svg><span><b>Your rule</b> Checks, captures, threats: every move</span></div>
+    <div class="grow"></div>
+    <div class="gesture"></div>
+  </div></figure>
+  <aside class="ptp-note"><h3>Game start</h3><ul>
+    <li>One line under the board until your first move, then it hides. It's never shown in Blitz or Bullet, where there's no time to read it. (Open question: should Blitz show it too?)</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="w3" data-group="During the week" data-title="Midweek check-in">
+  <figure class="phone"><div class="screen">
+    <div class="sbar" data-t="19:00"></div>
+    <div class="toast" style="top:40px;justify-content:flex-start"><span><b style="color:inherit;font-family:var(--serif);font-weight:500">Knightly</b> · Midweek: Missed tactic 1 so far, usually 1 by Wednesday</span></div>
+    <div class="body" style="padding-top:70px">
+      <div class="cap">Wednesday · midweek</div>
+      <div class="d1" style="margin-top:4px">Missed tactic,<br>so far.</div>
+      <div class="wbig"><b class="num">1</b><span>in 5 games<br><em>usually 1 by Wednesday</em></span></div>
+      <div class="sec"><span class="cap"><b>Your plan</b></span></div>
+      <div class="row done"><span class="cb"><svg class="ic s14 b"><use href="#i-check"/></svg></span><div class="t"><b>Redo · Monday</b><span>Done</span></div></div>
+      <div class="row"><span class="cb"></span><div class="t"><b>Redo · Wednesday</b><span>Today</span></div><span class="go">Start</span></div>
+      <div class="row"><span class="cb part"></span><div class="t"><b>Focus puzzles</b><span>22 of 30 so far</span></div></div>
+      <div class="row" data-go="s1b"><div class="board mini" data-fen="r1bqk2r/pppp1ppp/2n2n2/4p3/1bB1P3/2N2N2/PPPP1PPP/R1BQK2R" data-last="f8,b4"></div><div class="t"><b>This week's case</b><span>vs Ana_B · Tuesday · move 14 · untagged</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+      <span class="btn ol block" style="margin-top:18px" data-go="w1">Close</span>
+    </div>
+  </div></figure>
+  <aside class="ptp-note"><h3>Midweek check-in</h3><ul>
+    <li>An optional notification (Wednesday evening). It opens a small screen: the focus so far against the usual pace, the plan's progress, and the week's cases so far.</li>
+    <li>Coming back to the focus once midweek is what makes a weekly focus hold.</li>
+  </ul></aside>
+</div>
+
+  </div><div class="ptp-notes"></div></div>
+</section>
+<!-- /ptp -->
+
+
+
+
+
+
+
+
+
 <section class="docsec" id="tagging">
   <div class="secnum">3 · Screens · Analysis</div>
   <h2 class="doc">Tagging, step by step<span class="ddir">Design direction · not built</span></h2>
-  <p class="d">The whole tagging flow on one of your games. Your habit doesn't change: analyse, tap <b>Tag</b>, tag the move. What's new: the <b>Game</b> tab in the same sheet (tags for the whole game, and the lessons learned), the Tag button showing what's tagged, and where tags lead afterwards (To tag, Patterns and Games in <a href="#insights">Game insights</a>).</p>
+  <p class="d">The whole tagging flow on one of your games. Your habit doesn't change: analyse, tap <b>Tag</b>, tag the move. What's new: the <b>Game</b> tab in the same sheet (tags for the whole game), the Tag button showing what's tagged, and where tags lead afterwards (To tag, Patterns and Games in <a href="#insights">Game insights</a>).</p>
   <div class="duo" data-pair>
     <div class="stage l B">
       <div class="cap2">Light</div>
@@ -2613,12 +3641,12 @@ footer p + p{margin-top:8px}
   <div class="duo" data-pair>
     <div class="stage l B">
       <div class="cap2">Light</div>
-      <figure class="phone" data-name="Tag 5"><div class="screen fix"><div class="sbar" data-t="18:52"></div><div class="gtop"><svg class="ic "><use href="#i-back"/></svg><span>Analysis</span><svg class="ic "><use href="#i-dots"/></svg></div><div class="st"><b>Your game vs MarcoP · Lost</b><span>Final position · 0–1 · White resigned</span></div><div class="an"><div class="ev"><i style="height:46%"></i></div><div class="board" data-coords data-fen="6k1/5p2/6p1/8/3r4/6P1/5PKP/8" data-last="d8,d4"></div></div><div class="ub"><span><b class="mono" style="color:var(--text)">−4.1</b> · move 38</span><span class="sc"><i></i><svg class="ic s14"><use href="#i-clock"/></svg>14:02</span></div><div class="ptabs four" style="margin:8px 14px 0"><span class="on">Moves</span><span>Computer analysis</span><span>Explorer</span><span>Move times</span></div><div class="mvtext"><span>1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d3 d6 6. O‑O O‑O 7. Bg5 h6 8. Bh4 g5</span> 9. Nxg5?!<span style="display:inline-flex;align-items:center;margin-left:3px;color:var(--acc)"><svg class="ic s14"><use href="#i-tag"/></svg></span> hxg5 … 27. Rd1<span style="display:inline-flex;align-items:center;margin-left:3px;color:var(--acc)"><svg class="ic s14"><use href="#i-tag"/></svg></span> … 38. Kg2 <b style="box-shadow:inset 0 -2px 0 var(--acc)">Rd4</b> <span class="muted">0–1</span></div><div class="grow"></div><div class="bb"><div class="items"><div class="it"><svg class="ic s18"><use href="#i-menu"/></svg>Menu</div><div class="it w2"><svg class="ic s18"><use href="#i-arrow"/></svg>Best move arrow</div><div class="it"><span class="icw"><svg class="ic s18"><use href="#i-tag"/></svg></span>Tag</div><div class="it on"><span class="tog on"></span>Engine</div></div><div class="nav"><span><svg class="ic s18"><use href="#i-left"/></svg></span><span><svg class="ic s18"><use href="#i-right"/></svg></span></div><div class="gesture"></div></div><div class="scrim"><div class="sheet"><div class="handle"></div><div class="ptabs" style="margin:0 0 12px"><span>Move 38 · …Rd4</span><span class="on">Game</span></div><div class="sec" style="margin-top:0"><span class="cap"><b>The game</b></span><span class="ct">your verdict</span></div><div class="chips" style="margin-top:10px"><span class="chip">Strong game</span><span class="chip on">Good fight</span><span class="chip">Comeback</span><span class="chip">Lucky result</span><span class="chip on">Instructive</span><span class="chip">Collapsed</span><span class="chip">+ New</span></div><div class="sec"><span class="cap"><b>Tagged moves</b></span><span class="ct">2 · tap to go there</span></div><p style="font-size:13px">Positional error (9) · Hanging piece (27)</p><div class="sec"><span class="cap"><b>Lessons learned</b></span></div><div class="field"><span class="ph">Don't sacrifice without counting what you get back.<i></i></span></div><span class="btn block" style="margin-top:12px">Done</span></div></div></div></figure>
+      <figure class="phone" data-name="Tag 5"><div class="screen fix"><div class="sbar" data-t="18:52"></div><div class="gtop"><svg class="ic "><use href="#i-back"/></svg><span>Analysis</span><svg class="ic "><use href="#i-dots"/></svg></div><div class="st"><b>Your game vs MarcoP · Lost</b><span>Final position · 0–1 · White resigned</span></div><div class="an"><div class="ev"><i style="height:46%"></i></div><div class="board" data-coords data-fen="6k1/5p2/6p1/8/3r4/6P1/5PKP/8" data-last="d8,d4"></div></div><div class="ub"><span><b class="mono" style="color:var(--text)">−4.1</b> · move 38</span><span class="sc"><i></i><svg class="ic s14"><use href="#i-clock"/></svg>14:02</span></div><div class="ptabs four" style="margin:8px 14px 0"><span class="on">Moves</span><span>Computer analysis</span><span>Explorer</span><span>Move times</span></div><div class="mvtext"><span>1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d3 d6 6. O‑O O‑O 7. Bg5 h6 8. Bh4 g5</span> 9. Nxg5?!<span style="display:inline-flex;align-items:center;margin-left:3px;color:var(--acc)"><svg class="ic s14"><use href="#i-tag"/></svg></span> hxg5 … 27. Rd1<span style="display:inline-flex;align-items:center;margin-left:3px;color:var(--acc)"><svg class="ic s14"><use href="#i-tag"/></svg></span> … 38. Kg2 <b style="box-shadow:inset 0 -2px 0 var(--acc)">Rd4</b> <span class="muted">0–1</span></div><div class="grow"></div><div class="bb"><div class="items"><div class="it"><svg class="ic s18"><use href="#i-menu"/></svg>Menu</div><div class="it w2"><svg class="ic s18"><use href="#i-arrow"/></svg>Best move arrow</div><div class="it"><span class="icw"><svg class="ic s18"><use href="#i-tag"/></svg></span>Tag</div><div class="it on"><span class="tog on"></span>Engine</div></div><div class="nav"><span><svg class="ic s18"><use href="#i-left"/></svg></span><span><svg class="ic s18"><use href="#i-right"/></svg></span></div><div class="gesture"></div></div><div class="scrim"><div class="sheet"><div class="handle"></div><div class="ptabs" style="margin:0 0 12px"><span>Move 38 · …Rd4</span><span class="on">Game</span></div><div class="sec" style="margin-top:0"><span class="cap"><b>The game</b></span><span class="ct">your verdict</span></div><div class="chips" style="margin-top:10px"><span class="chip">Strong game</span><span class="chip on">Good fight</span><span class="chip">Comeback</span><span class="chip">Lucky result</span><span class="chip on">Instructive</span><span class="chip">Collapsed</span><span class="chip">+ New</span></div><div class="sec"><span class="cap"><b>Tagged moves</b></span><span class="ct">2 · tap to go there</span></div><p style="font-size:13px">Positional error (9) · Hanging piece (27)</p><span class="btn block" style="margin-top:12px">Done</span></div></div></div></figure>
       <div class="cap2">Step 5 · the Game tab</div>
     </div>
     <div class="aside notes">
       <h3>Step 5 · Tag the game</h3>
-      <ul><li>On the first or last position the sheet opens on the <b>Game</b> tab. The Move tab is one tap away, to tag the last move.</li><li><b>The game</b>: your verdict on the whole game: Strong game, Good fight, Comeback, Lucky result, Instructive, Collapsed, or your own (+ New). Several allowed.</li><li><b>Tagged moves</b>: the moves you tagged; tap one to go to it.</li><li><b>Lessons learned</b>: the game's lesson (what the menu's "Lessons learned" holds today).</li><li>A won game with good tags and no mistake tags shows a hint above the chips: "Won, no mistakes tagged: a strong game?" It is never set for you.</li></ul>
+      <ul><li>On the first or last position the sheet opens on the <b>Game</b> tab. The Move tab is one tap away, to tag the last move.</li><li><b>The game</b>: your verdict on the whole game: Strong game, Good fight, Comeback, Lucky result, Instructive, Collapsed, or your own (+ New). Several allowed.</li><li><b>Tagged moves</b>: the moves you tagged; tap one to go to it.</li><li>A won game with good tags and no mistake tags shows a hint above the chips: "Won, no mistakes tagged: a strong game?" It is never set for you.</li></ul>
     </div>
   </div>
   <div class="duo" data-pair>
@@ -2629,7 +3657,7 @@ footer p + p{margin-top:8px}
     </div>
     <div class="aside notes">
       <h3>Step 6 · Done</h3>
-      <ul><li>A cobalt dot on the Tag button says the game has game tags, wherever you are in it.</li><li>The menu's "Lessons learned" becomes <b>Review this game</b>: the same sheet, opened on the Game tab.</li></ul>
+      <ul><li>A cobalt dot on the Tag button says the game has game tags, wherever you are in it.</li><li>The menu's old "Lessons learned" item becomes <b>Review this game</b>: the same sheet, opened on the Game tab.</li></ul>
     </div>
   </div>
   <div class="duo" data-pair>
@@ -2639,8 +3667,7 @@ footer p + p{margin-top:8px}
         <div class="comp"><div class="clabel">Insights · Games: the game you just tagged</div>
           <div class="mrep" style="margin-top:0"><div class="top"><b>vs MarcoP · Lost</b><span class="muted" style="font-size:12px">Good fight · Instructive</span></div>
             <svg viewBox="0 0 300 26" style="width:100%;height:26px;margin-top:8px"><line x1="0" y1="13" x2="300" y2="13" stroke="var(--line2)" stroke-width="2"/><circle cx="71" cy="13" r="5" fill="var(--text)"/><circle cx="71" cy="3" r="2" fill="var(--muted)"/><circle cx="213" cy="13" r="5" fill="var(--acc)"/><text x="0" y="26" font-size="8" fill="var(--muted)">1</text><text x="285" y="26" font-size="8" fill="var(--muted)">38</text></svg>
-            <p style="margin-top:4px">Positional error (9) · <b style="color:var(--acc)">Hanging piece</b> (27)</p>
-            <p style="font-family:var(--serif);font-size:14px;color:var(--text);margin-top:6px">Lesson: "Don't sacrifice without counting what you get back."</p></div>
+            <p style="margin-top:4px">Positional error (9) · <b style="color:var(--acc)">Hanging piece</b> (27)</p></div>
         </div>
         <div class="comp"><div class="clabel">Insights · Patterns: each tagged move joins its pattern</div>
           <div class="mrep" style="margin-top:0"><div class="top"><b>Positional error</b><svg class="ic s18 chev"><use href="#i-right"/></svg></div><p>4 cases · 3 with notes · last today</p></div>
@@ -2658,7 +3685,7 @@ footer p + p{margin-top:8px}
     <div class="aside notes">
       <h3>Step 7 · Where the tags go</h3>
       <ul>
-        <li><b>Games</b> (Insights): the game as a timeline, a dot per tagged move (a small mark on those with a note), its game tags and lesson.</li>
+        <li><b>Games</b> (Insights): the game as a timeline, a dot per tagged move (a small mark on those with a note) and its game tags.</li>
         <li><b>Patterns</b> (Insights): each tagged move becomes a case of its pattern. Going through the cases shows your note after you answer.</li>
         <li><b>To tag</b>: moves the analysis flagged that you didn't tag wait in Insights and in the weekly review, each shown as a position to name before the answer.</li>
         <li>The <b>weekly review</b> ticks the game as reviewed, with its verdict.</li>
@@ -2858,7 +3885,7 @@ footer p + p{margin-top:8px}
         <div style="margin:10px 14px 0;padding:10px 14px;border-left:2px solid var(--acc)">
           <div class="cap" style="font-size:10.5px">Your note</div>
           <p style="font-family:var(--serif);font-size:15px;line-height:1.35;margin-top:4px">"Took on d5 without seeing the bishop on b2 behind the knight."</p>
-          <p class="muted" style="font-size:11.5px;margin-top:6px">Also tagged: Missed tactic · Lessons learned: "Look behind the piece you take."</p>
+          <p class="muted" style="font-size:11.5px;margin-top:6px">Also tagged: Missed tactic</p>
         </div>
         <div class="grow"></div>
         <div style="display:flex;gap:8px;padding:0 14px 14px"><span class="btn ol" style="flex:1">Open the game</span><span class="btn" style="flex:1">Next case</span></div>
@@ -2869,7 +3896,7 @@ footer p + p{margin-top:8px}
     <div class="aside notes">
       <h3>Going through the cases</h3>
       <ul>
-        <li>Each case starts as a position to solve (your move, nothing revealed). After your answer: the best move as an arrow, what you played, the evaluation, then <b>your note</b>, the other tags and the game's lessons learned. This is where tags, notes and games meet.</li>
+        <li>Each case starts as a position to solve (your move, nothing revealed). After your answer: the best move as an arrow, what you played, the evaluation, then <b>your note</b> and the other tags. This is where tags, notes and games meet.</li>
         <li>Seen one after another, the cases show what they share: that's when you write or sharpen the pattern's description (Knightly offers it at the end: "Did this change how you'd describe the pattern?").</li>
         <li>"Open the game" opens the analysis board on that move.</li>
       </ul>
@@ -2887,8 +3914,7 @@ footer p + p{margin-top:8px}
           <div class="ptabs" style="margin:8px 0 12px"><span>Overview</span><span>Patterns</span><span class="on">Games</span></div>
           <div class="mrep"><div class="top"><b>vs MarcoP · Lost</b><span class="muted" style="font-size:12px">Thu · Rapid</span></div>
             <svg viewBox="0 0 300 26" style="width:100%;height:26px;margin-top:8px"><line x1="0" y1="13" x2="300" y2="13" stroke="var(--line2)" stroke-width="2"/><circle cx="48" cy="13" r="5" fill="var(--text)"/><circle cx="150" cy="13" r="5" fill="var(--acc)"/><circle cx="150" cy="3" r="2" fill="var(--muted)"/><circle cx="231" cy="13" r="5" fill="var(--text)"/><circle cx="231" cy="3" r="2" fill="var(--muted)"/><text x="0" y="26" font-size="8" fill="var(--muted)">1</text><text x="285" y="26" font-size="8" fill="var(--muted)">38</text></svg>
-            <p style="margin-top:4px">Opening mistake (6) · <b style="color:var(--acc)">Hanging piece</b> (19) · Missed tactic (29)</p>
-            <p style="font-family:var(--serif);font-size:14px;color:var(--text);margin-top:6px">Lesson: "Count the attackers before taking."</p></div>
+            <p style="margin-top:4px">Opening mistake (6) · <b style="color:var(--acc)">Hanging piece</b> (19) · Missed tactic (29)</p></div>
           <div class="mrep"><div class="top"><b>vs Lena_K · Drawn</b><span class="muted" style="font-size:12px">Tue · Corr.</span></div>
             <svg viewBox="0 0 300 26" style="width:100%;height:26px;margin-top:8px"><line x1="0" y1="13" x2="300" y2="13" stroke="var(--line2)" stroke-width="2"/><circle cx="160" cy="13" r="5" fill="var(--acc)"/><circle cx="160" cy="3" r="2" fill="var(--muted)"/><circle cx="270" cy="13" r="5" fill="none" stroke="var(--text)" stroke-width="1.5"/><text x="0" y="26" font-size="8" fill="var(--muted)">1</text><text x="285" y="26" font-size="8" fill="var(--muted)">52</text></svg>
             <p style="margin-top:4px"><b style="color:var(--acc)">Hanging piece</b> (31) · Good plan (47)</p></div>
@@ -2903,7 +3929,7 @@ footer p + p{margin-top:8px}
       <h3>Games</h3>
       <ul>
         <li>Each reviewed game as a <b>timeline</b> from move 1 to the end: a dot per tagged move (ink for a mistake, cobalt for your focus, an outlined dot for a good move), a small mark above the dots that have a note.</li>
-        <li>Under it the tags with their move numbers, the lesson learned, and "2 to tag" when the analysis flagged moves you haven't tagged.</li>
+        <li>Under it the tags with their move numbers and "2 to tag" when the analysis flagged moves you haven't tagged.</li>
         <li>Tapping a dot opens that case; the card opens the game on the analysis board.</li>
       </ul>
     </div>
@@ -2927,8 +3953,7 @@ footer p + p{margin-top:8px}
           <div class="chips" style="margin-top:10px"><span class="chip">Strong game</span><span class="chip on">Good fight</span><span class="chip">Comeback</span><span class="chip">Lucky result</span><span class="chip on">Instructive</span><span class="chip">Collapsed</span><span class="chip">+ New</span></div>
           <div class="sec"><span class="cap"><b>Tagged moves</b></span><span class="ct">3 · tap to go there</span></div>
           <p style="font-size:13px">Opening mistake (6) · <b style="color:var(--acc)">Hanging piece</b> (19) · Good plan (29)</p>
-          <div class="sec"><span class="cap"><b>Lessons learned</b></span></div>
-          <div class="field"><span class="ph">Count the attackers before taking.<i></i></span></div>
+          
         </div>
         <div class="comp"><div class="clabel">bottom bar · the Tag button shows the game is tagged</div>
           <div class="bb" style="height:62px"><div class="items"><div class="it"><svg class="ic s18"><use href="#i-menu"/></svg>Menu</div><div class="it w2"><svg class="ic s18"><use href="#i-arrow"/></svg>Best move arrow</div><div class="it on"><span class="icw"><svg class="ic s18"><use href="#i-tag"/></svg><span style="position:absolute;top:-3px;right:-5px;width:7px;height:7px;border-radius:50%;background:var(--acc)"></span></span>Tag</div><div class="it on"><span class="tog on"></span>Engine</div></div></div>
@@ -2947,11 +3972,71 @@ footer p + p{margin-top:8px}
       <h3>Tagging the game, not only its moves</h3>
       <ul>
         <li>Today a game is "strong" only with a good tag and <b>no</b> mistake tag on any move, which almost never happens, and you can't say it yourself. A good plan is a move; a strong game is your verdict on the whole game.</li>
-        <li><b>Where</b>: the <b>Tag</b> button in the bottom bar opens one sheet with two tabs. <b>Move</b> (the current move's tags and note, as today) and <b>Game</b> (the game's tags, its tagged moves, which you can tap to go to, and the lessons learned). On a move it opens on Move; on the first or last position, on Game. The menu's "Lessons learned" becomes "Review this game", the same sheet on Game. A cobalt dot on the Tag button says the game has game tags.</li>
+        <li><b>Where</b>: the <b>Tag</b> button in the bottom bar opens one sheet with two tabs. <b>Move</b> (the current move's tags and note, as today) and <b>Game</b> (the game's tags and its tagged moves, which you can tap to go to). On a move it opens on Move; on the first or last position, on Game. The menu's old "Lessons learned" item becomes "Review this game", the same sheet on Game. A cobalt dot on the Tag button says the game has game tags.</li>
         <li><b>Game tags</b>: tags on the game itself. Starter set: <b>Strong game</b>, Good fight, Comeback (good), Lucky result, Instructive (neutral), Collapsed (bad). Renamed, removed or added like move tags.</li>
         <li><b>Strong games</b> in Insights are the games you tagged Strong game: your judgement, not a formula. Insights links game tags to results and to the move tags inside those games.</li>
         <li>A game you reviewed and won with good tags and no mistake tags is <b>offered</b> "Strong game" in the sheet, never set for you.</li>
         <li>Game tags show on the Games tab, can filter it, and the weekly review's step 2 asks for a verdict on each game reviewed.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="duo" data-pair>
+    <div class="stage l B">
+      <div class="cap2">Light</div>
+      <div class="panel" data-name="Insights one flow">
+        <div class="comp"><div class="clabel">Progress · Game insights: one way in (see Progress)</div>
+          <div class="sec"><span class="cap"><b>Game insights</b></span><span class="ct">30 days</span></div>
+          <div style="display:flex;gap:12px;align-items:flex-end;margin-top:6px"><p style="font-family:var(--serif);font-size:19px;line-height:1.2;flex:1">Missed tactic keeps coming back.</p><svg viewBox="0 0 100 22" preserveAspectRatio="none" style="width:92px;height:22px;flex:none"><polyline points="0,18 14,16 28,17 42,13 56,14 70,9 84,7 100,3" fill="none" stroke="var(--text)" stroke-width="1.5" vector-effect="non-scaling-stroke"/><circle cx="98" cy="3" r="2.5" fill="var(--acc)"/></svg></div>
+          <p class="muted" style="font-size:12.5px;margin-top:4px">11 moves in 9 games, up from 5 · mostly in the middlegame</p>
+          <div class="row" style="border-top:1px solid var(--line);margin-top:10px"><svg class="ic s18" style="color:var(--acc)"><use href="#i-target"/></svg><div class="t"><b style="color:var(--acc)">Your focus · Hanging piece</b><span>2 this week, down from 4 · rule: Check every capture</span></div><svg viewBox="0 0 100 18" preserveAspectRatio="none" style="width:64px;height:18px;flex:none"><polyline points="0,3 20,6 40,5 60,10 80,12 100,15" fill="none" stroke="var(--acc)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg></div>
+          <div class="row"><svg class="ic s18"><use href="#i-tag"/></svg><div class="t"><b>4 moves to tag</b><span>The analysis flagged them. What went wrong?</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+          <div class="row"><svg class="ic s18"><use href="#i-check"/></svg><div class="t"><b>12 games reviewed</b><span>Their tags, game by game</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+          <span class="btn ol block" style="margin-top:12px">Open insights</span>
+        </div>
+      </div>
+      <div class="cap2">Progress card</div>
+    </div>
+    <div class="aside notes">
+      <h3>One flow, not two</h3>
+      <ul>
+        <li>Today Progress has two buttons, <b>Open insights</b> and <b>Reviewed</b>, and the Reviewed games screen repeats what Insights' Games and Patterns tabs show. It goes: <b>everything about your reviewed games is in Insights</b>.</li>
+        <li>The card keeps the headline, "N moves to tag" and the count of games reviewed; one button, <b>Open insights</b>. Tapping "4 moves to tag" opens the To tag queue directly.</li>
+        <li>What the Reviewed screen did, and where it lives now: the period filter → the period chips at the top of Insights (all three tabs); the tag filter on moves → <b>Patterns</b> (a pattern is a tag: its cases, by move); the list of games with their tagged moves → <b>Games</b> (next).</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="duo" data-pair>
+    <div class="stage l B">
+      <div class="cap2">Light</div>
+      <figure class="phone" data-name="Insights games filtered"><div class="screen">
+        <div class="sbar" data-t="19:33"></div>
+        <div class="body">
+          <div class="appbar"><svg class="ic "><use href="#i-back"/></svg><span></span></div>
+          <div class="cap">Game insights</div>
+          <div class="ptabs" style="margin:8px 0 10px"><span>Overview</span><span>Patterns</span><span class="on">Games</span></div>
+          <div class="chips" style="margin:0 0 10px"><span class="chip">7 days</span><span class="chip on">30 days</span><span class="chip">90 days</span><span class="chip">Custom</span></div>
+          <div class="chips" style="margin:0 0 6px"><span class="chip on">All · 12</span><span class="chip">To tag · 3</span><span class="chip">Strong game · 2</span><span class="chip">Good fight · 3</span><span class="chip">Collapsed · 1</span></div>
+          <div class="mrep"><div class="top"><b>vs MarcoP · Lost</b><span class="muted" style="font-size:12px">Thu · Rapid</span></div>
+            <p style="color:var(--acc);font-size:12px;margin-top:2px">Good fight · Instructive</p>
+            <svg viewBox="0 0 300 26" style="width:100%;height:26px;margin-top:6px"><line x1="0" y1="13" x2="300" y2="13" stroke="var(--line2)" stroke-width="2"/><circle cx="48" cy="13" r="5" fill="var(--text)"/><circle cx="150" cy="13" r="5" fill="var(--acc)"/><circle cx="150" cy="3" r="2" fill="var(--muted)"/><circle cx="231" cy="13" r="5" fill="var(--text)"/><text x="0" y="26" font-size="8" fill="var(--muted)">1</text><text x="285" y="26" font-size="8" fill="var(--muted)">38</text></svg>
+            <p style="margin-top:4px">Opening mistake (6) · <b style="color:var(--acc)">Hanging piece</b> (19) · Missed tactic (29)</p></div>
+          <div class="mrep"><div class="top"><b>vs AnaB · Lost</b><span class="muted" style="font-size:12px">20 Nov · Rapid</span></div>
+            <svg viewBox="0 0 300 26" style="width:100%;height:26px;margin-top:6px"><line x1="0" y1="13" x2="300" y2="13" stroke="var(--line2)" stroke-width="2"/><circle cx="120" cy="13" r="5" fill="var(--acc)"/><circle cx="214" cy="13" r="5" fill="var(--text)"/><text x="0" y="26" font-size="8" fill="var(--muted)">1</text><text x="285" y="26" font-size="8" fill="var(--muted)">41</text></svg>
+            <p style="margin-top:4px"><b style="color:var(--acc)">Hanging piece</b> (18) · Time trouble (33) · <span style="color:var(--acc)">2 to tag</span></p>
+            <p class="muted" style="font-size:12px;margin-top:4px">No game tags yet</p></div>
+        </div>
+      </div></figure>
+      <div class="cap2">Games tab, with filters</div>
+    </div>
+    <div class="aside notes">
+      <h3>Games: the reviewed games, in one place</h3>
+      <ul>
+        <li>The period chips (as everywhere in Insights), then <b>filter chips</b> with their counts: <b>All</b>, <b>To tag</b> (games with moves the analysis flagged and you didn't tag), and each <b>game tag</b> in use (Strong game, Good fight, Collapsed…). One at a time.</li>
+        <li>No filter by move tag here: that's <b>Patterns</b> (a tag's cases, move by move). Games is about whole games; Patterns about moves. The two don't repeat each other.</li>
+        <li>Each game: opponent, result, date; its game tags in cobalt; the timeline of its tagged moves; the tags with their move numbers; "N to tag" when it has flagged moves left; "No game tags yet" so a half-reviewed game shows what's missing.</li>
+        <li>Tapping the game opens it on the analysis board at its first tagged move (as the Reviewed screen did); a dot opens that move; "N to tag" opens the To tag queue on that game's moves.</li>
+        <li>The Reviewed games screen and the Progress "Reviewed" button are removed.</li>
       </ul>
     </div>
   </div>
@@ -3108,6 +4193,7 @@ footer p + p{margin-top:8px}
       </ul>
     </div>
   </div>
+  <div class="callout"><b>As built (stage 2 first).</b> "Versus players at your rating" is built, before stage 1: it needs only the saved analyses (their best move) and Maia. In the monthly report, after Quality: the headline ("You found the best move 7 points more often than players rated about 1500 do in the same positions, up from 5 in October"), you against them in best moves found, the moves compared, and the hardest positions you solved (under 20 % at your rating). It runs from a button, <b>Compare N analysed games with players at your rating</b>, like "Analyse the remaining", not from a Settings switch: the first time it asks to download Maia. The model is Maia 3 5M in <b>full precision (20 MB)</b>, from Hugging Face: the half-precision file fails with ONNX Runtime's full optimisations, which the plugin can't turn down. It runs on the ONNX Runtime board vision already ships, so it went out as a patch. A comparison needs 20 moves; each game is compared once. <b>Your move level</b> comes first in that part: the rating whose players find the best move as often as you did in your positions ("1620", "In your positions, you found the best move as often as a player rated about 1620 would, up from 1550 in October"), with the last 6 months ("Sep 1480 · Oct 1550 · Nov 1620"). It's measured on a fixed ladder (800 to 2400 by 200; each position asked once, all ratings in one run), so it shows progress whatever the rating does; it needs 100 moves a month. "Versus players at your rating" follows, for whether you're under or over-rated. Stage 1 (the easy/tense/critical table, the second-best line) isn't built.</div>
 </section>
 
 <section class="docsec" id="profile">
@@ -3488,7 +4574,7 @@ footer p + p{margin-top:8px}
           <div class="sec"><span class="cap"><b>Tasks</b></span><span class="ct">4 of 4 on</span></div>
           <div class="mrow goal"><div class="t">Puzzle of the day<span>Lichess's daily puzzle</span></div><span class="tog on"></span></div>
           <div class="mrow goal"><div class="t">Play<span>Games played to the end</span></div><div class="step"><i class="off">−</i><b>1 game</b><i>+</i></div><span class="tog on"></span></div>
-          <div class="mrow goal"><div class="t">Review<span>Moves tagged or lessons noted</span></div><div class="step"><i class="off">−</i><b>1</b><i>+</i></div><span class="tog on"></span></div>
+          <div class="mrow goal"><div class="t">Review<span>Moves tagged or games reviewed</span></div><div class="step"><i class="off">−</i><b>1</b><i>+</i></div><span class="tog on"></span></div>
           <div class="mrow goal"><div class="t">Study<span>Minutes in studies</span></div><div class="step"><i>−</i><b>20 min</b><i>+</i></div><span class="tog on"></span></div>
           <div class="sec"><span class="cap"><b>Streak</b></span></div>
           <div class="setrow"><b>A day counts when</b><div class="seg"><span class="on">1 task</span><span>2</span><span>3</span><span>All</span></div><span class="h">Any one of your tasks keeps the streak going. Today: 2 done, so today counts.</span></div>
@@ -3688,7 +4774,7 @@ footer p + p{margin-top:8px}
           <div class="setrow"><b>Intensity</b><div class="seg"><span>Light</span><span class="on">Regular</span><span>Serious</span></div></div>
           <div class="mrow goal"><div class="t">Puzzle of the day<span>One a day</span></div><span class="tog on"></span></div>
           <div class="mrow goal"><div class="t">Play<span>Games to the end</span></div><div class="step"><i class="off">−</i><b>1 game</b><i>+</i></div><span class="tog on"></span></div>
-          <div class="mrow goal"><div class="t">Review<span>Tags or lessons</span></div><div class="step"><i class="off">−</i><b>1</b><i>+</i></div><span class="tog on"></span></div>
+          <div class="mrow goal"><div class="t">Review<span>Tags or games reviewed</span></div><div class="step"><i class="off">−</i><b>1</b><i>+</i></div><span class="tog on"></span></div>
           <div class="mrow goal"><div class="t">Study<span>Minutes in studies</span></div><div class="step"><i>−</i><b>20 min</b><i>+</i></div><span class="tog on"></span></div>
           <div class="setrow" style="border-bottom:0"><b>A day counts when</b><div class="seg"><span class="on">1 task</span><span>2</span><span>3</span><span>All</span></div><span class="h">Today: 1 done, so today counts.</span></div>
         </div></div>
@@ -4118,7 +5204,7 @@ var KM = {};
       '<div class="goh"><div class="r">1–0</div><div><b>You won.</b><span>MarcoP resigned on move 34 · Rapid 10+5</span></div></div>' +
       '<div class="gstats"><div><b class="num">1521</b><span>Rapid +9</span></div><div><b class="num">+16</b><span>XP · Level 7</span></div><div><b class="num" style="color:var(--acc)">Analyse</b><span>to see accuracy</span></div></div>' +
       '<div class="xp"><span><b>156</b> / 250 XP</span><span>94 to Level 8</span></div><div class="bar"><i style="width:62%"></i></div>' +
-      '<div class="row" style="margin-top:6px"><span class="cb"></span><div class="t"><b>Review this game</b><span>Tag a move or note a lesson · Today\'s training</span></div>' + ic('right', 's18 chev') + '</div>' +
+      '<div class="row" style="margin-top:6px"><span class="cb"></span><div class="t"><b>Review this game</b><span>Tag a move or review a game to the end · Today\'s training</span></div>' + ic('right', 's18 chev') + '</div>' +
       '<span class="btn block" style="margin-top:6px">Rematch</span>' +
       '<div class="acts" style="display:flex;gap:8px;margin-top:8px">' + btn('Analyse', 'ol" style="flex:1') + btn('New opponent', 'ol" style="flex:1') + '</div>' +
       '</div></div>'}), 'Game over A'),
@@ -4128,7 +5214,7 @@ var KM = {};
       '<div class="goh"><div class="r">1–0</div><div><b>You won.</b><span>MarcoP resigned on move 34 · Rapid 10+5</span></div></div>' +
       '<div class="gstats g4"><div><b class="num" style="color:var(--acc)">Analyse</b><span>to see accuracy</span></div><div><b class="num">34</b><span>moves</span></div><div><b class="num">8:12</b><span>time used of 10:00</span></div><div><b class="num">+16</b><span>XP</span></div></div>' +
       '<div class="xp"><span><b>156</b> / 250 XP · Level 7</span><span>94 to Level 8</span></div><div class="bar"><i style="width:62%"></i></div>' +
-      '<div class="row" style="margin-top:6px"><span class="cb"></span><div class="t"><b>Review this game</b><span>Tag a move or note a lesson · Today\'s training</span></div>' + ic('right', 's18 chev') + '</div>' +
+      '<div class="row" style="margin-top:6px"><span class="cb"></span><div class="t"><b>Review this game</b><span>Tag a move or review a game to the end · Today\'s training</span></div>' + ic('right', 's18 chev') + '</div>' +
       '<span class="btn block" style="margin-top:6px">Rematch</span>' +
       '<div class="acts" style="display:flex;gap:8px;margin-top:8px">' + btn('Analyse', 'ol" style="flex:1') + btn('New opponent', 'ol" style="flex:1') + '</div>' +
       '</div></div>'}), 'Game over A · ratings hidden'),
@@ -4189,7 +5275,7 @@ var KM = {};
       '<div class="scrim center"><div class="dlg"><h4>Updating to 1.2.0</h4><p>Downloading… Keep Knightly open; Android will ask to install when it\'s done.</p><div class="bar"><i style="width:64%"></i></div><div class="pct"><span>18.2 / 28.4 MB</span><span>64 %</span></div></div></div>'},
     'an-menu': {from: 'Analysis', name: 'Analysis menu', overlay:
       '<div class="scrim"><div class="acsheet"><div class="mgroup">' +
-      row('gear', 'Settings') + row('flip', 'Flip board') + row('book', 'Lessons learned', '2 noted in this game') +
+      row('gear', 'Settings') + row('flip', 'Flip board') + row('book', 'Review this game', '2 moves tagged') +
       row('share', 'Share position as FEN') + row('download', 'Share / export PGN', 'With your comments and analysis') +
       row('cpu', 'Request a computer analysis') + row('target', 'Learn from your mistakes') +
       row('grid', 'Board editor') + row('play', 'Continue from here') + row('plus', 'Add to study') +
@@ -4364,6 +5450,91 @@ nav.top a.on{background:#141413;color:#FAFAF7}
 .pager a:hover{text-decoration:none}
 .pager a:hover b{text-decoration:underline}
 </style>
+<script>/* ptp-js */
+// Clickable prototypes: each .ptp shows one of its screens at a time. [data-go] taps move between
+// screens, [data-pick] / [data-radio] / [data-tog] toggle state on the current screen.
+(function () {
+  document.querySelectorAll('.ptp').forEach(function (root) {
+    var stage = root.querySelector('.ptp-stage');
+    var notes = root.querySelector('.ptp-notes');
+    var map = root.querySelector('.ptp-map');
+    var screens = [].slice.call(root.querySelectorAll('.ptp-s'));
+    var ids = screens.map(function (s) { return s.getAttribute('data-sid'); });
+    var cur = ids[0], timers = [];
+
+    root.querySelectorAll('.prog[data-step]').forEach(function (el) {
+      var n = +el.getAttribute('data-step'), of = +(el.getAttribute('data-of') || 6), h = '';
+      for (var i = 1; i <= of; i++) h += '<i' + (i <= n ? ' class="on"' : '') + '></i>';
+      el.innerHTML = h;
+    });
+
+    var html = '<div class="ctl"><label><input type="checkbox" class="hs"> Show tap areas</label>' +
+      '<label><input type="checkbox" class="dk"> Dark</label></div>', group = null;
+    screens.forEach(function (s) {
+      var g = s.getAttribute('data-group');
+      if (g !== group) { html += '<h4>' + g + '</h4>'; group = g; }
+      html += '<a data-go="' + s.getAttribute('data-sid') + '">' + s.getAttribute('data-title') + '</a>';
+    });
+    map.innerHTML = html;
+    map.querySelector('.hs').addEventListener('change', function (e) { root.classList.toggle('hs', e.target.checked); });
+    map.querySelector('.dk').addEventListener('change', function (e) { stage.classList.toggle('Bd', e.target.checked); });
+
+    function sizeBoards() {
+      var s = stage.querySelector('.ptp-s.on');
+      if (!s) return;
+      s.querySelectorAll('.board').forEach(function (b) {
+        if (b.offsetWidth) b.style.fontSize = (b.offsetWidth / 8 * 0.8) + 'px';
+      });
+    }
+
+    function show(id) {
+      var i = Math.max(0, ids.indexOf(id));
+      cur = ids[i];
+      screens.forEach(function (s, k) { s.classList.toggle('on', k === i); });
+      map.querySelectorAll('a').forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-go') === cur); });
+      var s = screens[i], note = s.querySelector('.ptp-note');
+      notes.innerHTML = '<div class="crumb">' + s.getAttribute('data-group') + ' · ' + (i + 1) + ' of ' + ids.length + '</div>' +
+        (note ? note.innerHTML : '') + '<div class="nav">' +
+        (i > 0 ? '<a data-go="' + ids[i - 1] + '">← ' + screens[i - 1].getAttribute('data-title') + '</a>' : '<span></span>') +
+        (i < ids.length - 1 ? '<a data-go="' + ids[i + 1] + '">' + screens[i + 1].getAttribute('data-title') + ' →</a>' : '') + '</div>';
+      var scr = s.querySelector('.screen');
+      if (scr) scr.scrollTop = 0;
+      sizeBoards();
+      // Toasts and notifications go away after 2 seconds, as in the app.
+      timers.forEach(clearTimeout);
+      timers = [];
+      s.querySelectorAll('.toast').forEach(function (t) {
+        t.classList.remove('gone');
+        timers.push(setTimeout(function () { t.classList.add('gone'); }, 2000));
+      });
+      if (root.getBoundingClientRect().top < 0) root.scrollIntoView();
+    }
+
+    root.addEventListener('click', function (e) {
+      var t = e.target;
+      if (t.closest('.ctl')) return;
+      var pick = t.closest('[data-pick]'), radio = t.closest('[data-radio]'), tog = t.closest('[data-tog]'), go = t.closest('[data-go]');
+      if (pick) { pick.classList.toggle(pick.classList.contains('row') ? 'sel' : 'on'); return; }
+      if (radio) {
+        var name = radio.getAttribute('data-radio'), cls = radio.classList.contains('row') ? 'sel' : 'on';
+        radio.closest('.ptp-s').querySelectorAll('[data-radio="' + name + '"]').forEach(function (r) { r.classList.remove(cls); });
+        radio.classList.add(cls);
+        return;
+      }
+      if (tog) { tog.classList.toggle('on'); return; }
+      if (go) { e.preventDefault(); show(go.getAttribute('data-go')); return; }
+      var phone = t.closest('.phone');
+      if (phone) { phone.classList.remove('flash'); void phone.offsetWidth; phone.classList.add('flash'); }
+    });
+
+    // The doc's pages hide sections: size the boards again once this one is shown.
+    window.addEventListener('hashchange', function () { setTimeout(sizeBoards, 0); });
+    // ?ptp=<screen> opens that screen (used for screenshots).
+    var q = location.search.match(/ptp=([\w-]+)/);
+    show(q && ids.indexOf(q[1]) >= 0 ? q[1] : cur);
+  });
+})();
+</script><!-- /ptp-js -->
 <script>
 // Splits the spec into pages: each page is a run of sections, from its first section to the next
 // page's. The page shows in the URL (#p-tagging); a link to a section opens its page.
@@ -4389,7 +5560,7 @@ nav.top a.on{background:#141413;color:#FAFAF7}
     s.setAttribute('data-page', pages[cur][0]);
   });
   // Sections placed out of order in the file are moved to their page by id.
-  var moved = {'insights': 'tagging', 'report-weekly': 'progress', 'report-quality': 'progress', 'weekly-review': 'progress'};
+  var moved = {'insights': 'tagging', 'report-weekly': 'progress', 'report-quality': 'progress', 'weekly-review': 'progress', 'weekly-proto': 'progress'};
   secs.forEach(function (s) { if (moved[s.id]) s.setAttribute('data-page', moved[s.id]); });
 
   var wrap = document.querySelector('nav.top .wrap');

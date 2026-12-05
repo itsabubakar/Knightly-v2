@@ -274,7 +274,7 @@ class const _UserProfileListView(
               // Off while the user has a game on against them (outside help).
               ListTile(
                 key: const ValueKey('scout-row'),
-                leading: const Icon(Icons.track_changes),
+                leading: const Icon(Icons.track_changes_outlined),
                 title: Text(
                   authUser?.user.id == user.id ? 'Scout yourself' : 'Scout ${user.username}',
                 ),

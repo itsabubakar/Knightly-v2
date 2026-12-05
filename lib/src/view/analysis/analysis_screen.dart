@@ -735,7 +735,7 @@ class const _BottomBar({
           BottomSheetAction(
             leading: const Icon(Icons.edit_note),
             makeLabel: (context) => const Text('Review this game'),
-            // The review sheet on its Game tab: game tags, tagged moves, lessons learned.
+            // The review sheet on its Game tab: game tags and tagged moves.
             onPressed: () => showReviewSheet(
               context,
               ref,

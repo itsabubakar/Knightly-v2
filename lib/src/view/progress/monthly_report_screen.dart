@@ -12,6 +12,7 @@ import 'package:lichess_mobile/src/service/server_analysis_service.dart';
 import 'package:lichess_mobile/src/styles/knightly_theme.dart';
 import 'package:lichess_mobile/src/utils/l10n_context.dart';
 import 'package:lichess_mobile/src/utils/navigation.dart';
+import 'package:lichess_mobile/src/view/progress/maia_section.dart';
 import 'package:lichess_mobile/src/view/study_tracker/study_tracker_screen.dart';
 import 'package:lichess_mobile/src/widgets/feedback.dart';
 import 'package:lichess_mobile/src/widgets/list.dart';
@@ -306,6 +307,8 @@ class _MonthlyReportScreenState() extends ConsumerState<MonthlyReportScreen> {
                     _Line(label: tag.label, value: '${tag.count}'),
                 ],
               ),
+            // Against players at the user's rating (Maia).
+            MaiaReportSection(month: month),
             // 03 Improvement.
             Padding(
               padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 0.0),

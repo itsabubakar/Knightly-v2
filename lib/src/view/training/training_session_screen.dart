@@ -253,7 +253,7 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.check_circle_outline, size: 56, color: Mono.good),
+                    const Icon(Icons.check_circle, size: 56, color: Mono.good),
                     const SizedBox(height: 12.0),
                     Text(
                       _reviewed == 0 ? 'Nothing to review right now' : 'Session done',

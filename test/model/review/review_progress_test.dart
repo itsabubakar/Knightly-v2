@@ -55,6 +55,26 @@ void main() {
     expect((await container.read(reviewProgressProvider(_gameId).future)).unlocked, isTrue);
   });
 
+  test('the last move makes the game reviewed: XP once, even after Show anyway', () async {
+    final container = await _container();
+    await container.read(progressionProvider.future);
+    final progress = container.read(reviewProgressProvider(_gameId).notifier);
+    await progress.reached(20, 62);
+    await progress.unlock();
+    // Unlocked early: not reviewed yet.
+    expect(container.read(progressionProvider).value!.totalXp, 0);
+
+    // The arrow was already unlocked, so nothing to unlock, but the game is reviewed.
+    expect(await progress.reached(62, 62), isFalse);
+    expect(container.read(progressionProvider).value!.totalXp, kGameReviewedXp);
+
+    // Once: reaching the end again earns nothing.
+    container.invalidate(reviewProgressProvider(_gameId));
+    await container.read(reviewProgressProvider(_gameId).future);
+    await container.read(reviewProgressProvider(_gameId).notifier).reached(62, 62);
+    expect(container.read(progressionProvider).value!.totalXp, kGameReviewedXp);
+  });
+
   test('Show anyway unlocks before the end', () async {
     final container = await _container();
     final progress = container.read(reviewProgressProvider(_gameId).notifier);

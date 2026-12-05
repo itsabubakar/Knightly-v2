@@ -280,7 +280,7 @@ class const _TaskTile({
             : switch (task) {
                 DailyTask.puzzle => "Lichess's daily puzzle",
                 DailyTask.play => 'Games played to the end',
-                DailyTask.review => 'Moves tagged or lessons noted',
+                DailyTask.review => 'Moves tagged or games reviewed',
                 DailyTask.study => 'Minutes in studies',
               },
       ),

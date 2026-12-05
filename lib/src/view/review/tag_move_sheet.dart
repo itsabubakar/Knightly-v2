@@ -107,7 +107,9 @@ Future<void> showReviewSheet(
       tagLabel: (id) => tagList.byId(id)?.label ?? id,
       verdictLabel: (id) => verdictList.byId(id)?.label ?? id,
     );
-    if (message != null && snackBar.mounted) snackBar.show(message);
+    if (message != null && snackBar.mounted) {
+      snackBar.show(message, duration: const Duration(seconds: 2));
+    }
   } finally {
     keep.close();
   }
@@ -120,7 +122,7 @@ enum ReviewSheetTab() {
 }
 
 /// Puts tags on the move at [ply] of the user's game and a note on it (the Move tab), and tags the
-/// whole game and notes its lesson (the Game tab).
+/// whole game (the Game tab).
 ///
 /// Suggests what to tag from lichess's computer analysis ([verdict]), and from the engine of the
 /// analysis board, which compares the positions before and after the move.
@@ -383,49 +385,23 @@ class _TagMoveSheetState() extends ConsumerState<TagMoveSheet> with SingleTicker
 const kEngineCheckDepth = 14;
 
 /// The Game tab of [TagMoveSheet]: the user's verdict on the whole game (game tags), its tagged
-/// moves (tapping one goes to it) and its lessons learned note.
+/// moves (tapping one goes to it).
 class const ReviewGamePanel({
   required final ReviewedGameInfo info,
   required final AnalysisOptions options,
   super.key,
-}) extends ConsumerStatefulWidget {
+}) extends ConsumerWidget {
   @override
-  ConsumerState<ReviewGamePanel> createState() => _ReviewGamePanelState();
-}
-
-class _ReviewGamePanelState() extends ConsumerState<ReviewGamePanel> {
-  final _lesson = TextEditingController();
-  bool _lessonLoaded = false;
-
-  @override
-  void dispose() {
-    _lesson.dispose();
-    super.dispose();
-  }
-
-  Future<void> _saveLesson() async {
-    FocusScope.of(context).unfocus();
-    await ref
-        .read(gameReviewProvider(widget.info.gameId).notifier)
-        .saveNote(_lesson.text, widget.info);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final info = widget.info;
+  Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ColorScheme.of(context);
     final value = ref.watch(gameReviewProvider(info.gameId)).value;
-    if (!_lessonLoaded && value != null) {
-      _lesson.text = value.note;
-      _lessonLoaded = true;
-    }
     final verdictTags = ref.watch(verdictTagListProvider);
     final verdicts = value?.verdicts ?? const ISetConst<String>({});
     ref.watch(tagListProvider);
     final tagList = ref.read(tagListProvider.notifier);
     final moveTags = value?.tags ?? const IListConst<MoveTag>([]);
     final kinds = moveTags.map((tag) => tagList.byId(tag.tagId)?.kind).toSet();
-    final game = ref.watch(analysisControllerProvider(widget.options)).value?.archivedGame;
+    final game = ref.watch(analysisControllerProvider(options)).value?.archivedGame;
     // A hint, never set for the user: a won game with good moves tagged and no mistakes.
     final suggestStrong =
         game?.winner == info.orientation &&
@@ -491,41 +467,13 @@ class _ReviewGamePanelState() extends ConsumerState<ReviewGamePanel> {
                     Navigator.of(context).pop();
                     // The n-th node after the first move: the move at [ply].
                     ref
-                        .read(analysisControllerProvider(widget.options).notifier)
+                        .read(analysisControllerProvider(options).notifier)
                         .jumpToNthNodeOnMainline(ply - 1);
                   },
                 ),
             ],
           ),
-        const SizedBox(height: 20.0),
-        const Text('Lessons learned', style: Styles.sectionTitle),
-        const SizedBox(height: 10.0),
-        TextField(
-          key: const ValueKey('game-lesson-field'),
-          controller: _lesson,
-          minLines: 2,
-          maxLines: 6,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(
-            border: OutlineInputBorder(),
-            hintText: 'What will you do differently next time?',
-          ),
-        ),
         const SizedBox(height: 8.0),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'A game with a lesson is reviewed: +$kGameReviewedXp XP once.',
-                style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12.5),
-              ),
-            ),
-            FilledButton(
-              onPressed: value != null ? _saveLesson : null,
-              child: const Text('Save lesson'),
-            ),
-          ],
-        ),
         Align(
           alignment: Alignment.centerRight,
           child: TextButton.icon(

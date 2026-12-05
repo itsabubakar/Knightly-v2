@@ -155,7 +155,7 @@ class _ArticleBoardCardState() extends ConsumerState<ArticleBoardCard> {
             children: [
               IconButton(
                 tooltip: 'First move',
-                icon: const Icon(Icons.first_page),
+                icon: const Icon(Icons.skip_previous),
                 onPressed: game != null && ply > 0 ? () => _go(0, last) : null,
               ),
               IconButton(
@@ -170,7 +170,7 @@ class _ArticleBoardCardState() extends ConsumerState<ArticleBoardCard> {
               ),
               IconButton(
                 tooltip: 'Last move',
-                icon: const Icon(Icons.last_page),
+                icon: const Icon(Icons.skip_next),
                 onPressed: game != null && ply < last ? () => _go(last, last) : null,
               ),
               const Spacer(),

@@ -23,7 +23,6 @@ ReviewedGame _game(
   ),
   tags: [for (final MapEntry(:key, :value) in tags.entries) (ply: key, san: 'e4', tagId: value)]
       .toIList(),
-  note: '',
   verdicts: verdicts.toISet(),
 );
 
@@ -116,5 +115,39 @@ void main() {
     expect(phaseOfPly(24), GamePhase.opening);
     expect(phaseOfPly(25), GamePhase.middlegame);
     expect(phaseOfPly(71), GamePhase.endgame);
+  });
+
+  test('the headline follows the pattern: growing, fading, or steady', () {
+    PatternStat stat(int moves, int before) => PatternStat(
+      tagId: 'missed_tactic',
+      moves: moves,
+      games: 1,
+      previousMoves: before,
+      weekly: const IListConst([]),
+      notes: 0,
+      last: null,
+      lostGames: 0,
+      mainPhase: null,
+    );
+    expect(patternHeadline('Missed tactic', stat(5, 2)), 'Missed tactic keeps coming back.');
+    expect(patternHeadline('Missed tactic', stat(2, 5)), 'Missed tactic is fading.');
+    expect(
+      patternHeadline('Missed tactic', stat(3, 3)),
+      'Missed tactic is your most frequent pattern.',
+    );
+  });
+
+  test('the filters of the games', () {
+    final game = _game(
+      'game0001',
+      DateTime(2026, 11, 20),
+      {31: 'missed_tactic'},
+      verdicts: {kStrongGameTagId},
+    );
+    expect(gamePasses(const AllGames(), game, toTag: 0), isTrue);
+    expect(gamePasses(const GamesToTag(), game, toTag: 0), isFalse);
+    expect(gamePasses(const GamesToTag(), game, toTag: 2), isTrue);
+    expect(gamePasses(const GamesWithVerdict(kStrongGameTagId), game, toTag: 0), isTrue);
+    expect(gamePasses(const GamesWithVerdict('collapsed'), game, toTag: 0), isFalse);
   });
 }

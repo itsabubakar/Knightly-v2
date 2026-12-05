@@ -71,29 +71,6 @@ void main() {
     expect(await container.read(reviewedGamesProvider.future), isEmpty);
   });
 
-  test('a lessons learned note makes the game reviewed, once', () async {
-    final container = await _container();
-    // Kept alive like the tag sheet does by watching it.
-    container.listen(gameReviewProvider(_gameId), (_, _) {});
-    container.listen(reviewedGamesProvider, (_, _) {});
-    final review = container.read(gameReviewProvider(_gameId).notifier);
-    await container.read(gameReviewProvider(_gameId).future);
-
-    await review.saveNote('  Check every capture.  ', _info);
-    await review.saveNote('Check every capture before moving.', _info);
-
-    expect(
-      (await container.read(gameReviewProvider(_gameId).future)).note,
-      'Check every capture before moving.',
-    );
-    expect(container.read(progressionProvider).value!.totalXp, kGameReviewedXp);
-    expect((await container.read(reviewedGamesProvider.future)).single.note, isNotEmpty);
-
-    await review.saveNote('', _info);
-
-    expect(container.read(progressionProvider).value!.totalXp, 0);
-  });
-
   test('a game tag puts the game among the reviewed ones, without XP', () async {
     final container = await _container();
     container.listen(gameReviewProvider(_gameId), (_, _) {});

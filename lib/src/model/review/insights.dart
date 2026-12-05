@@ -90,7 +90,7 @@ class const InsightsData({
   /// The games played in the period (synced from lichess).
   required final int gamesPlayed,
 
-  /// The games reviewed (tagged, judged or with a lesson) in the period.
+  /// The games reviewed (tagged or judged) in the period.
   required final IList<ReviewedGame> games,
 
   /// The mistake tags as patterns, the most frequent first.
@@ -364,3 +364,36 @@ class PatternNotesNotifier() extends AsyncNotifier<IMap<String, String>> {
     state = AsyncData(trimmed.isEmpty ? current.remove(tagId) : current.add(tagId, trimmed));
   }
 }
+
+/// The headline about a pattern: "Missed tactic keeps coming back." when it grew since the period
+/// before, "… is fading." when it dropped, "… is your most frequent pattern." otherwise.
+String patternHeadline(String label, PatternStat stat) => stat.moves > stat.previousMoves
+    ? '$label keeps coming back.'
+    : stat.moves < stat.previousMoves
+    ? '$label is fading.'
+    : '$label is your most frequent pattern.';
+
+/// The games of the Games tab of the insights to show.
+sealed class const GamesFilter();
+
+/// Every reviewed game.
+class const AllGames() extends GamesFilter;
+
+/// The games with moves the analysis flagged and the user hasn't tagged.
+class const GamesToTag() extends GamesFilter;
+
+/// The games with the game tag [tagId].
+class const GamesWithVerdict(final String tagId) extends GamesFilter {
+  @override
+  bool operator ==(Object other) => other is GamesWithVerdict && other.tagId == tagId;
+
+  @override
+  int get hashCode => tagId.hashCode;
+}
+
+/// Whether [game] passes [filter]; [toTag] is how many of its flagged moves have no tag.
+bool gamePasses(GamesFilter filter, ReviewedGame game, {required int toTag}) => switch (filter) {
+  AllGames() => true,
+  GamesToTag() => toTag > 0,
+  GamesWithVerdict(:final tagId) => game.verdicts.contains(tagId),
+};

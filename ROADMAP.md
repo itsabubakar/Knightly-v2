@@ -19,6 +19,44 @@ patch` for Dart-only changes, a version bump and `.\release.ps1 major` for the r
 | Openings trainer, mistake puzzles | set aside |
 | XP, achievements, streak, game review, backups | done |
 
+## Next patch
+
+Collected for the next `.\release.ps1 patch` (Dart only).
+
+- [~] The "Tagged … · +5 XP" snackbar after the Tag sheet closes after 2 seconds (built)
+- [~] Progress: the section rule above Game insights, separating it from Monthly reports (built)
+- [~] No more lessons learned: tags and move notes are the review. The Game tab keeps game tags and
+  tagged moves; Insights loses the lesson filters; weekly rules are kept or written. A game is
+  **reviewed** once gone through to its last move (+20 XP once, the "Review 10 games" achievement,
+  Today's "Review a game"); games reviewed with a lesson before keep their XP. Saved lessons stay
+  in the database, unused (built)
+- [ ] Game screen: the move confirmation card (and every other card) no longer pushes the board
+  up. The card's space is always kept above the bottom bar (fix A in the spec's "Move confirmation
+  without the jump"), in `game_layout.dart`
+- [ ] Correspondence "Next game: your turn" goes to a game where it really is your turn. Today it
+  can cycle through games where you've already moved: it picks from the list of ongoing games,
+  which probably isn't refreshed after your moves
+- [ ] Insights → a pattern → "Go through the cases" includes every tagged move, with the best moves
+  from the saved analysis or from the engine on the phone. One clearly best move: only it is right
+  (as today's puzzles). Several good moves (often positional errors): any move nearly as good as
+  the best is right, then the engine's top moves and your note
+- [ ] Tapping the weekly review notification opens the review
+- [ ] Train tab: tapping Study opens the study last opened, where it was left; the full list one
+  tap away
+- [ ] Train tab: bring it in line with the spec's Train screen (design doc, Train & analysis
+  page); it still shows the older layout
+- [ ] Progress: past weekly reviews reachable. A Weekly review section (header like the others)
+  with this week's review and **Past reviews**: each finished week with its focus, rule and your
+  answer, games reviewed and positions redone, opening a read-only summary of that review
+
+## Next full release
+
+Needs a version bump and `.\release.ps1 major` (native files).
+
+- [ ] The status bar notification icon: delete the old `ic_stat_knightly` PNGs (mdpi to xxhdpi),
+  which Android picks over the new vector, so the new icon shows
+- [ ] Remove the Material Symbols font (about a minute off each build)
+
 ## Now: the redesign (Minimal Mono)
 
 The look: one cobalt accent, hairlines instead of cards, serif numbers, a calm game screen, light
@@ -221,7 +259,7 @@ Designed in the spec (Blog, "A lichess game in an article"). Dart only (a patch)
 ### Home and daily training
 
 - [~] "Today's training", checked off on its own: lichess's puzzle of the day (from the synced
-  puzzle activity), a game played to the end, a game reviewed (a move tagged or a lesson noted), 20
+  puzzle activity), a game played to the end, a game reviewed (a move tagged or the game gone through to the end), 20
   minutes of study. Each item opens where it's done
 - [~] Lichess's puzzle of the day on Home
 - [~] No ratings on Home (a day's rating change is noise): the Today card shows this week's study
@@ -362,7 +400,7 @@ its code, text or images):
 | Game length (games from 2026-11-18) | ×0 under 10 moves, ×1 at 30, up to ×1.5 at 60; win, draw and loss alike |
 | Puzzle solved | 2 |
 | Move tagged | 5 |
-| Game reviewed (lessons learned note) | 20 |
+| Game reviewed (gone through to the last move) | 20 |
 | Streak day | 5, +1 per 7 days of streak, max 15 |
 | A minute of study (a minute or more) | 1 |
 | Achievement | its own XP |

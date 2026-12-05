@@ -11,10 +11,7 @@ String _label(String id) => switch (id) {
 };
 
 void main() {
-  const before = GameReviewState(
-    tags: IListConst([(ply: 9, san: 'Nxg5', tagId: 'missed_tactic')]),
-    note: '',
-  );
+  const before = GameReviewState(tags: IListConst([(ply: 9, san: 'Nxg5', tagId: 'missed_tactic')]));
 
   test('the move tags added, with their XP, and the game tags added', () {
     final after = GameReviewState(
@@ -22,7 +19,6 @@ void main() {
         (ply: 9, san: 'Nxg5', tagId: 'missed_tactic'),
         (ply: 9, san: 'Nxg5', tagId: 'hanging_piece'),
       ]),
-      note: '',
       verdicts: ISet(const {'good_fight'}),
     );
     expect(
@@ -37,7 +33,7 @@ void main() {
     expect(
       reviewChangeMessage(
         before,
-        const GameReviewState(tags: IListConst([]), note: ''),
+        const GameReviewState(tags: IListConst([])),
         tagLabel: _label,
         verdictLabel: _label,
       ),

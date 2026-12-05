@@ -521,7 +521,8 @@ Future<Map<AchievementMetric, int>> _readMetrics(
     ),
     AchievementMetric.gamesReviewed: await _count(
       db,
-      "SELECT COUNT(*) AS n FROM game_review WHERE userId = ? AND note != ''",
+      // One XP event per reviewed game (gone through to the end; earlier, a lessons note).
+      "SELECT COUNT(*) AS n FROM xp_event WHERE userId = ? AND id LIKE 'review:%'",
       userId,
     ),
     // All the time studied, the analysis board's included.

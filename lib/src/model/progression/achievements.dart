@@ -19,7 +19,7 @@ enum AchievementMetric() {
   /// The moves tagged with a mistake tag.
   mistakesTagged,
 
-  /// The games with a lessons learned note.
+  /// The games gone through to the end on the analysis board (reviewed).
   gamesReviewed,
 
   /// The hours studied, in total.
@@ -229,7 +229,7 @@ const kAchievements = [
   Achievement(
     id: 'student_of_the_game',
     name: 'Student of the Game',
-    description: 'Review 10 games (lessons noted)',
+    description: 'Review 10 games (to the last move)',
     category: .review,
     metric: .gamesReviewed,
     target: 10,

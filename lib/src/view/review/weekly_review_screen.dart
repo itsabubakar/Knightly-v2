@@ -172,7 +172,7 @@ class _WeeklyReviewScreenState() extends ConsumerState<WeeklyReviewScreen> {
               key: ValueKey('week-game-${game.id.value}'),
               contentPadding: EdgeInsets.zero,
               leading: Icon(
-                game.reviewed ? Icons.check_circle : Icons.radio_button_unchecked,
+                game.reviewed ? Icons.check_circle : Icons.circle_outlined,
                 color: game.reviewed ? scheme.primary : null,
               ),
               title: Text(
@@ -206,7 +206,7 @@ class _WeeklyReviewScreenState() extends ConsumerState<WeeklyReviewScreen> {
         const SizedBox(height: 8.0),
         Text(
           'Each opens on the analysis board with the best move arrow locked until the end. Tag the '
-          'moves that matter, judge the game and note the lesson.',
+          'moves that matter and judge the game.',
           style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12.5),
         ),
         if (data.toTag > 0) ...[
@@ -289,12 +289,12 @@ class _WeeklyReviewScreenState() extends ConsumerState<WeeklyReviewScreen> {
           }),
           child: Column(
             children: [
-              for (final rule in {?data.rule, ...data.lessons})
+              if (data.rule case final rule?)
                 RadioListTile<String>(
                   contentPadding: EdgeInsets.zero,
                   value: rule,
                   title: Text(rule),
-                  subtitle: Text(rule == data.rule ? 'Kept from last week' : 'From your lessons'),
+                  subtitle: const Text('Kept from last week'),
                 ),
               const RadioListTile<String>(
                 key: ValueKey('write-rule'),
@@ -453,7 +453,7 @@ class const WeeklyReviewEntry({super.key}) extends ConsumerWidget {
         : null;
     return ListTile(
       key: const ValueKey('weekly-review-entry'),
-      leading: const Icon(Icons.event_repeat),
+      leading: const Icon(Icons.calendar_month_outlined),
       title: Text(data.done != null ? "This week's review · done" : "This week's review · ready"),
       subtitle: Text(
         [

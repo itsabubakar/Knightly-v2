@@ -10,6 +10,7 @@ import 'package:lichess_mobile/src/model/review/game_tags.dart';
 import 'package:lichess_mobile/src/model/review/insights.dart';
 import 'package:lichess_mobile/src/model/review/verdict_tags.dart';
 import 'package:lichess_mobile/src/model/review/weekly_review.dart';
+import 'package:lichess_mobile/src/model/training/training_cards.dart';
 import 'package:lichess_mobile/src/styles/knightly_theme.dart';
 import 'package:lichess_mobile/src/styles/styles.dart';
 import 'package:lichess_mobile/src/tab_navigation.dart';
@@ -28,8 +29,20 @@ import 'package:material_ui/material_ui.dart';
 /// Game insights: the user's games, tags and notes together, to recognise their patterns and work
 /// on them. Three tabs: Overview, Patterns (each tag as a file of its cases) and Games (each
 /// reviewed game as a timeline of its tagged moves).
-class const InsightsScreen({super.key}) extends ConsumerStatefulWidget {
-  static Route<dynamic> buildRoute() => buildScreenRoute(screen: const InsightsScreen());
+class const InsightsScreen({
+  /// The tab it opens on: 0 Overview, 1 Patterns, 2 Games.
+  final int initialTab = 0,
+
+  /// The filter of the Games tab it opens with.
+  final GamesFilter gamesFilter = const AllGames(),
+  super.key,
+}) extends ConsumerStatefulWidget {
+  static Route<dynamic> buildRoute({
+    int initialTab = 0,
+    GamesFilter gamesFilter = const AllGames(),
+  }) => buildScreenRoute(
+    screen: InsightsScreen(initialTab: initialTab, gamesFilter: gamesFilter),
+  );
 
   @override
   ConsumerState<InsightsScreen> createState() => _InsightsScreenState();
@@ -38,7 +51,11 @@ class const InsightsScreen({super.key}) extends ConsumerStatefulWidget {
 class _InsightsScreenState()
     extends ConsumerState<InsightsScreen>
     with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 3, vsync: this);
+  late final TabController _tabs = TabController(
+    length: 3,
+    initialIndex: widget.initialTab,
+    vsync: this,
+  );
   InsightsPeriod _period = InsightsPeriod.month;
   DateTimeRange? _customRange;
 
@@ -122,7 +139,7 @@ class _InsightsScreenState()
                 children: [
                   _Overview(data: value, range: range),
                   _Patterns(data: value, range: range),
-                  _Games(data: value),
+                  _Games(data: value, initialFilter: widget.gamesFilter),
                 ],
               ),
               AsyncData() => const Center(child: Text('Sign in to see your insights.')),
@@ -171,9 +188,7 @@ class const _Overview({required final InsightsData data, required final Insights
           ),
         ] else ...[
           Text(
-            top.moves > top.previousMoves
-                ? '${tagList.byId(top.tagId)?.label ?? top.tagId} keeps coming back.'
-                : '${tagList.byId(top.tagId)?.label ?? top.tagId} is your most frequent pattern.',
+            patternHeadline(tagList.byId(top.tagId)?.label ?? top.tagId, top),
             style: TextStyle(
               fontFamily: Mono.serif,
               fontSize: 28,
@@ -442,109 +457,188 @@ class const _Patterns({required final InsightsData data, required final Insights
   }
 }
 
-class const _Games({required final InsightsData data}) extends ConsumerWidget {
+class const _Games({required final InsightsData data, required final GamesFilter initialFilter})
+    extends ConsumerStatefulWidget {
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_Games> createState() => _GamesState();
+}
+
+/// The reviewed games, filtered (all, with moves to tag, by game tag): every
+/// reviewed game is here, there is no other list of them.
+class _GamesState() extends ConsumerState<_Games> {
+  late GamesFilter _filter = widget.initialFilter;
+
+  @override
+  Widget build(BuildContext context) {
+    final data = widget.data;
     final scheme = ColorScheme.of(context);
     ref.watch(tagListProvider);
     final tagList = ref.read(tagListProvider.notifier);
     ref.watch(verdictTagListProvider);
     final verdictList = ref.read(verdictTagListProvider.notifier);
-    final games = [...data.games]..sort((a, b) => b.info.playedAt.compareTo(a.info.playedAt));
-    if (games.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Text(
-            'No reviewed games in this period.',
-            style: TextStyle(color: scheme.onSurfaceVariant),
-          ),
-        ),
-      );
+    // The flagged moves left to tag, by game.
+    final toTag = <String, int>{};
+    for (final card in ref.watch(movesToTagProvider).value ?? const IListConst<TrainingCard>([])) {
+      if (mistakeCardMove(card) case final move?) {
+        toTag[move.gameId] = (toTag[move.gameId] ?? 0) + 1;
+      }
     }
-    return ListView.separated(
+    int toTagOf(ReviewedGame game) => toTag[game.info.gameId.value] ?? 0;
+    final all = [...data.games]..sort((a, b) => b.info.playedAt.compareTo(a.info.playedAt));
+    int count(GamesFilter filter) =>
+        all.where((g) => gamePasses(filter, g, toTag: toTagOf(g))).length;
+    final verdictsInUse = {for (final g in all) ...g.verdicts}.toList()..sort();
+    final filters = <(GamesFilter, String)>[
+      (const AllGames(), 'All'),
+      (const GamesToTag(), 'To tag'),
+      for (final id in verdictsInUse) (GamesWithVerdict(id), verdictList.byId(id)?.label ?? id),
+    ];
+    final games = all.where((g) => gamePasses(_filter, g, toTag: toTagOf(g))).toList();
+
+    return ListView(
       padding: const EdgeInsets.fromLTRB(16.0, 8.0, 16.0, 32.0),
-      itemCount: games.length,
-      separatorBuilder: (_, _) => const Divider(height: 24.0),
-      itemBuilder: (context, index) {
-        final game = games[index];
-        final info = game.info;
-        void open(int? ply) => Navigator.of(context).pushHidingTabBar(
-          AnalysisScreen.buildRoute(
-            AnalysisOptions.archivedGame(
-              orientation: info.orientation,
-              gameId: info.gameId,
-              initialMoveCursor: ply,
+      children: [
+        Wrap(
+          spacing: 8.0,
+          runSpacing: 8.0,
+          children: [
+            for (final (filter, label) in filters)
+              if (filter == _filter || filter is AllGames || count(filter) > 0)
+                ChoiceChip(
+                  key: ValueKey('games-filter-$label'),
+                  label: Text('$label · ${count(filter)}'),
+                  selected: filter == _filter,
+                  onSelected: (_) => setState(() => _filter = filter),
+                ),
+          ],
+        ),
+        const SizedBox(height: 8.0),
+        if (games.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: Text(
+              all.isEmpty ? 'No reviewed games in this period.' : 'No games with this filter.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: scheme.onSurfaceVariant),
             ),
           ),
-        );
-        final result = switch (data.results[info.gameId.value]) {
-          GameResult.win => 'Won',
-          GameResult.loss => 'Lost',
-          GameResult.draw => 'Drawn',
-          null => null,
-        };
-        final plies = {for (final tag in game.tags) tag.ply}.toList()..sort();
-        String tagsAt(ReviewedGame game, int ply) => game.tags
-            .where((t) => t.ply == ply)
-            .map((t) => tagList.byId(t.tagId)?.label ?? t.tagId)
-            .join(', ');
-        return InkWell(
-          onTap: () => open(null),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        for (final (index, game) in games.indexed) ...[
+          if (index > 0) const Divider(height: 24.0),
+          _GameEntry(
+            game: game,
+            result: data.results[game.info.gameId.value],
+            toTag: toTagOf(game),
+            tagLabel: (id) => tagList.byId(id)?.label ?? id,
+            isGood: (id) => tagList.byId(id)?.kind == TagKind.good,
+            verdictLabel: (id) => verdictList.byId(id)?.label ?? id,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// A reviewed game: its game tags, the timeline of its tagged moves and what's left to do.
+/// It opens at its first tagged move; a dot opens that move.
+class const _GameEntry({
+  required final ReviewedGame game,
+  required final GameResult? result,
+  required final int toTag,
+  required final String Function(String id) tagLabel,
+  required final bool Function(String id) isGood,
+  required final String Function(String id) verdictLabel,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final scheme = ColorScheme.of(context);
+    final info = game.info;
+    void open(int? ply) => Navigator.of(context).pushHidingTabBar(
+      AnalysisScreen.buildRoute(
+        AnalysisOptions.archivedGame(
+          orientation: info.orientation,
+          gameId: info.gameId,
+          initialMoveCursor: ply,
+        ),
+      ),
+    );
+    final plies = {for (final tag in game.tags) tag.ply}.toList()..sort();
+    String tagsAt(int ply) =>
+        game.tags.where((t) => t.ply == ply).map((t) => tagLabel(t.tagId)).join(', ');
+    final missing = [if (game.verdicts.isEmpty) 'No game tags yet'];
+    return InkWell(
+      key: ValueKey('reviewed-game-${info.gameId.value}'),
+      onTap: () => open(plies.firstOrNull),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      ['vs ${info.opponent}', ?result].join(' · '),
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-                    ),
-                  ),
-                  Text(
-                    relativeDate(context.l10n, info.playedAt),
-                    style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12.0),
-                  ),
-                ],
+              Expanded(
+                child: Text(
+                  [
+                    'vs ${info.opponent}',
+                    switch (result) {
+                      GameResult.win => 'Won',
+                      GameResult.loss => 'Lost',
+                      GameResult.draw => 'Drawn',
+                      null => null,
+                    },
+                  ].nonNulls.join(' · '),
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                ),
               ),
-              if (game.verdicts.isNotEmpty)
-                Text(
-                  game.verdicts.map((id) => verdictList.byId(id)?.label ?? id).join(' · '),
-                  style: TextStyle(color: scheme.primary, fontSize: 12.5),
-                ),
-              if (plies.isNotEmpty) ...[
-                const SizedBox(height: 8.0),
-                GameTimeline(
-                  plies: info.plies ?? plies.last,
-                  marks: [
-                    for (final ply in plies)
-                      (
-                        ply: ply,
-                        good: game.tags
-                            .where((t) => t.ply == ply)
-                            .every((t) => tagList.byId(t.tagId)?.kind == TagKind.good),
-                      ),
-                  ],
-                  onTap: open,
-                ),
-                const SizedBox(height: 4.0),
-                Text(
-                  [for (final ply in plies) '${tagsAt(game, ply)} (${(ply + 1) ~/ 2})'].join(' · '),
-                  style: const TextStyle(fontSize: 13),
-                ),
-              ],
-              if (game.note.isNotEmpty) ...[
-                const SizedBox(height: 6.0),
-                Text(
-                  'Lesson: "${game.note}"',
-                  style: TextStyle(fontFamily: Mono.serif, fontSize: 14, color: scheme.onSurface),
-                ),
-              ],
+              Text(
+                relativeDate(context.l10n, info.playedAt),
+                style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12.0),
+              ),
             ],
           ),
-        );
-      },
+          if (game.verdicts.isNotEmpty)
+            Text(
+              game.verdicts.map(verdictLabel).join(' · '),
+              style: TextStyle(color: scheme.primary, fontSize: 12.5),
+            ),
+          if (plies.isNotEmpty) ...[
+            const SizedBox(height: 8.0),
+            GameTimeline(
+              plies: info.plies ?? plies.last,
+              marks: [
+                for (final ply in plies)
+                  (
+                    ply: ply,
+                    good: game.tags.where((t) => t.ply == ply).every((t) => isGood(t.tagId)),
+                  ),
+              ],
+              onTap: open,
+            ),
+            const SizedBox(height: 4.0),
+            Text(
+              [for (final ply in plies) '${tagsAt(ply)} (${(ply + 1) ~/ 2})'].join(' · '),
+              style: const TextStyle(fontSize: 13),
+            ),
+          ],
+          if (toTag > 0)
+            InkWell(
+              onTap: () =>
+                  Navigator.of(context).push(ToTagScreen.buildRoute(gameId: info.gameId.value)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4.0),
+                child: Text(
+                  '$toTag to tag',
+                  style: TextStyle(color: scheme.primary, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+          if (missing.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4.0),
+              child: Text(
+                missing.join(' · '),
+                style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12.0),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

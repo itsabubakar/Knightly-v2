@@ -290,7 +290,7 @@ class const BoardGameResultSheet({
                   'Review this game',
                   style: TextStyle(fontWeight: FontWeight.w600),
                 ),
-                subtitle: const Text("Tag a move or note a lesson · Today's training"),
+                subtitle: const Text("Tag moves, go through to the end · Today's training"),
                 trailing: Icon(Icons.chevron_right, color: scheme.outline),
               ),
             ],

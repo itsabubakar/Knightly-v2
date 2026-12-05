@@ -27,7 +27,6 @@ ReviewedGame _game(String id, DateTime playedAt, Map<int, String> tags) => (
   ),
   tags: [for (final MapEntry(:key, :value) in tags.entries) (ply: key, san: 'e4', tagId: value)]
       .toIList(),
-  note: '',
   verdicts: const ISetConst({}),
 );
 
