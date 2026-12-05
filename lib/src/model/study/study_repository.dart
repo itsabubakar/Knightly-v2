@@ -5,6 +5,7 @@ import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_summary.dart';
+import 'package:lichess_mobile/src/model/auth/auth_controller.dart';
 import 'package:lichess_mobile/src/model/common/id.dart';
 import 'package:lichess_mobile/src/model/study/study.dart';
 import 'package:lichess_mobile/src/model/study/study_filter.dart';
@@ -12,6 +13,17 @@ import 'package:lichess_mobile/src/model/study/study_list_paginator.dart';
 import 'package:lichess_mobile/src/network/http.dart';
 
 /// A provider for [StudyRepository].
+/// A study of the user's, in their list of studies.
+typedef MyStudy = ({StudyId id, String name, DateTime updatedAt});
+
+/// The signed in user's studies, the most recently updated first (lichess's study pages of a
+/// user's own studies reject API tokens: this is the public API instead).
+final myStudiesProvider = FutureProvider.autoDispose<IList<MyStudy>>((Ref ref) {
+  final user = ref.watch(authControllerProvider)?.user;
+  if (user == null) return Future.value(const IListConst<MyStudy>([]));
+  return ref.read(studyRepositoryProvider).getUserStudies(user.name);
+}, name: 'MyStudiesProvider');
+
 final studyRepositoryProvider = Provider<StudyRepository>((Ref ref) {
   return StudyRepository(ref, ref.watch(lichessClientProvider));
 }, name: 'StudyRepositoryProvider');
@@ -82,6 +94,21 @@ class StudyRepository(final Ref ref, final Client client) {
     );
 
     return (study, readAnalysisSummaryFromHeader(response), utf8.decode(response.bodyBytes));
+  }
+
+  /// The studies of [username] (lichess's public API: the user's own private studies included),
+  /// the most recently updated first.
+  Future<IList<MyStudy>> getUserStudies(String username) async {
+    final studies = await client.readNdJsonList(
+      Uri(path: '/api/study/by/$username'),
+      headers: {'Accept': 'application/x-ndjson'},
+      mapper: (json) => (
+        id: StudyId(json['id']! as String),
+        name: json['name']! as String,
+        updatedAt: DateTime.fromMillisecondsSinceEpoch(json['updatedAt']! as int),
+      ),
+    );
+    return studies.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
   }
 
   Future<String> getStudyPgn(StudyId id) async {

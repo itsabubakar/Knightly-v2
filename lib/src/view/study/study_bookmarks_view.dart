@@ -141,39 +141,46 @@ class const BookmarkedStudiesScreen({super.key}) extends ConsumerWidget {
   }
 
   @override
+  Widget build(BuildContext context, WidgetRef ref) => const PlatformScaffold(
+    appBar: PlatformAppBar(title: Text('Bookmarked studies')),
+    body: BookmarkedStudiesList(),
+  );
+}
+
+/// The bookmarked studies, each with a button to remove its bookmark: the Bookmarked tab of the
+/// studies, and the Bookmarked studies screen.
+class const BookmarkedStudiesList({super.key}) extends ConsumerWidget {
+  @override
   Widget build(BuildContext context, WidgetRef ref) {
     final bookmarks = ref.watch(studyBookmarksProvider);
-    return PlatformScaffold(
-      appBar: const PlatformAppBar(title: Text('Bookmarked studies')),
-      body: bookmarks.isEmpty
-          ? const Center(
-              child: Padding(
-                padding: Styles.bodyPadding,
-                child: Text(
-                  'No bookmarked studies yet. Open a study and choose "Bookmark" in its menu.',
-                  textAlign: TextAlign.center,
-                ),
+    return bookmarks.isEmpty
+        ? const Center(
+            child: Padding(
+              padding: Styles.bodyPadding,
+              child: Text(
+                'No bookmarked studies yet. Open a study and choose "Bookmark" in its menu.',
+                textAlign: TextAlign.center,
               ),
-            )
-          : ListView(
-              children: [
-                ListSection(
-                  hasLeading: true,
-                  children: [
-                    for (final bookmark in bookmarks)
-                      BookmarkedStudyTile(
-                        bookmark: bookmark,
-                        trailing: IconButton(
-                          tooltip: 'Remove bookmark',
-                          icon: const Icon(Icons.bookmark_remove_outlined),
-                          onPressed: () =>
-                              ref.read(studyBookmarksProvider.notifier).remove(bookmark.id),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
             ),
-    );
+          )
+        : ListView(
+            children: [
+              ListSection(
+                hasLeading: true,
+                children: [
+                  for (final bookmark in bookmarks)
+                    BookmarkedStudyTile(
+                      bookmark: bookmark,
+                      trailing: IconButton(
+                        tooltip: 'Remove bookmark',
+                        icon: const Icon(Icons.bookmark_remove_outlined),
+                        onPressed: () =>
+                            ref.read(studyBookmarksProvider.notifier).remove(bookmark.id),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          );
   }
 }

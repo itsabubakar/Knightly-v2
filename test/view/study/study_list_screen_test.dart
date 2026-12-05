@@ -99,6 +99,50 @@ void main() {
       expect(find.byType(CreateStudyBottomSheet), findsOneWidget);
     });
 
+    testWidgets('signed in: All, Mine (private studies included) and Bookmarked tabs', (
+      WidgetTester tester,
+    ) async {
+      final mockClient = MockClient((request) {
+        if (request.url.path == '/study/all/hot') {
+          return mockResponse(kStudyAllHotPage1Response, 200);
+        }
+        if (request.url.path == '/api/study/by/testUser') {
+          return mockResponse(
+            '{"id":"aaaa1111","name":"Old study","createdAt":1,"updatedAt":1000}\n'
+            '{"id":"bbbb2222","name":"Classic Games","createdAt":2,"updatedAt":2000}\n',
+            200,
+          );
+        }
+        return mockResponse('', 404);
+      });
+
+      final app = await makeTestProviderScopeApp(
+        tester,
+        home: const StudyListScreen(),
+        authUser: fakeAuthUser,
+        overrides: {
+          lichessClientProvider: lichessClientProvider.overrideWith((ref) {
+            return LichessClient(mockClient, ref);
+          }),
+        },
+      );
+      await tester.pumpWidget(app);
+      await tester.pump();
+      expect(find.text('First Study Page 1'), findsOneWidget);
+
+      await tester.tap(find.text('Mine'));
+      await tester.pumpAndSettle();
+      // The most recently updated first.
+      expect(
+        tester.getTopLeft(find.text('Classic Games')).dy,
+        lessThan(tester.getTopLeft(find.text('Old study')).dy),
+      );
+
+      await tester.tap(find.text('Bookmarked'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('No bookmarked studies yet.'), findsOneWidget);
+    });
+
     testWidgets('Searching', (WidgetTester tester) async {
       final requestedUrls = <String>[];
       final mockClient = MockClient((request) {

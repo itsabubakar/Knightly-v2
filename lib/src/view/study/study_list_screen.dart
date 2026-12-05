@@ -8,12 +8,15 @@ import 'package:lichess_mobile/src/utils/l10n_context.dart';
 import 'package:lichess_mobile/src/utils/navigation.dart';
 import 'package:lichess_mobile/src/view/book/book_import_screen.dart';
 import 'package:lichess_mobile/src/view/study/create_study_bottom_sheet.dart';
+import 'package:lichess_mobile/src/view/study/my_studies_list.dart';
+import 'package:lichess_mobile/src/view/study/study_bookmarks_view.dart';
 import 'package:lichess_mobile/src/view/study/study_list.dart';
 import 'package:lichess_mobile/src/view/study/study_screen.dart';
 import 'package:lichess_mobile/src/widgets/adaptive_bottom_sheet.dart';
 import 'package:lichess_mobile/src/widgets/bottom_search_bar.dart';
 import 'package:lichess_mobile/src/widgets/platform.dart';
 import 'package:lichess_mobile/src/widgets/platform_context_menu_button.dart';
+import 'package:lichess_mobile/src/widgets/platform_tab_bar.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A screen that displays a paginated list of studies
@@ -27,7 +30,14 @@ class const StudyListScreen({final StudyCategory? initialCategory, super.key})
   ConsumerState<StudyListScreen> createState() => _StudyListScreenState();
 }
 
-class _StudyListScreenState() extends ConsumerState<StudyListScreen> {
+class _StudyListScreenState()
+    extends ConsumerState<StudyListScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabs = TabController(
+    length: 3,
+    vsync: this,
+    initialIndex: widget.initialCategory == StudyCategory.mine ? 1 : 0,
+  );
   late StudyCategory category;
   late StudyListOrder order;
 
@@ -43,6 +53,12 @@ class _StudyListScreenState() extends ConsumerState<StudyListScreen> {
         Scrollable.ensureVisible(currentCategoryKey.currentContext!, alignment: 0.5);
       }
     });
+  }
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
   }
 
   void _onStudyOrderChange(StudyListOrder newOrder) {
@@ -74,6 +90,21 @@ class _StudyListScreenState() extends ConsumerState<StudyListScreen> {
   Widget build(BuildContext context) {
     final authUser = ref.watch(authControllerProvider)?.user;
     final isIOS = Theme.of(context).platform == TargetPlatform.iOS;
+    Widget list(StudyCategory category) => StudyList(
+      key: ValueKey('study-list-${category.name}'),
+      category: category,
+      order: order,
+      onStudyTap: (context, study) =>
+          Navigator.of(context)
+              .pushHidingTabBar(StudyScreen.buildRoute((id: study.id, initialChapter: null))),
+      searchAction: authUser != null
+          ? BottomSearchBarButton(
+              onPressed: () => _showCreateStudySheet(authUser),
+              icon: const Icon(Icons.add),
+              semanticsLabel: context.l10n.studyCreateStudy,
+            )
+          : null,
+    );
 
     return PlatformScaffold(
       plainList: true,
@@ -109,21 +140,17 @@ class _StudyListScreenState() extends ConsumerState<StudyListScreen> {
             ],
           ),
         ],
+        bottom: authUser == null
+            ? null
+            : PlatformTabBar(controller: _tabs, tabs: const ['All', 'Mine', 'Bookmarked']),
       ),
-      body: StudyList(
-        category: category,
-        order: order,
-        onStudyTap: (context, study) =>
-            Navigator.of(context)
-                .pushHidingTabBar(StudyScreen.buildRoute((id: study.id, initialChapter: null))),
-        searchAction: authUser != null
-            ? BottomSearchBarButton(
-                onPressed: () => _showCreateStudySheet(authUser),
-                icon: const Icon(Icons.add),
-                semanticsLabel: context.l10n.studyCreateStudy,
-              )
-            : null,
-      ),
+      body: authUser == null
+          ? list(category)
+          : TabBarView(
+              controller: _tabs,
+              // Lichess's studies, the user's own, and their bookmarks.
+              children: [list(category), const MyStudiesList(), const BookmarkedStudiesList()],
+            ),
       // On iOS, the action is next to the search field at the bottom of the screen.
       floatingActionButton: authUser != null && !isIOS
           ? PlatformFloatingActionButton(

@@ -74,6 +74,10 @@ class StudyBookmarks() extends Notifier<IList<StudyBookmark>> {
   Future<void> toggle(Study study) =>
       isBookmarked(study.id) ? remove(study.id) : _save(state.insert(0, .fromStudy(study)));
 
+  /// Bookmarks the study of [bookmark] (a study made in Knightly, from a book), first.
+  Future<void> add(StudyBookmark bookmark) =>
+      _save(state.removeWhere((b) => b.id == bookmark.id).insert(0, bookmark));
+
   Future<void> remove(StudyId id) => _save(state.removeWhere((bookmark) => bookmark.id == id));
 
   Future<void> _save(IList<StudyBookmark> bookmarks) async {

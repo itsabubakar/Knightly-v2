@@ -86,16 +86,34 @@ EpubBook readEpub(List<int> bytes) {
       if (manifest[ref.getAttribute('idref')] case final href? when href.isNotEmpty)
         p.posix.normalize(base == '.' ? href : '$base/$href'),
   ];
+  final pages = [
+    for (final page in spine)
+      if (read(Uri.decodeFull(page)) ?? read(page) case final text?) ?html.parse(text).body,
+  ];
+  // The pictures the text uses often, without a piece name: the book's piece pictures (its
+  // diagrams are each used once). A letter for each, the converter learns which piece it is.
+  final uses = <String, int>{};
+  for (final body in pages) {
+    for (final img in body.querySelectorAll('p img, li img')) {
+      final src = img.attributes['src'] ?? '';
+      if (!_pieceAlts.containsKey((img.attributes['alt'] ?? '').trim().toLowerCase())) {
+        uses[src] = (uses[src] ?? 0) + 1;
+      }
+    }
+  }
+  final frequent =
+      (uses.entries.where((e) => e.value >= 20).toList()
+            ..sort((a, b) => b.value.compareTo(a.value)))
+          .take(kPiecePictureLetters.length)
+          .map((e) => e.key)
+          .toList();
+  final pictures = {for (final (i, src) in frequent.indexed) src: kPiecePictureLetters[i]};
   final blocks = <BookBlock>[];
-  for (final page in spine) {
-    final text = read(Uri.decodeFull(page)) ?? read(page);
-    if (text == null) continue;
-    final body = html.parse(text).body;
-    if (body == null) continue;
+  for (final body in pages) {
     for (final element in body.querySelectorAll('h1, h2, h3, h4, h5, h6, p, li')) {
       // A paragraph inside a list item is read once, as the paragraph.
       if (element.localName == 'li' && element.querySelector('p') != null) continue;
-      final value = _textOf(element).replaceAll(RegExp(r'\s+'), ' ').trim();
+      final value = _textOf(element, pictures).replaceAll(RegExp(r'\s+'), ' ').trim();
       if (value.isEmpty) continue;
       blocks.add((text: value, heading: element.localName!.startsWith('h')));
     }
@@ -103,8 +121,9 @@ EpubBook readEpub(List<int> bytes) {
   return (title: meta('title'), author: meta('creator'), blocks: blocks.toIList());
 }
 
-/// The text of [element], with its piece pictures as letters.
-String _textOf(dom.Element element) {
+/// The text of [element], with its piece pictures as letters: the piece's when the picture's
+/// description names it, the picture's own letter in [pictures] otherwise.
+String _textOf(dom.Element element, Map<String, String> pictures) {
   final out = StringBuffer();
   void walk(dom.Node node) {
     if (node is dom.Text) {
@@ -112,7 +131,9 @@ String _textOf(dom.Element element) {
     } else if (node is dom.Element) {
       if (node.localName == 'img') {
         final alt = (node.attributes['alt'] ?? '').trim().toLowerCase();
-        out.write(_pieceAlts[alt] ?? (alt.length <= 2 ? '?' : ''));
+        out.write(
+          _pieceAlts[alt] ?? pictures[node.attributes['src'] ?? ''] ?? (alt.length <= 2 ? '?' : ''),
+        );
       } else if (node.localName == 'br') {
         out.write(' ');
       } else {

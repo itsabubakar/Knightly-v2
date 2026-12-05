@@ -6,6 +6,7 @@ import 'package:http/testing.dart';
 import 'package:lichess_mobile/src/model/book/book_converter.dart';
 import 'package:lichess_mobile/src/model/book/book_import.dart';
 import 'package:lichess_mobile/src/model/study/study.dart';
+import 'package:lichess_mobile/src/model/study/study_bookmarks.dart';
 import 'package:lichess_mobile/src/network/http.dart';
 
 import '../../network/fake_http_client_factory.dart';
@@ -69,6 +70,8 @@ void main() {
       ]);
       // Finished: nothing to go on with.
       expect(interruptedBookUpload('Classic Games'), isNull);
+      // Bookmarked, so it's on Home and in the studies' Bookmarked tab.
+      expect(container.read(studyBookmarksProvider).single.name, 'Classic Games');
     },
   );
 

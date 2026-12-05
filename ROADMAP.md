@@ -21,7 +21,8 @@ patch` for Dart-only changes, a version bump and `.\release.ps1 major` for the r
 
 ## 1.5.0 (built, to release)
 
-A full release (native files changed): `.elease.ps1 major -Notes "..."`.
+A full release (native files changed): `.
+elease.ps1 major -Notes "..."`.
 
 - [~] The tag snackbar closes after 2 seconds
 - [~] Progress: the section rule above Game insights
@@ -43,6 +44,8 @@ A full release (native files changed): `.elease.ps1 major -Notes "..."`.
 - [~] A book into a study: a DRM-free EPUB read on the phone, its games replayed (titles, headers,
   comments, side-lines), checked and fixed, then uploaded as a study (private by default; asks
   for `study:write`, so a new sign in)
+- [~] Studies: All, Mine and Bookmarked tabs (Mine from lichess's public API, private studies
+  included); a study made from a book is bookmarked too
 - [~] The new notification icon in the status bar (old PNGs removed)
 - [~] No Material Symbols font: its icons moved to Material Icons (faster builds, smaller app)
 

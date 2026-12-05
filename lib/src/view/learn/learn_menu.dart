@@ -11,7 +11,6 @@ import 'package:lichess_mobile/src/view/analysis/analysis_screen.dart';
 import 'package:lichess_mobile/src/view/coordinate_training/coordinate_training_screen.dart';
 import 'package:lichess_mobile/src/view/learn/learn_screen.dart';
 import 'package:lichess_mobile/src/view/practice/practice_screen.dart';
-import 'package:lichess_mobile/src/view/study/study_bookmarks_view.dart';
 import 'package:lichess_mobile/src/view/study/study_list_screen.dart';
 import 'package:lichess_mobile/src/view/study/study_screen.dart';
 import 'package:lichess_mobile/src/view/study_tracker/study_tracker_screen.dart';
@@ -58,12 +57,6 @@ class const LearnMenu({super.key}) extends ConsumerWidget {
               title: const Text('All studies', style: Styles.callout),
               onTap: openList,
             ),
-          ListTile(
-            leading: const Icon(Icons.bookmark_border),
-            trailing: chevron,
-            title: const Text('Bookmarked studies', style: Styles.callout),
-            onTap: () => Navigator.of(context).push(BookmarkedStudiesScreen.buildRoute()),
-          ),
           // A shortcut: its main home is the Profile tab's tools. Its time counts as analysis.
           ListTile(
             key: const ValueKey('learn-analysis-board'),

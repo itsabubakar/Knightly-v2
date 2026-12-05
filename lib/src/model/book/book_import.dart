@@ -5,6 +5,7 @@ import 'package:lichess_mobile/src/binding/binding.dart';
 import 'package:lichess_mobile/src/model/book/book_converter.dart';
 import 'package:lichess_mobile/src/model/common/id.dart';
 import 'package:lichess_mobile/src/model/study/study.dart';
+import 'package:lichess_mobile/src/model/study/study_bookmarks.dart';
 import 'package:lichess_mobile/src/model/study/study_repository.dart';
 import 'package:lichess_mobile/src/network/http.dart';
 
@@ -129,6 +130,18 @@ class BookUploadNotifier() extends Notifier<BookUpload?> {
         _set(done, chapters.length, studyId);
       }
       await prefs.remove(_uploadKey(book));
+      // Bookmarked: on Home, and in the studies' Bookmarked tab.
+      await ref
+          .read(studyBookmarksProvider.notifier)
+          .add(
+            StudyBookmark(
+              id: studyId,
+              name: name,
+              ownerName: null,
+              nbChapters: chapters.length,
+              bookmarkedAt: DateTime.now(),
+            ),
+          );
     } on ServerException catch (e) {
       if (_stopped) return;
       state = (

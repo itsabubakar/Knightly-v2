@@ -104,4 +104,35 @@ void main() {
     expect(game.moves[4].variations.single, ['d4', 'exd4', 'Nxd4']);
     expect(game.moves[6].variations.single, ['Ng5', 'Nf6']);
   });
+
+  test('pieces drawn as pictures: which piece each is, learned from the moves', () {
+    // The reader writes a letter per picture: here J for the queen, L the knight, M the bishop,
+    // with a space before the square as such books have. Moves only one piece can make tell.
+    final games = findBookGames(const [
+      (text: 'Game 1 · White – Black, Somewhere 2000', heading: true),
+      (text: '1 e4 e5 2 J h5 L c6 3 M c4 L f6 4 Jxf7#', heading: false),
+    ]);
+    expect(games.single.moves.map((m) => m.san), [
+      'e4', 'e5', 'Qh5', 'Nc6', 'Bc4', 'Nf6', 'Qxf7#', //
+    ]);
+    expect(games.single.problem, isNull);
+  });
+
+  test("a book's misprints: dots, a capital X, an l for a 1, diagram markers", () {
+    final games = findBookGames(const [
+      (text: '1 e4 e5 2 Nf3 Nc6 3 Bc4 Bc5 (D)', heading: false),
+      (text: '4 O-O', heading: false),
+      (text: '4 . . . Nf6', heading: false),
+      (text: '5 d3 d6 6 Bg5 h6 7 BXf6', heading: false),
+      // Black's dots on White's move.
+      (text: '7 ... Qxf6', heading: false),
+      (text: '8 ... Kh1', heading: false),
+      (text: '8 .. O-O', heading: false),
+    ]);
+    expect(games.single.moves.map((m) => m.san).skip(6), [
+      'O-O', 'Nf6', 'd3', 'd6', 'Bg5', 'h6', 'Bxf6', 'Qxf6', 'Kh1', 'O-O', //
+    ]);
+    // "Kh1" read from "K hl".
+    expect(normalizeChessText('8 K hl'), '8 K h1');
+  });
 }

@@ -50,14 +50,49 @@ String normalizeChessText(String text) {
   _figurines.forEach((figurine, letter) => s = s.replaceAll(figurine, letter));
   return s
       .replaceAll(' ', ' ')
+      // A diagram marker after a move: "3 Bc4 (D)".
+      .replaceAll(RegExp(r'\s*\(D\)'), '')
+      // A square misread with an l for a 1, after a piece: "K hl".
+      .replaceAllMapped(
+        RegExp('(?<=[KQRBN$kPiecePictureLetters] ?x?)([a-h])l(?![A-Za-z0-9])'),
+        (m) => '${m.group(1)}1',
+      )
+      // A capture written with a capital X: "Xe4".
+      .replaceAll(RegExp('X(?=[a-h][1-8])'), 'x')
+      // A piece picture's letter with a space before its square: "L f3".
+      .replaceAllMapped(
+        RegExp('(?<![A-Za-z])([$kPiecePictureLetters]) ([a-h1-8]?x?[a-h][1-8])'),
+        (m) => '${m.group(1)}${m.group(2)}',
+      )
       .replaceAll('…', '...')
+      // Black's dots spaced out or short: "12 . . . O-O", "22 .. Ba6".
+      .replaceAllMapped(RegExp(r'(\d) ?\.(?: ?\.){1,2}(?!\.)'), (m) => '${m.group(1)}...')
       .replaceAll(RegExp(r'\b0-0-0\b'), 'O-O-O')
       .replaceAll(RegExp(r'\b0-0\b'), 'O-O')
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
 }
 
-final _san = RegExp(r'^([KQRBN?]?[a-h]?[1-8]?x?[a-h][1-8](=?[QRBN])?|O-O-O|O-O)[+#]?$');
+/// The letters standing for a book's piece pictures (one letter per picture, from the reader):
+/// letters no move uses. The converter learns which piece each picture is.
+const kPiecePictureLetters = 'JLMTUVWYZ';
+
+final _san = RegExp(r'^([KQRBN?JLMTUVWYZ]?[a-h]?[1-8]?x?[a-h][1-8](=?[QRBN])?|O-O-O|O-O)[+#]?$');
+
+/// [san] played in [position], or null: also for move text the chess library can't read.
+Move? _parse(Position position, String san) {
+  if (san.isEmpty || san.startsWith('x') || san.contains('?')) return null;
+  if (kPiecePictureLetters.contains(san[0])) return null;
+  try {
+    return position.parseSan(san);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Whether [written] is a move by a piece the book drew as a picture, or didn't name.
+bool _unknownPiece(String written) =>
+    written.startsWith('?') || written.startsWith('x') || kPiecePictureLetters.contains(written[0]);
 final _number = RegExp(r'^(\d{1,3})(\.\.\.|\.)?$');
 final _numberWithMove = RegExp(r'^(\d{1,3})(\.\.\.|\.)(.+)$');
 
@@ -205,17 +240,20 @@ List<String> _candidates(Position position, String written) {
   final m = RegExp(r'([a-h][1-8])(=?[QRBN])?$').firstMatch(written);
   final to = m == null ? null : Square.parse(m.group(1)!);
   if (to == null) return const [];
-  final letter = RegExp('^[KQRBN?]').firstMatch(written)?.group(0);
-  final role = switch (letter) {
-    null => Role.pawn,
-    '?' => null,
-    final l => Role.fromChar(l.toLowerCase()),
-  };
+  final letter = RegExp('^[KQRBN]').firstMatch(written)?.group(0);
+  final unknown = _unknownPiece(written);
+  final role = unknown
+      ? null
+      : letter == null
+      ? Role.pawn
+      : Role.fromChar(letter.toLowerCase());
   final result = <String>[];
   for (final MapEntry(key: from, value: targets) in position.legalMoves.entries) {
     if (!targets.has(to)) continue;
     final piece = position.board.roleAt(from);
     if (role != null && piece != role) continue;
+    // A picture is a piece's: a pawn's move has no letter.
+    if (unknown && piece == Role.pawn) continue;
     final promotion = piece == Role.pawn && (to.rank == Rank.first || to.rank == Rank.eighth);
     final move = NormalMove(from: from, to: to, promotion: promotion ? Role.queen : null);
     result.add(position.makeSan(move).$2);
@@ -230,6 +268,49 @@ List<String> _candidates(Position position, String written) {
 /// A game starts at a main line beginning at move 1; the heading before it names it. A move that
 /// gives no legal move (or several) stops the game there: [BookGame.problem] says why.
 IList<BookGame> findBookGames(Iterable<BookBlock> blocks, {bool sideLines = true}) {
+  // A book drawing its pieces as pictures: first learn which piece each picture is, from the moves
+  // where only one kind of piece can go, then read it with the pieces named.
+  var read = [for (final b in blocks) (text: normalizeChessText(b.text), heading: b.heading)];
+  final text = read.map((b) => b.text).join(' ');
+  final letters = [
+    for (final letter in kPiecePictureLetters.split(''))
+      if (RegExp('(?<![A-Za-z])$letter(?=[a-h1-8]?x?[a-h][1-8])').hasMatch(text)) letter,
+  ];
+  // In rounds: the pictures named in one let the games go further in the next, where the others
+  // get their votes.
+  for (var round = 0; round < 4 && letters.isNotEmpty; round++) {
+    final votes = <String, Map<Role, int>>{};
+    _findGames(read, sideLines: false, votes: votes);
+    final named = learnPiecePictures(votes);
+    if (named.isEmpty) break;
+    letters.removeWhere(named.containsKey);
+    read = [
+      for (final b in read)
+        (
+          text: b.text.replaceAllMapped(
+            RegExp('(?<![A-Za-z])[$kPiecePictureLetters](?=[a-h1-8]?x?[a-h][1-8])'),
+            (m) => named[m.group(0)!] ?? m.group(0)!,
+          ),
+          heading: b.heading,
+        ),
+    ];
+  }
+  return _findGames(read, sideLines: sideLines);
+}
+
+/// The piece each picture is, from the [votes] of the moves only one kind of piece could make: the
+/// most voted piece of each picture, as its letter.
+Map<String, String> learnPiecePictures(Map<String, Map<Role, int>> votes) => {
+  for (final MapEntry(key: letter, value: byRole) in votes.entries)
+    if (byRole.isNotEmpty)
+      letter: byRole.entries.reduce((a, b) => a.value >= b.value ? a : b).key.uppercaseLetter,
+};
+
+IList<BookGame> _findGames(
+  Iterable<BookBlock> blocks, {
+  required bool sideLines,
+  Map<String, Map<Role, int>>? votes,
+}) {
   final games = <BookGame>[];
   String? title;
   String? gameLine;
@@ -294,6 +375,7 @@ IList<BookGame> findBookGames(Iterable<BookBlock> blocks, {bool sideLines = true
             : pendingIntro.takeWhile((l) => l.split(' ').length <= 10).take(3).toList();
         final named = gameLine == null ? null : _titleOf(gameLine, lines);
         game = _GameBuilder(
+          votes: votes,
           title: named?.title ?? title ?? 'Game ${games.length + 1}',
           headers: named?.headers,
           part: part,
@@ -335,6 +417,10 @@ IList<BookGame> findBookGames(Iterable<BookBlock> blocks, {bool sideLines = true
 /// A game being read: mutable while the blocks are read, then [build] freezes it.
 class _GameBuilder({
   required final String title,
+
+  /// When learning a book's piece pictures: each picture's votes, a vote per move only one kind
+  /// of piece could make.
+  final Map<String, Map<Role, int>>? votes,
   required final String? part,
   required final String intro,
   final IMap<String, String>? headers,
@@ -345,6 +431,11 @@ class _GameBuilder({
   /// The paragraphs of moves that didn't continue the game, since its last move: three in a row,
   /// and the first of them is where the game stops.
   final List<BookProblem> _failures = [];
+
+  /// Since the game's last move: the first move of the main line that wasn't legal (even with no
+  /// piece that could make it), and the moves ahead of it the book's main line went on with.
+  final List<BookProblem> _firstStop = [];
+  final Set<int> _aheadPlies = {};
 
   final List<String> moves = [];
   final List<StringBuffer> comments = [];
@@ -383,19 +474,44 @@ class _GameBuilder({
       if (sideLines) addVariation(sequence);
       return true;
     }
+    // Black's dots on White's move (or the other way round): the move written one turn ahead,
+    // and legal now.
+    if (sequence.startPly == moves.length + 1 &&
+        _parse(positions.last, sequence.sans.first) != null) {
+      return playMainLine((
+        startPly: moves.length,
+        sans: sequence.sans,
+        words: sequence.words,
+      ), sideLines: sideLines);
+    }
     if (sequence.startPly > moves.length) {
       _later.add(sequence);
+      _aheadPlies.add(sequence.startPly);
       return false;
     }
     var played = 0;
     for (final written in sequence.sans) {
       final position = positions.last;
-      var move = written.contains('?') ? null : position.parseSan(written);
+      var move = _parse(position, written);
       if (move == null) {
         final candidates = _candidates(position, written);
+        // A piece picture: a vote for the piece, when all the moves that fit are that kind of
+        // piece's (two rooks that can go there are still rooks).
+        final letter = written[0];
+        final allVotes = votes;
+        if (allVotes != null && kPiecePictureLetters.contains(letter) && candidates.isNotEmpty) {
+          final roles = {
+            for (final san in candidates)
+              if (_parse(position, san) case NormalMove(:final from)) position.board.roleAt(from),
+          };
+          if (roles.length == 1 && roles.single != null) {
+            final byRole = allVotes.putIfAbsent(letter, () => {});
+            byRole[roles.single!] = (byRole[roles.single!] ?? 0) + 1;
+          }
+        }
         // A piece picture the converter couldn't read, but only one piece can go there.
-        if (written.startsWith('?') && candidates.length == 1) {
-          move = position.parseSan(candidates.single);
+        if (_unknownPiece(written) && candidates.length == 1) {
+          move = _parse(position, candidates.single);
         } else {
           final failure = (
             ply: moves.length,
@@ -408,6 +524,7 @@ class _GameBuilder({
             problem = failure;
             return true;
           }
+          if (_firstStop.isEmpty) _firstStop.add(failure);
           // No piece can make it: a side-line written on its own, most likely. Three in a row
           // that a piece could make, and the first is where the game stops.
           if (failure.candidates.isNotEmpty) _failures.add(failure);
@@ -424,6 +541,8 @@ class _GameBuilder({
       positions.add(next);
       played++;
       _failures.clear();
+      _firstStop.clear();
+      _aheadPlies.clear();
       // The side-lines waiting for this move.
       for (final later in [..._later]) {
         if (later.startPly < moves.length) {
@@ -447,7 +566,7 @@ class _GameBuilder({
     var position = positions[sequence.startPly];
     final line = <String>[];
     for (final written in sequence.sans) {
-      final move = position.parseSan(written);
+      final move = _parse(position, written);
       if (move == null) break;
       final (next, san) = position.makeSan(move);
       line.add(san);
@@ -473,7 +592,13 @@ class _GameBuilder({
       for (var i = 0; i < moves.length; i++)
         (san: moves[i], comment: comments[i].toString(), variations: variations[i].toIList()),
     ].toIList(),
-    problem: problem ?? _failures.where((f) => f.candidates.isNotEmpty).firstOrNull,
+    problem:
+        problem ??
+        _failures.where((f) => f.candidates.isNotEmpty).firstOrNull ??
+        // The book's main line goes on for several more moves: the game stops at that move.
+        (_aheadPlies.where((ply) => ply > moves.length).length >= 2
+            ? _firstStop.firstOrNull
+            : null),
     rest: rest.toString(),
   );
 }
@@ -560,7 +685,7 @@ String bookGamePgn(BookGame game, {bool sideLines = true}) {
   Position position = Chess.initial;
   Move? last;
   for (final move in game.moves.take(ply)) {
-    final parsed = position.parseSan(move.san);
+    final parsed = _parse(position, move.san);
     if (parsed == null) break;
     position = position.play(parsed);
     last = parsed;
