@@ -354,18 +354,35 @@ class const PatternRow({
 }
 
 /// A small line of [values], oldest first.
-class const Sparkline({required final IList<int> values, final Color? color, super.key})
-    extends StatelessWidget {
+class const Sparkline({
+  required final IList<int> values,
+  final Color? color,
+
+  /// A dot on the last value, and a hairline at the bottom (the weekly review's line).
+  final Color? lastDot,
+  super.key,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final scheme = ColorScheme.of(context);
     return CustomPaint(
-      painter: _SparklinePainter(values, color ?? ColorScheme.of(context).onSurface),
+      painter: _SparklinePainter(
+        values,
+        color ?? scheme.onSurface,
+        lastDot: lastDot,
+        baseline: lastDot == null ? null : scheme.outlineVariant,
+      ),
       size: Size.infinite,
     );
   }
 }
 
-class _SparklinePainter(final IList<int> values, final Color color) extends CustomPainter {
+class _SparklinePainter(
+  final IList<int> values,
+  final Color color, {
+  final Color? lastDot,
+  final Color? baseline,
+}) extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (values.length < 2) return;
@@ -380,11 +397,26 @@ class _SparklinePainter(final IList<int> values, final Color color) extends Cust
       final y = size.height - 2 - (size.height - 4) * value / top;
       i == 0 ? path.moveTo(x, y) : path.lineTo(x, y);
     }
+    if (baseline != null) {
+      canvas.drawLine(
+        Offset(0, size.height - 0.5),
+        Offset(size.width, size.height - 0.5),
+        Paint()..color = baseline!,
+      );
+    }
     canvas.drawPath(path, paint);
+    if (lastDot != null) {
+      final y = size.height - 2 - (size.height - 4) * values.last / top;
+      canvas.drawCircle(Offset(size.width - 3, y), 3.0, Paint()..color = lastDot!);
+    }
   }
 
   @override
-  bool shouldRepaint(_SparklinePainter old) => old.values != values || old.color != color;
+  bool shouldRepaint(_SparklinePainter old) =>
+      old.values != values ||
+      old.color != color ||
+      old.lastDot != lastDot ||
+      old.baseline != baseline;
 }
 
 class const _Patterns({required final InsightsData data, required final InsightsRange range})

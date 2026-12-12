@@ -846,6 +846,10 @@ class const PlatformAppBar({
   /// [MediaQuery] leaves room for the large title. The [bottom] (e.g. a search field) is below the
   /// large title, and sticks below the app bar buttons once the large title is scrolled away.
   final bool largeTitle = false,
+
+  /// Without the hairline under the bar on Android (iOS has none): for a screen whose content starts
+  /// with its own rule, like the weekly review's progress line.
+  final bool borderless = false,
 }) extends ConsumerWidget implements PreferredSizeWidget {
   @override
   Size get preferredSize => _PreferredAppBarSize(kToolbarHeight, bottom?.preferredSize.height);
@@ -1126,6 +1130,7 @@ class const PlatformAppBar({
       centerTitle: centerTitle,
       automaticallyImplyLeading: automaticallyImplyLeading,
       animateColor: true,
+      shape: borderless ? const Border() : null,
     );
   }
 }

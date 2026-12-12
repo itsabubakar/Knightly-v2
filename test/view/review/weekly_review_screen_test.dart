@@ -37,13 +37,7 @@ void main() {
 
     expect(find.text('Your week.'), findsOne);
     // Nothing to tag or redo in an empty week: those steps are left out.
-    for (final title in [
-      'Your games.',
-      'What came back.',
-      'One focus.',
-      'One rule.',
-      'The plan.',
-    ]) {
+    for (final title in ['No games.', 'What came back.', 'One focus.', 'One rule.', 'The plan.']) {
       await tester.tap(find.byKey(const ValueKey('weekly-next')));
       await tester.pump();
       expect(find.text(title), findsOne);

@@ -38,13 +38,26 @@ final dailyTrainingProvider = FutureProvider.autoDispose<IList<DailyTaskProgress
   final daily = ref.watch(dailyPuzzleProvider).value;
   if (daily != null) await recordDailyPuzzle(db, today, daily.puzzle.id.value);
 
-  final counts =
+  final counted =
       (await readDailyCounts(
         db,
         authUser.user.id,
         since: DateTime(now.year, now.month, now.day),
       ))[today] ??
       const DailyCounts();
+  // Today's puzzle task follows the puzzle of the day shown (as its card does): done once that
+  // one is solved. The puzzle noted for the day only counts while lichess's isn't known.
+  final counts = daily == null
+      ? counted
+      : counted.copyWith(
+          puzzle: (await db.query(
+            'xp_event',
+            columns: ['id'],
+            where: 'id = ? AND userId = ?',
+            whereArgs: ['puzzle:${daily.puzzle.id.value}', authUser.user.id.value],
+            limit: 1,
+          )).isNotEmpty,
+        );
   return [
     for (final task in goals.tasksOn)
       (task: task, done: counts.of(task), target: goals.target(task)),

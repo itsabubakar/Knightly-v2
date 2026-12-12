@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 import 'package:lichess_mobile/src/db/knightly_database.dart';
 import 'package:lichess_mobile/src/model/common/id.dart';
+import 'package:lichess_mobile/src/model/common/speed.dart';
 import 'package:lichess_mobile/src/model/notifications/reminders.dart';
 import 'package:lichess_mobile/src/model/progression/progression.dart';
 import 'package:lichess_mobile/src/model/review/game_review.dart';
@@ -39,9 +40,30 @@ WeekGame _weekGame(String id, GameResult? result, int flagged) => (
   playedAt: DateTime(2026, 11, 25),
   flagged: flagged,
   reviewed: false,
+  lastFen: null,
+  lastMove: null,
+  timeControl: 'Rapid 10+5',
 );
 
 void main() {
+  test("a game's time control: its speed and clock", () {
+    expect(
+      timeControlLabel(Speed.rapid, (
+        initial: const Duration(minutes: 10),
+        increment: const Duration(seconds: 5),
+      )),
+      'Rapid 10+5',
+    );
+    expect(
+      timeControlLabel(Speed.bullet, (
+        initial: const Duration(seconds: 30),
+        increment: Duration.zero,
+      )),
+      'Bullet ½+0',
+    );
+    expect(timeControlLabel(Speed.correspondence, null), 'Correspondence');
+  });
+
   test('the review is ready on the chosen day and time, for the 7 days before', () {
     // Wednesday 2 December 2026, 09:00: the last Saturday 11:00 is 28 November.
     final readyAt = lastWeeklyReviewTime(DateTime.saturday, (

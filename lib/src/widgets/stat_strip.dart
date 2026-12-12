@@ -6,8 +6,16 @@ typedef StatStripItem = ({String value, String label});
 
 /// Numbers side by side between an ink rule and a hairline (Minimal Mono): each in the serif over
 /// its label, sharing the width.
-class const StatStrip({required final List<StatStripItem> stats, super.key})
-    extends StatelessWidget {
+class const StatStrip({
+  required final List<StatStripItem> stats,
+
+  /// The size of the numbers.
+  final double valueSize = 22,
+
+  /// Whether a hairline separates the numbers (the weekly review's grids).
+  final bool dividers = false,
+  super.key,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = ColorScheme.of(context);
@@ -20,10 +28,20 @@ class const StatStrip({required final List<StatStripItem> stats, super.key})
       ),
       child: Row(
         children: [
-          for (final (:value, :label) in stats)
+          for (final (i, (:value, :label)) in stats.indexed)
             Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(top: 12.0, bottom: 11.0, right: 6.0),
+              child: Container(
+                decoration: dividers && i > 0
+                    ? BoxDecoration(
+                        border: Border(left: BorderSide(color: scheme.outlineVariant)),
+                      )
+                    : null,
+                padding: EdgeInsets.only(
+                  top: 12.0,
+                  bottom: 11.0,
+                  right: 6.0,
+                  left: dividers && i > 0 ? 12.0 : 0.0,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -34,7 +52,7 @@ class const StatStrip({required final List<StatStripItem> stats, super.key})
                         value,
                         style: TextStyle(
                           fontFamily: Mono.serif,
-                          fontSize: 22,
+                          fontSize: valueSize,
                           height: 1.0,
                           color: scheme.onSurface,
                           fontFeatures: const [FontFeature.tabularFigures()],

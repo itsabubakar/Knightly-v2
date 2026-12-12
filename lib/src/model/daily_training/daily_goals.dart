@@ -278,8 +278,8 @@ String _dailyPuzzleKey(Day day) => '$_kDailyPuzzleKey${day.key}';
 /// Notes [puzzleId] as the puzzle of the day of [day] (the first one seen that day), so that
 /// later days can tell whether it was solved.
 ///
-/// A puzzle noted that was the previous day's (still shown, not yet replaced by lichess's new one)
-/// gives way to the new one when it comes.
+/// A puzzle noted that was an earlier day's (still shown, not yet replaced by lichess's new one:
+/// the previous day's, or one solved before the day began) gives way to the new one when it comes.
 Future<void> recordDailyPuzzle(Database db, Day day, String puzzleId) async {
   Future<String?> noted(Day day) async =>
       (await db.query(
@@ -291,9 +291,17 @@ Future<void> recordDailyPuzzle(Database db, Day day, String puzzleId) async {
           as String?;
   final current = await noted(day);
   if (current == puzzleId) return;
+  final dayStart = DateTime(day.dateTime.year, day.dateTime.month, day.dateTime.day);
   final isStale =
       current != null &&
-      current == await noted(Day.of(day.dateTime.subtract(const Duration(days: 1))));
+      (current == await noted(Day.of(day.dateTime.subtract(const Duration(days: 1)))) ||
+          (await db.query(
+            'xp_event',
+            columns: ['id'],
+            where: 'id = ? AND createdAt < ?',
+            whereArgs: ['puzzle:$current', dayStart.millisecondsSinceEpoch],
+            limit: 1,
+          )).isNotEmpty);
   if (current != null && !isStale) return;
   await db.insert('kv', {
     'key': _dailyPuzzleKey(day),
@@ -353,22 +361,27 @@ Future<Map<Day, DailyCounts>> readDailyCounts(
     add(row['startedAt']! as int, (c) => c.copyWith(studySeconds: c.studySeconds + seconds));
   }
 
-  // The puzzle of the day: the one noted for the day (when Home showed it), solved on any day. A
-  // day without one noted has no puzzle done: another puzzle solved that day isn't the daily one.
+  // The puzzle of the day: the one noted for the day (when Home showed it), solved that day or
+  // later. A day without one noted has no puzzle done: another puzzle solved that day isn't the
+  // daily one; nor is a puzzle solved before the day began (an earlier day's, still shown).
   final dailyPuzzles = {
     for (final row in await db.query('kv', where: 'key LIKE ?', whereArgs: ['$_kDailyPuzzleKey%']))
       Day.parse((row['key']! as String).substring(_kDailyPuzzleKey.length)):
           row['value']! as String,
   };
-  final solved = (await db.query(
-    'xp_event',
-    columns: ['id'],
-    where: "userId = ? AND source = 'puzzle'",
-    whereArgs: [userId.value],
-  )).map((row) => row['id']! as String).toSet();
+  final solvedAt = {
+    for (final row in await db.query(
+      'xp_event',
+      columns: ['id', 'createdAt'],
+      where: "userId = ? AND source = 'puzzle'",
+      whereArgs: [userId.value],
+    ))
+      row['id']! as String: row['createdAt']! as int,
+  };
   for (final MapEntry(key: day, value: id) in dailyPuzzles.entries) {
     if (day.dateTime.isBefore(DateTime(since.year, since.month, since.day))) continue;
-    if (solved.contains('puzzle:$id')) {
+    final dayStart = DateTime(day.dateTime.year, day.dateTime.month, day.dateTime.day);
+    if (solvedAt['puzzle:$id'] case final at? when at >= dayStart.millisecondsSinceEpoch) {
       counts[day] = (counts[day] ?? const DailyCounts()).copyWith(puzzle: true);
     }
   }

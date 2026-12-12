@@ -1,4 +1,4 @@
-import 'package:dartchess/dartchess.dart' show Side;
+import 'package:dartchess/dartchess.dart' show Move, Side;
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +7,8 @@ import 'package:lichess_mobile/src/binding/binding.dart';
 import 'package:lichess_mobile/src/db/knightly_database.dart';
 import 'package:lichess_mobile/src/model/auth/auth_controller.dart';
 import 'package:lichess_mobile/src/model/common/id.dart';
+import 'package:lichess_mobile/src/model/common/speed.dart';
+import 'package:lichess_mobile/src/model/game/exported_game.dart' show ClockData;
 import 'package:lichess_mobile/src/model/game/game_repository.dart';
 import 'package:lichess_mobile/src/model/game/game_status.dart';
 import 'package:lichess_mobile/src/model/notifications/reminders.dart';
@@ -28,6 +30,9 @@ typedef _LichessGame = ({
   Side side,
   GameResult? result,
   DateTime playedAt,
+  String? lastFen,
+  Move? lastMove,
+  String timeControl,
 });
 
 /// The XP for a weekly review finished.
@@ -76,7 +81,51 @@ typedef WeekGame = ({
 
   /// Whether the user reviewed it: went through it to the end, tagged or judged it.
   bool reviewed,
+
+  /// Its final position and last move, for a thumbnail; null when not known.
+  String? lastFen,
+  Move? lastMove,
+
+  /// Its speed and clock: "Rapid 10+5", "Correspondence"; empty when not known.
+  String timeControl,
 });
+
+/// "Rapid 10+5", "Blitz 3+2", "Correspondence": a game's [speed] and [clock].
+String timeControlLabel(Speed speed, ClockData? clock) {
+  final name = switch (speed) {
+    Speed.ultraBullet => 'UltraBullet',
+    Speed.bullet => 'Bullet',
+    Speed.blitz => 'Blitz',
+    Speed.rapid => 'Rapid',
+    Speed.classical => 'Classical',
+    Speed.correspondence => 'Correspondence',
+  };
+  if (clock == null) return name;
+  final seconds = clock.initial.inSeconds;
+  final minutes = switch (seconds) {
+    15 => '¼',
+    30 => '½',
+    45 => '¾',
+    90 => '1½',
+    _ => seconds % 60 == 0 ? '${seconds ~/ 60}' : (seconds / 60).toStringAsFixed(1),
+  };
+  return '$name $minutes+${clock.increment.inSeconds}';
+}
+
+/// Why [game] is worth a look, after its result: "3 flagged moves", "no flagged moves".
+String weekGameWhy(WeekGame game) => switch (game.flagged) {
+  0 => game.result == GameResult.loss ? 'a loss to look at' : 'no flagged moves',
+  1 => '1 flagged move',
+  final n => '$n flagged moves',
+};
+
+/// "Won", "Drawn", "Lost", "Playing": the result of a week's game.
+String weekGameResult(WeekGame game) => switch (game.result) {
+  GameResult.win => 'Won',
+  GameResult.draw => 'Drawn',
+  GameResult.loss => 'Lost',
+  null => 'Playing',
+};
 
 /// Why [game] is worth reviewing, in a few words: "Lost · 3 flagged moves", "Won, but 2 flagged
 /// moves".
@@ -323,6 +372,9 @@ final weeklyReviewProvider = FutureProvider.autoDispose<WeeklyReviewData?>((Ref 
                 ? GameResult.win
                 : GameResult.loss,
             playedAt: game.lastMoveAt,
+            lastFen: game.lastFen,
+            lastMove: game.lastMove,
+            timeControl: timeControlLabel(game.speed, game.clock),
           ),
     ].toIList();
   } catch (e) {
@@ -359,6 +411,9 @@ final weeklyReviewProvider = FutureProvider.autoDispose<WeeklyReviewData?>((Ref 
         playedAt: g.playedAt,
         flagged: cards.where((card) => card.sourceId == g.id).length,
         reviewed: reviewedIds.contains(g.id),
+        lastFen: g.lastFen,
+        lastMove: g.lastMove,
+        timeControl: g.timeControl,
       ),
   ]..sort(compareWeekGames);
 

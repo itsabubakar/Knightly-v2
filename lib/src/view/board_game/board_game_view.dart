@@ -52,6 +52,7 @@ import 'package:lichess_mobile/src/utils/l10n_context.dart';
 import 'package:lichess_mobile/src/utils/lichess_assets.dart';
 import 'package:lichess_mobile/src/view/analysis/analysis_screen.dart';
 import 'package:lichess_mobile/src/view/board_game/game_result_sheet.dart';
+import 'package:lichess_mobile/src/view/board_game/move_time_clock.dart';
 import 'package:lichess_mobile/src/view/game/correspondence_clock_widget.dart';
 import 'package:lichess_mobile/src/view/game/game_common_widgets.dart';
 import 'package:lichess_mobile/src/view/game/game_screen.dart';
@@ -958,6 +959,12 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
                     }
                   : null,
             ),
+            // Correspondence: the time spent on the user's move, over their visits.
+            if (game.isCorrespondence && game.mySide != null && !game.isOver)
+              Padding(
+                padding: const EdgeInsets.only(top: 2.0),
+                child: MoveTimeClock(gameId: _id, ply: game.moves.length, isMyTurn: game.isMyTurn),
+              ),
           ],
         ),
         moves: game.sans.toList(),

@@ -29,6 +29,14 @@ const kNearlyAsGood = 0.1;
 /// How long the engine checks each mistake for its best two moves.
 const kMistakeCheckTime = Duration(seconds: 1);
 
+/// How long the engine looks at a wrong answer to a mistake's puzzle, for its evaluation and the
+/// opponent's best answer.
+const kWrongMoveCheckTime = Duration(milliseconds: 800);
+
+/// What a move leads to: the evaluation of the position after it (White's), and the opponent's best
+/// answer (UCI), null when the game is over.
+typedef MoveOutcome = ({CardEval eval, String? reply});
+
 /// How many games the background scan looks through at a time.
 const kMistakeScanGamesPerRun = 3;
 
@@ -299,6 +307,37 @@ class MistakePuzzleService(final Ref ref) {
     }
     ref.invalidate(trainingSummaryProvider);
     return ids;
+  }
+
+  /// What [move] leads to in the position [fen], from the engine: for a wrong answer to a puzzle,
+  /// shown without giving the right one away. Null when the move isn't legal there or the engine
+  /// said nothing.
+  Future<MoveOutcome?> outcomeOf(String fen, Move move) async {
+    final position = Chess.fromSetup(Setup.parseFen(fen));
+    if (!position.isLegal(move)) return null;
+    final after = position.play(move);
+    if (after.isCheckmate) {
+      // The side to move is mated.
+      return (eval: (cp: null, mate: after.turn == Side.white ? -1 : 1), reply: null);
+    }
+    if (after.isGameOver) return (eval: (cp: 0, mate: null), reply: null);
+    final runner = LocalAnalysisRunner(
+      ref: ref,
+      gameId: const GameId('wrongmov'),
+      variant: Variant.standard,
+      initial: after,
+      moves: const [],
+    );
+    final best = (await runner.bestLines(
+      0,
+      multiPv: 1,
+      searchTime: kWrongMoveCheckTime,
+    ))?.firstOrNull;
+    if (best == null) return null;
+    return (
+      eval: (cp: best.mate == null ? best.cp : null, mate: best.mate),
+      reply: best.moves.firstOrNull,
+    );
   }
 
   Future<void> _saveCard(

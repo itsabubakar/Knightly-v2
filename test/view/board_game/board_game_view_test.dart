@@ -350,6 +350,33 @@ void main() {
     await closeGame(tester);
   });
 
+  testWidgets('correspondence: the time spent on the move, then how long it took', (tester) async {
+    await openGame(
+      tester,
+      gameFull: gameFullJson(
+        moves: 'e2e4 e7e5',
+        daysPerTurn: 3,
+        wtime: const Duration(days: 2).inMilliseconds,
+        btime: const Duration(days: 3).inMilliseconds,
+      ),
+    );
+    expect(find.text('Thinking 0:00'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 65));
+    expect(find.text('Thinking 1:05'), findsOneWidget);
+
+    await playMove(tester, 'g1', 'f3');
+    await tester.pump(const Duration(milliseconds: 100));
+    if (find.byKey(const ValueKey('confirm-move')).evaluate().isNotEmpty) {
+      await tester.tap(find.byKey(const ValueKey('confirm-move')));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    api.gameLines.add(gameStateJson(moves: 'e2e4 e7e5 g1f3'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const ValueKey('move-time-clock')), findsNothing);
+    expect(find.textContaining('Your last move took 1:0'), findsOneWidget);
+    await closeGame(tester);
+  });
+
   testWidgets("tapping a player's name opens their profile", (tester) async {
     await openGame(tester);
     await tester.tap(find.textContaining('opponent', findRichText: true));
