@@ -105,7 +105,7 @@ class _MoveTimeClockState() extends State<MoveTimeClock> {
     if (widget.isMyTurn) {
       return Row(
         key: const ValueKey('move-time-clock'),
-        mainAxisAlignment: MainAxisAlignment.end,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.timer_outlined, size: 14, color: scheme.onSurfaceVariant),
           const SizedBox(width: 4.0),
@@ -117,10 +117,7 @@ class _MoveTimeClockState() extends State<MoveTimeClock> {
       );
     }
     if (_lastMove case final last?) {
-      return Align(
-        alignment: Alignment.centerRight,
-        child: Text('Your last move took ${formatMoveTime(last)}', style: style),
-      );
+      return Text('Your last move took ${formatMoveTime(last)}', style: style);
     }
     return const SizedBox.shrink();
   }

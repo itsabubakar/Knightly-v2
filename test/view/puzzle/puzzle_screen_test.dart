@@ -439,6 +439,13 @@ void main() {
       expect(boardHasPiece(tester, Square.g4, Piece.blackRook), isTrue);
       expect(boardHasPiece(tester, Square.h8, Piece.whiteQueen), isTrue);
 
+      // The thinking clock counts while the puzzle is being solved.
+      int thinking() =>
+          int.parse(tester.widget<Text>(find.textContaining('Thinking 0:')).data!.split(':').last);
+      final before = thinking();
+      await tester.pump(const Duration(seconds: 3));
+      expect(thinking(), before + 3);
+
       await playMove(tester, 'g4', 'h4', orientation: orientation);
 
       expect(boardHasPiece(tester, Square.h4, Piece.blackRook), isTrue);
@@ -460,6 +467,12 @@ void main() {
 
       // called once to save solution and once after fetching a new puzzle
       verify(saveDBReq).called(2);
+
+      // Solved: the clock stopped, with the time it took.
+      expect(find.textContaining('Solved in 0:0'), findsOneWidget);
+      final solvedIn = tester.widget<Text>(find.textContaining('Solved in')).data;
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.text(solvedIn!), findsOneWidget);
 
       expect(find.byIcon(CupertinoIcons.play_arrow_solid), findsOneWidget);
       expect(find.byIcon(Icons.flag_outlined), findsNothing);
@@ -694,6 +707,9 @@ void main() {
 
         expect(boardHasPiece(tester, Square.h4, Piece.blackRook), isTrue);
         expect(find.text('Puzzle complete!'), findsOneWidget);
+        // Missed: how long it took, not "solved in".
+        expect(find.textContaining('Took 0:0'), findsOneWidget);
+        expect(find.textContaining('Solved in'), findsNothing);
         final expectedPlayedXTimes =
             'Played ${puzzle2.puzzle.plays.toString().localizeNumbers()} times.';
         expect(

@@ -13,6 +13,7 @@ import 'package:lichess_mobile/src/model/review/verdict_tags.dart';
 import 'package:lichess_mobile/src/styles/knightly_theme.dart';
 import 'package:lichess_mobile/src/styles/styles.dart';
 import 'package:lichess_mobile/src/utils/l10n_context.dart';
+import 'package:lichess_mobile/src/view/analysis/review_lock.dart';
 import 'package:lichess_mobile/src/view/review/tag_list_screen.dart';
 import 'package:lichess_mobile/src/widgets/adaptive_bottom_sheet.dart';
 import 'package:lichess_mobile/src/widgets/feedback.dart';
@@ -260,6 +261,8 @@ class _TagMoveSheetState() extends ConsumerState<TagMoveSheet> with SingleTicker
     final engineOn =
         analysis?.isEngineAvailable(ref.watch(engineEvaluationPreferencesProvider)) ?? false;
     final judgement = analysis != null ? judgeMove(analysis.root, widget.path) : null;
+    // The engine's move stays hidden until the user has reviewed their game (the verdict shows).
+    final engineHidden = analysis != null && engineHiddenForReview(ref, analysis);
     final engineSuggests =
         judgement != null &&
         (judgement.verdict == .inaccuracy ||
@@ -296,7 +299,7 @@ class _TagMoveSheetState() extends ConsumerState<TagMoveSheet> with SingleTicker
                 isMistake: engineSuggests,
                 text: [
                   'Engine: ${verdictLabel(judgement.verdict)}',
-                  if (judgement.bestSan != null) 'best was ${judgement.bestSan}',
+                  if (judgement.bestSan != null && !engineHidden) 'best was ${judgement.bestSan}',
                   'depth ${judgement.depth}',
                 ].join(' · '),
               )

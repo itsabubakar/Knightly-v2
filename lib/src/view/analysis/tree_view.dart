@@ -23,6 +23,9 @@ class const AnalysisTreeView(final AnalysisOptions options) extends ConsumerWidg
         analysisState.root.branchesOn(analysisState.currentPath).lastOrNull ?? analysisState.root;
     // Knightly: the moves the user tagged in their own game.
     final reviewGameId = ownReviewedGameId(analysisState, ref.watch(authControllerProvider));
+    // Knightly: no evaluations, engine lines nor "Bg3 was best" in the user's own game until they
+    // have reviewed it; the mistake glyphs stay.
+    final engineHidden = engineHiddenForReview(ref, analysisState);
     final taggedPlies = reviewGameId != null
         ? ref.watch(gameReviewProvider(reviewGameId)).value?.tags.map((tag) => tag.ply).toISet()
         : null;
@@ -44,6 +47,7 @@ class const AnalysisTreeView(final AnalysisOptions options) extends ConsumerWidg
               // Avoid overlap with the divider of the analysis tab bar
               showTopDivider: false,
               shouldShowComputerAnalysis: enableServerAnalysis,
+              hideEngine: engineHidden,
               shouldShowComments: enableServerAnalysis && prefs.showPgnComments,
               // Knightly: the user's comments are apart from the computer's, with their own switch.
               shouldShowUserComments: ref.read(ctrlProvider.notifier).canCommentMoves

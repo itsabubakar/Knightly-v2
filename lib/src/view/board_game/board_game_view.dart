@@ -938,34 +938,22 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
           side: bottomSide.opposite,
           timeLeft: game.timeLeft(bottomSide.opposite, now),
         ),
-        bottomTable: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            BoardGamePlayer(
-              game: game,
-              ratingDiff: bottomSide == Side.white ? _ratingDiffs?.white : _ratingDiffs?.black,
-              zenMode: zenMode,
-              position: position,
-              side: bottomSide,
-              timeLeft: game.timeLeft(bottomSide, now),
-              // Correspondence: when the last move was played, in the bar. Otherwise, until both
-              // sides have moved, the rule from the user's weekly review.
-              subtitle: game.isCorrespondence && !game.isOver && _lastMoveAt != null
-                  ? 'Last move ${relativeDate(context.l10n, _lastMoveAt!)}'
-                  : !game.isOver && game.mySide == bottomSide && game.moves.length < 2
-                  ? switch (ref.watch(currentFocusProvider).value?.rule) {
-                      final rule? => 'Your rule: $rule',
-                      null => null,
-                    }
-                  : null,
-            ),
-            // Correspondence: the time spent on the user's move, over their visits.
-            if (game.isCorrespondence && game.mySide != null && !game.isOver)
-              Padding(
-                padding: const EdgeInsets.only(top: 2.0),
-                child: MoveTimeClock(gameId: _id, ply: game.moves.length, isMyTurn: game.isMyTurn),
-              ),
-          ],
+        bottomTable: BoardGamePlayer(
+          game: game,
+          ratingDiff: bottomSide == Side.white ? _ratingDiffs?.white : _ratingDiffs?.black,
+          zenMode: zenMode,
+          position: position,
+          side: bottomSide,
+          timeLeft: game.timeLeft(bottomSide, now),
+          // Correspondence: when the last move was played, in the bar. (The rule from the
+          // weekly review is in the dock, not here too.)
+          subtitle: game.isCorrespondence && !game.isOver && _lastMoveAt != null
+              ? 'Last move ${relativeDate(context.l10n, _lastMoveAt!)}'
+              : null,
+          // Correspondence: the time spent on the user's move, over their visits.
+          subtitleTrailing: game.isCorrespondence && game.mySide != null && !game.isOver
+              ? MoveTimeClock(gameId: _id, ply: game.moves.length, isMyTurn: game.isMyTurn)
+              : null,
         ),
         moves: game.sans.toList(),
         currentMoveIndex: viewPly ?? lastPly,
@@ -1404,6 +1392,10 @@ class const BoardGamePlayer({
 
   /// A line under the name (the last move of a correspondence game).
   final String? subtitle,
+
+  /// At the end of the [subtitle] line (the time spent on the user's move): on the same line, so
+  /// that the player fits above the action dock.
+  final Widget? subtitleTrailing,
   super.key,
 }) extends ConsumerWidget {
   @override
@@ -1598,12 +1590,22 @@ class const BoardGamePlayer({
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  if (subtitle != null)
-                    Text(
-                      subtitle!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 11.5),
+                  if (subtitle != null || subtitleTrailing != null)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            subtitle ?? '',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 11.5),
+                          ),
+                        ),
+                        if (subtitleTrailing != null) ...[
+                          const SizedBox(width: 8.0),
+                          subtitleTrailing!,
+                        ],
+                      ],
                     ),
                   if (materialFormat.visible)
                     MaterialDifferenceDisplay(

@@ -22,6 +22,7 @@ import 'package:lichess_mobile/src/view/review/redo_screen.dart';
 import 'package:lichess_mobile/src/view/review/review_widgets.dart';
 import 'package:lichess_mobile/src/view/review/to_tag_screen.dart';
 import 'package:lichess_mobile/src/widgets/board_thumbnail.dart';
+import 'package:lichess_mobile/src/widgets/feedback.dart';
 import 'package:lichess_mobile/src/widgets/list.dart';
 import 'package:lichess_mobile/src/widgets/platform.dart';
 import 'package:lichess_mobile/src/widgets/stat_strip.dart';
@@ -133,30 +134,36 @@ class _WeeklyReviewScreenState() extends ConsumerState<WeeklyReviewScreen> {
 
   Future<void> _finish(WeeklyReviewData data) async {
     setState(() => _finishing = true);
-    await ref
-        .read(weeklyReviewActionsProvider)
-        .finish(
-          weekKey: data.weekKey,
-          focusTag: _focus,
-          rule: _writing ? _ownRule.text : _rule,
-          ruleKept: _ruleKept,
-          plan: (
-            puzzlesPerDay: _puzzlesPerDay,
-            redoDays: _redoDays,
-            checkIn: _checkIn,
-            ruleAtStart: _ruleAtStart,
-          ),
-          summary: (
-            gamesReviewed: _picked(data).where((g) => g.reviewed).length,
-            cardsDone: _redo.length,
-            cardsRight: _redo.values.where((r) => r.right).length,
-            tagged: [
-              ...data.focusOptions,
-              ...data.goodOptions,
-            ].fold(0, (sum, option) => sum + option.thisWeek),
-          ),
-        );
-    if (mounted) setState(() => _finishing = false);
+    try {
+      await ref
+          .read(weeklyReviewActionsProvider)
+          .finish(
+            weekKey: data.weekKey,
+            focusTag: _focus,
+            rule: _writing ? _ownRule.text : _rule,
+            ruleKept: _ruleKept,
+            plan: (
+              puzzlesPerDay: _puzzlesPerDay,
+              redoDays: _redoDays,
+              checkIn: _checkIn,
+              ruleAtStart: _ruleAtStart,
+            ),
+            summary: (
+              gamesReviewed: _picked(data).where((g) => g.reviewed).length,
+              cardsDone: _redo.length,
+              cardsRight: _redo.values.where((r) => r.right).length,
+              tagged: [
+                ...data.focusOptions,
+                ...data.goodOptions,
+              ].fold(0, (sum, option) => sum + option.thisWeek),
+            ),
+          );
+    } catch (e) {
+      // Not silently: the button would do nothing.
+      if (mounted) showSnackBar(context, 'Could not save your review: $e', type: .error);
+    } finally {
+      if (mounted) setState(() => _finishing = false);
+    }
   }
 
   /// Goes to [step]; the first time on Redo, its positions open right away.

@@ -406,6 +406,41 @@ class _RedoScreenState() extends ConsumerState<RedoScreen> {
                         ? null
                         : _san(position.play(played), _reply!.uci);
 
+                    final noteBox = note == null
+                        ? null
+                        : Container(
+                            key: const ValueKey('redo-note'),
+                            margin: const EdgeInsets.fromLTRB(14.0, 10.0, 14.0, 0.0),
+                            padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 12.0),
+                            decoration: BoxDecoration(
+                              color: scheme.surfaceContainerLow,
+                              border: Border(left: BorderSide(color: scheme.primary, width: 2.0)),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'YOUR NOTE ON THIS MOVE',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 1.4,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                const SizedBox(height: 4.0),
+                                Text(
+                                  '"$note"',
+                                  style: TextStyle(
+                                    fontFamily: Mono.serif,
+                                    fontSize: 15,
+                                    height: 1.35,
+                                    color: scheme.onSurface,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
                     return GameLayout(
                       key: ValueKey(card.id),
                       orientation: side,
@@ -435,114 +470,94 @@ class _RedoScreenState() extends ConsumerState<RedoScreen> {
                           ],
                         ),
                       ),
-                      bottomTable: Column(
-                        mainAxisAlignment: MainAxisAlignment.start,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          SizedBox(
-                            height: 30.0,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 14.0),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: switch (_stage) {
-                                      _Stage.waiting => Text(
-                                        'Your tag and note are hidden until you answer',
-                                        style: muted,
-                                      ),
-                                      _Stage.wrong => Text.rich(
-                                        key: const ValueKey('redo-wrong-eval'),
-                                        TextSpan(
-                                          children: [
-                                            TextSpan(
-                                              text: _san(position, played!.uci),
-                                              style: TextStyle(
-                                                color: scheme.onSurface,
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                            ),
-                                            TextSpan(
-                                              text: switch ((outcome, _checking)) {
-                                                (final o?, _) =>
-                                                  ' · ${redoEvalLabel(o.eval, side)}',
-                                                (null, true) => ' · checking…',
-                                                (null, false) => '',
-                                              },
-                                            ),
-                                            if (replySan != null)
-                                              TextSpan(text: ' · they answer $replySan'),
-                                          ],
+                      bottomTable: LayoutBuilder(
+                        builder: (context, constraints) => Column(
+                          mainAxisAlignment: MainAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            SizedBox(
+                              height: 30.0,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 14.0),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: switch (_stage) {
+                                        _Stage.waiting => Text(
+                                          'Your tag and note are hidden until you answer',
+                                          style: muted,
                                         ),
-                                        style: muted,
-                                      ),
-                                      _Stage.revealed || _Stage.solved => Text.rich(
-                                        TextSpan(
-                                          children: [
-                                            TextSpan(
-                                              text: bestSan,
-                                              style: TextStyle(
-                                                color: scheme.onSurface,
-                                                fontWeight: FontWeight.w700,
+                                        _Stage.wrong => Text.rich(
+                                          key: const ValueKey('redo-wrong-eval'),
+                                          TextSpan(
+                                            children: [
+                                              TextSpan(
+                                                text: _san(position, played!.uci),
+                                                style: TextStyle(
+                                                  color: scheme.onSurface,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
                                               ),
-                                            ),
-                                            const TextSpan(text: ' · the best move'),
-                                          ],
+                                              TextSpan(
+                                                text: switch ((outcome, _checking)) {
+                                                  (final o?, _) =>
+                                                    ' · ${redoEvalLabel(o.eval, side)}',
+                                                  (null, true) => ' · checking…',
+                                                  (null, false) => '',
+                                                },
+                                              ),
+                                              if (replySan != null)
+                                                TextSpan(text: ' · they answer $replySan'),
+                                            ],
+                                          ),
+                                          style: muted,
                                         ),
-                                        style: muted,
-                                      ),
-                                    },
-                                  ),
-                                  if (swing != null &&
-                                      _stage != _Stage.waiting &&
-                                      _stage != _Stage.wrong)
-                                    Text(
-                                      swing,
-                                      style: TextStyle(
-                                        fontFamily: Mono.mono,
-                                        fontSize: 12.5,
-                                        color: scheme.onSurface,
-                                      ),
+                                        _Stage.revealed || _Stage.solved => Text.rich(
+                                          TextSpan(
+                                            children: [
+                                              TextSpan(
+                                                text: bestSan,
+                                                style: TextStyle(
+                                                  color: scheme.onSurface,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                              const TextSpan(text: ' · the best move'),
+                                            ],
+                                          ),
+                                          style: muted,
+                                        ),
+                                      },
                                     ),
-                                ],
+                                    if (swing != null &&
+                                        _stage != _Stage.waiting &&
+                                        _stage != _Stage.wrong)
+                                      Text(
+                                        swing,
+                                        style: TextStyle(
+                                          fontFamily: Mono.mono,
+                                          fontSize: 12.5,
+                                          color: scheme.onSurface,
+                                        ),
+                                      ),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                          if (note != null)
-                            Container(
-                              key: const ValueKey('redo-note'),
-                              margin: const EdgeInsets.fromLTRB(14.0, 10.0, 14.0, 0.0),
-                              padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 12.0),
-                              decoration: BoxDecoration(
-                                color: scheme.surfaceContainerLow,
-                                border: Border(left: BorderSide(color: scheme.primary, width: 2.0)),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'YOUR NOTE ON THIS MOVE',
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: 1.4,
-                                      color: scheme.onSurfaceVariant,
-                                    ),
+                            // The note scrolls in the space left above the buttons, which never
+                            // cover it (in landscape, the table has all the height it needs).
+                            if (noteBox != null)
+                              if (constraints.hasBoundedHeight)
+                                Flexible(
+                                  child: SingleChildScrollView(
+                                    padding: const EdgeInsets.only(bottom: 8.0),
+                                    child: noteBox,
                                   ),
-                                  const SizedBox(height: 4.0),
-                                  Text(
-                                    '"$note"',
-                                    style: TextStyle(
-                                      fontFamily: Mono.serif,
-                                      fontSize: 15,
-                                      height: 1.35,
-                                      color: scheme.onSurface,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                        ],
+                                )
+                              else
+                                noteBox,
+                          ],
+                        ),
                       ),
                       userActionsBar: Padding(
                         padding: const EdgeInsets.fromLTRB(14.0, 8.0, 14.0, 12.0),

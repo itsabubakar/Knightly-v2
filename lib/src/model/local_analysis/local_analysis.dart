@@ -24,6 +24,13 @@ enum MoveJudgement(final int glyph, final String symbol, final String label) {
 /// A judged move: its [judgement] and lichess's [comment], e.g. "Mistake. Nf3 was best.".
 typedef MoveAdvice = ({MoveJudgement judgement, String comment});
 
+/// [comment] without the engine's move: "Mistake. Bg3 was best." becomes "Mistake.", for the
+/// user's own games until they have reviewed them. Null when nothing is left.
+String? withoutBestMove(String comment) {
+  final text = comment.replaceAll(RegExp(r'\s*\S+ was best\.?'), '').trim();
+  return text.isEmpty ? null : text;
+}
+
 /// Centipawns, capped as lichess does: a forced mate counts as ±1000.
 int cappedCp(PositionEval eval) {
   if (eval.mate case final mate?) return mate > 0 ? 1000 : -1000;

@@ -45,8 +45,39 @@ Future<Database> openKnightlyDatabase(
       singleInstance: singleInstance,
       onCreate: (db, version) => _migrate(db, from: 0, to: version),
       onUpgrade: (db, oldVersion, newVersion) => _migrate(db, from: oldVersion, to: newVersion),
+      onOpen: _addMissingColumns,
     ),
   );
+}
+
+/// The columns added to existing tables, which a database may lack although at the latest
+/// version: development builds changed a version's migration after it had run on a phone.
+const _addedColumns = {
+  'training_card': {'alsoRight': 'TEXT'},
+  'weekly_review': {
+    'plan': 'TEXT',
+    'gamesReviewed': 'INTEGER',
+    'cardsDone': 'INTEGER',
+    'cardsRight': 'INTEGER',
+    'tagged': 'INTEGER',
+  },
+  'maia_move': {'ladder': 'TEXT'},
+  'maia_game': {'version': 'INTEGER'},
+};
+
+/// Adds the [_addedColumns] a table lacks.
+Future<void> _addMissingColumns(Database db) async {
+  for (final MapEntry(key: table, value: columns) in _addedColumns.entries) {
+    final existing = {
+      for (final row in await db.rawQuery('PRAGMA table_info($table)')) row['name'] as String?,
+    };
+    if (existing.isEmpty) continue;
+    for (final MapEntry(key: column, value: type) in columns.entries) {
+      if (!existing.contains(column)) {
+        await db.execute('ALTER TABLE $table ADD COLUMN $column $type');
+      }
+    }
+  }
 }
 
 Future<void> _migrate(Database db, {required int from, required int to}) async {

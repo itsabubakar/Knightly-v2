@@ -40,6 +40,12 @@ class AnalysisPreferences() extends Notifier<AnalysisPrefs> with PreferencesStor
     return save(state.copyWith(showEngineLines: !state.showEngineLines));
   }
 
+  /// Hides the eval bar, the engine lines and the computer's "X was best" in the user's own games
+  /// until they have reviewed them to the last move.
+  Future<void> toggleHideEngineUntilReviewed() {
+    return save(state.copyWith(hideEngineUntilReviewed: !state.hideEngineUntilReviewed));
+  }
+
   Future<void> toggleAnnotations() {
     return save(state.copyWith(showAnnotations: !state.showAnnotations));
   }
@@ -72,6 +78,10 @@ sealed class const AnalysisPrefs._()
     /// Whether to show the user's own comments on moves (Knightly's), apart from the computer's.
     @JsonKey(defaultValue: true) required bool showUserComments,
     @JsonKey(defaultValue: false) required bool inlineNotation,
+
+    /// Whether to hide the eval bar, the engine lines and the computer's "X was best" in the user's
+    /// own games until they have reviewed them to the last move. The mistake glyphs stay.
+    @JsonKey(defaultValue: true) required bool hideEngineUntilReviewed,
   }) = _AnalysisPrefs;
 
   static const defaults = AnalysisPrefs(
@@ -82,6 +92,7 @@ sealed class const AnalysisPrefs._()
     showPgnComments: true,
     showUserComments: true,
     inlineNotation: false,
+    hideEngineUntilReviewed: true,
   );
 
   factory fromJson(Map<String, dynamic> json) {

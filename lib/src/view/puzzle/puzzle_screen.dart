@@ -36,6 +36,7 @@ import 'package:lichess_mobile/src/view/puzzle/puzzle_board.dart';
 import 'package:lichess_mobile/src/view/puzzle/puzzle_error_board_widget.dart';
 import 'package:lichess_mobile/src/view/puzzle/puzzle_feedback_widget.dart';
 import 'package:lichess_mobile/src/view/puzzle/puzzle_session_widget.dart';
+import 'package:lichess_mobile/src/view/puzzle/puzzle_thinking_clock.dart';
 import 'package:lichess_mobile/src/view/settings/board_settings_screen.dart';
 import 'package:lichess_mobile/src/widgets/adaptive_action_sheet.dart';
 import 'package:lichess_mobile/src/widgets/adaptive_bottom_sheet.dart';
@@ -550,31 +551,43 @@ class const _PuzzleStatus({required final PuzzleContext initialPuzzleContext})
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (puzzleState.glicko != null)
-          RatingPrefAware(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 10.0),
-              child: Row(
-                children: [
-                  Text(context.l10n.rating),
-                  const SizedBox(width: 5.0),
-                  TweenAnimationBuilder<double>(
-                    tween: Tween<double>(
-                      begin: puzzleState.glicko!.rating,
-                      end: puzzleState.nextContext?.glicko?.rating ?? puzzleState.glicko!.rating,
-                    ),
-                    duration: const Duration(milliseconds: 500),
-                    builder: (context, double rating, _) {
-                      return Text(
-                        rating.truncate().toString(),
-                        style: const TextStyle(fontSize: 16.0, fontWeight: FontWeight.bold),
-                      );
-                    },
+        Padding(
+          padding: const EdgeInsets.only(top: 10.0),
+          child: Row(
+            children: [
+              if (puzzleState.glicko != null)
+                RatingPrefAware(
+                  child: Row(
+                    children: [
+                      Text(context.l10n.rating),
+                      const SizedBox(width: 5.0),
+                      TweenAnimationBuilder<double>(
+                        tween: Tween<double>(
+                          begin: puzzleState.glicko!.rating,
+                          end:
+                              puzzleState.nextContext?.glicko?.rating ?? puzzleState.glicko!.rating,
+                        ),
+                        duration: const Duration(milliseconds: 500),
+                        builder: (context, double rating, _) {
+                          return Text(
+                            rating.truncate().toString(),
+                            style: const TextStyle(fontSize: 16.0, fontWeight: FontWeight.bold),
+                          );
+                        },
+                      ),
+                    ],
                   ),
-                ],
+                ),
+              const Spacer(),
+              // The time spent on the puzzle, like a correspondence game's thinking clock.
+              PuzzleThinkingClock(
+                puzzleId: puzzleState.puzzle.puzzle.id,
+                solving: puzzleState.mode == PuzzleMode.play,
+                result: puzzleState.result,
               ),
-            ),
+            ],
           ),
+        ),
         PuzzleSessionWidget(initialPuzzleContext: initialPuzzleContext),
       ],
     );

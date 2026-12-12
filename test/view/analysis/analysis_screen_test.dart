@@ -241,7 +241,10 @@ void main() {
 
         expect(lockedButton, findsNothing);
         expect(tester.widget<BottomBarButton>(toggleButton).highlighted, isFalse);
-        expect(find.text('Review done. The best move arrow is unlocked.'), findsOne);
+        expect(
+          find.text('Review done. The best move arrow and the engine are unlocked.'),
+          findsOne,
+        );
       });
 
       testWidgets('Show anyway unlocks it and turns the arrow on', (tester) async {
@@ -254,6 +257,18 @@ void main() {
 
         expect(lockedButton, findsNothing);
         expect(tester.widget<BottomBarButton>(toggleButton).highlighted, isTrue);
+      });
+
+      testWidgets('hides the eval bar of your own game until Show anyway', (tester) async {
+        await openMyGame(tester);
+        expect(find.byType(EngineGauge), findsNothing);
+
+        await tester.tap(lockedButton);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Show anyway'));
+        await settleWithDatabase(tester);
+
+        expect(find.byType(EngineGauge), findsOne);
       });
 
       testWidgets(

@@ -114,7 +114,7 @@ class _AnalysisScreenState() extends ConsumerState<_AnalysisScreen> {
         .read(reviewProgressProvider(gameId).notifier)
         .reached(state.currentPosition.ply, mainlineLastPly(state));
     if (unlocked && snackBar.mounted) {
-      snackBar.show('Review done. The best move arrow is unlocked.');
+      snackBar.show('Review done. The best move arrow and the engine are unlocked.');
     }
   }
 
@@ -316,11 +316,13 @@ class const _Body({
   Widget build(BuildContext context, WidgetRef ref) {
     final analysisPrefs = ref.watch(analysisPreferencesProvider);
     final enginePrefs = ref.watch(engineEvaluationPreferencesProvider);
-    final showEvaluationGauge = analysisPrefs.showEvaluationGauge;
     final numEvalLines = enginePrefs.numEvalLines;
 
     final ctrlProvider = analysisControllerProvider(options);
     final analysisState = ref.watch(ctrlProvider).requireValue;
+    // Knightly: no eval bar nor engine lines in the user's own game until they have reviewed it.
+    final engineHidden = engineHiddenForReview(ref, analysisState);
+    final showEvaluationGauge = analysisPrefs.showEvaluationGauge && !engineHidden;
     // Knightly's analysis and lichess's: which the game has, and which is shown.
     final gameId = analysisState.gameId;
     final lichessHasAnalysis = analysisState.archivedGame?.white.analysis != null;
@@ -420,7 +422,8 @@ class const _Body({
                 return EngineGauge(params: analysisState.engineGaugeParams(enginePrefs));
               }
             : null,
-        engineLines: isEngineAvailable && numEvalLines > 0 && analysisPrefs.showEngineLines
+        engineLines:
+            isEngineAvailable && numEvalLines > 0 && analysisPrefs.showEngineLines && !engineHidden
             ? EngineLines(
                 filters: (
                   context: analysisState.evaluationContext,
@@ -472,6 +475,7 @@ class const _Body({
               onRequestServerAnalysis: ref.read(ctrlProvider.notifier).requestServerAnalysis,
               report: buildAnalysisReport(analysisState.root, division: analysisState.division),
               onJumpToMove: ref.read(ctrlProvider.notifier).jumpToNthNodeOnMainline,
+              hideEngine: engineHidden,
               shownSource: shownSource,
               onSwitchSource: hasBothAnalyses
                   ? (source) {

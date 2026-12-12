@@ -9,6 +9,7 @@ import 'package:lichess_mobile/src/model/account/account_preferences.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_report.dart';
 import 'package:lichess_mobile/src/model/common/node.dart';
 import 'package:lichess_mobile/src/model/common/uci.dart';
+import 'package:lichess_mobile/src/model/local_analysis/local_analysis.dart';
 import 'package:lichess_mobile/src/model/local_analysis/move_comments.dart';
 import 'package:lichess_mobile/src/styles/knightly_theme.dart';
 import 'package:lichess_mobile/src/styles/lichess_colors.dart';
@@ -166,6 +167,11 @@ class const DebouncedPgnTreeView({
   /// style.
   final bool? shouldShowUserComments,
 
+  /// Whether to hide the engine in the user's own game until they have reviewed it (Knightly):
+  /// the evaluations, the computer's variations and its move in the comments ("Bg3 was best.").
+  /// The annotations and the rest of the comments stay.
+  final bool hideEngine = false,
+
   /// Display mode of the tree view.
   ///
   /// Either [PgnTreeDisplayMode.twoColumn] or [PgnTreeDisplayMode.inlineNotation].
@@ -268,6 +274,7 @@ class _DebouncedPgnTreeViewState() extends ConsumerState<DebouncedPgnTreeView> {
         shouldShowAnnotations: widget.shouldShowAnnotations,
         shouldShowComments: widget.shouldShowComments,
         shouldShowUserComments: widget.shouldShowUserComments,
+        hideEngine: widget.hideEngine,
         currentMoveKey: currentMoveKey,
         pathToCurrentMove: pathToCurrentMove,
         pathToLiveMove: pathToLiveMove,
@@ -311,6 +318,9 @@ typedef _PgnTreeViewParams = ({
   /// [DebouncedPgnTreeView.shouldShowUserComments]).
   bool? shouldShowUserComments,
 
+  /// Whether to hide the engine (see [DebouncedPgnTreeView.hideEngine]).
+  bool hideEngine,
+
   /// How the moves in the tree should be displayed.
   PgnTreeDisplayMode displayMode,
 
@@ -333,7 +343,9 @@ Iterable<({String text, bool isUser})> _shownComments(ViewNode node, _PgnTreeVie
   return [
     if (params.shouldShowComments)
       for (final comment in node.lichessAnalysisComments ?? const IListConst<PgnComment>([]))
-        if (comment.text?.isNotEmpty == true) (text: comment.text!, isUser: false),
+        if (comment.text?.isNotEmpty == true)
+          if (params.hideEngine ? withoutBestMove(comment.text!) : comment.text! case final text?)
+            (text: text, isUser: false),
     if (showOthers)
       for (final comment in node.comments ?? const IListConst<PgnComment>([]))
         if (comment.text?.isNotEmpty == true) (text: comment.text!, isUser: separate),
@@ -344,9 +356,10 @@ Iterable<({String text, bool isUser})> _shownComments(ViewNode node, _PgnTreeVie
 bool _hasShownComment(ViewNode node, _PgnTreeViewParams params) =>
     _shownComments(node, params).isNotEmpty;
 
-/// Filter node children when computer analysis is disabled
-IList<ViewBranch> _filteredChildren(ViewNode node, bool shouldShowComputerAnalysis) {
-  return node.children.where((c) => shouldShowComputerAnalysis || !c.isComputerVariation).toIList();
+/// Filter node children when computer analysis is disabled, or the engine hidden.
+IList<ViewBranch> _filteredChildren(ViewNode node, _PgnTreeViewParams params) {
+  final showComputerVariations = params.shouldShowComputerAnalysis && !params.hideEngine;
+  return node.children.where((c) => showComputerVariations || !c.isComputerVariation).toIList();
 }
 
 /// Whether to display the sideline inline.
@@ -362,7 +375,7 @@ bool _displaySideLineAsInline(ViewBranch node, [int depth = 0]) {
 
 /// Returns whether this node has a sideline that should not be displayed inline.
 bool _hasNonInlineSideLine(ViewNode node, _PgnTreeViewParams params, {required bool isMainline}) {
-  final children = _filteredChildren(node, params.shouldShowComputerAnalysis);
+  final children = _filteredChildren(node, params);
   return isMainline && params.displayMode == PgnTreeDisplayMode.twoColumn
       ? children.length >= 2 ||
             (params.shouldShowComputerAnalysis &&
@@ -460,7 +473,7 @@ class _PgnTreeViewState() extends State<_PgnTreeView> {
             // Skip the first node which is the continuation of the mainline
             final filteredSidelineNodes = _filteredChildren(
               mainlineNodes.last,
-              widget.params.shouldShowComputerAnalysis,
+              widget.params,
             ).skip(1);
             return (
               mainLinePart: _MainLinePart(
@@ -513,6 +526,7 @@ class _PgnTreeViewState() extends State<_PgnTreeView> {
           oldWidget.params.shouldShowComputerAnalysis != widget.params.shouldShowComputerAnalysis ||
           oldWidget.params.shouldShowComments != widget.params.shouldShowComments ||
           oldWidget.params.shouldShowUserComments != widget.params.shouldShowUserComments ||
+          oldWidget.params.hideEngine != widget.params.hideEngine ||
           oldWidget.params.shouldShowAnnotations != widget.params.shouldShowAnnotations ||
           oldWidget.params.displayMode != widget.params.displayMode,
     );
@@ -737,15 +751,13 @@ class const _TwoColumnMainlinePart({
 
     final firstMoveIsBlack = nodes.first.position.turn == Side.black;
 
-    final filteredNodes = nodes.takeWhile(
-      (node) => _filteredChildren(node, params.shouldShowComputerAnalysis).isNotEmpty,
-    );
+    final filteredNodes = nodes.takeWhile((node) => _filteredChildren(node, params).isNotEmpty);
 
     var path = initialPath;
     final moves = [
       if (firstMoveIsBlack) threeDots,
       ...filteredNodes.mapIndexed((i, node) {
-        final mainlineNode = _filteredChildren(node, params.shouldShowComputerAnalysis).first;
+        final mainlineNode = _filteredChildren(node, params).first;
         final move = InlineMove(
           branch: mainlineNode,
           textStyle: textStyle,
@@ -765,7 +777,7 @@ class const _TwoColumnMainlinePart({
       if (firstMoveIsBlack == filteredNodes.length.isEven) threeDots,
     ];
 
-    final lastBranch = _filteredChildren(nodes.last, params.shouldShowComputerAnalysis).firstOrNull;
+    final lastBranch = _filteredChildren(nodes.last, params).firstOrNull;
 
     final initialFullmoves = nodes.first.position.fullmoves;
 
@@ -870,11 +882,9 @@ class const _InlineNotationMainlinePart({
       child: Text.rich(
         TextSpan(
           children: nodes
-              .takeWhile(
-                (node) => _filteredChildren(node, params.shouldShowComputerAnalysis).isNotEmpty,
-              )
+              .takeWhile((node) => _filteredChildren(node, params).isNotEmpty)
               .mapIndexed((i, node) {
-                final children = _filteredChildren(node, params.shouldShowComputerAnalysis);
+                final children = _filteredChildren(node, params);
                 final mainlineNode = children.first;
                 final moves = [
                   _moveWithComment(
@@ -1236,7 +1246,7 @@ class const InlineMove({
     final nag = params.shouldShowAnnotations ? branch.nags?.firstOrNull : null;
     final ply = branch.position.ply;
 
-    final eval = params.shouldShowComputerAnalysis && canShowEval
+    final eval = params.shouldShowComputerAnalysis && !params.hideEngine && canShowEval
         ? branch.eval ?? branch.serverEval
         : null;
 

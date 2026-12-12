@@ -11,6 +11,16 @@ PositionEval cp(int value, [List<String> pv = const []]) => (cp: value, mate: nu
 PositionEval mate(int value, [List<String> pv = const []]) => (cp: null, mate: value, pv: pv);
 
 void main() {
+  test('withoutBestMove takes the engine move out of a comment', () {
+    expect(withoutBestMove('Mistake. Bg3 was best.'), 'Mistake.');
+    expect(
+      withoutBestMove('Checkmate is now unavoidable. Qxf7+ was best.'),
+      'Checkmate is now unavoidable.',
+    );
+    expect(withoutBestMove('O-O was best.'), isNull);
+    expect(withoutBestMove('Blunder.'), 'Blunder.');
+  });
+
   group('adviseMove', () {
     test('judges by the winning chances lost, as lichess does', () {
       // Equal, then a piece down: a blunder.

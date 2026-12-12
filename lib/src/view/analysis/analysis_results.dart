@@ -1,6 +1,7 @@
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_report.dart';
 import 'package:lichess_mobile/src/model/game/player.dart';
+import 'package:lichess_mobile/src/model/local_analysis/local_analysis.dart';
 import 'package:lichess_mobile/src/styles/knightly_theme.dart';
 import 'package:lichess_mobile/src/widgets/list.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +17,10 @@ class const AnalysisResults({
 
   /// Goes to the move at this index of the main line.
   required final void Function(int index) onJumpToMove,
+
+  /// Whether to hide the evaluations and the engine's moves in the key moments: the user's own
+  /// game, until they have reviewed it. The judgements stay.
+  final bool hideEngine = false,
   super.key,
 }) extends StatelessWidget {
   @override
@@ -205,15 +210,21 @@ class const AnalysisResults({
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '${moment.category.label} · '
-                              '${evalText(moment.pawnsBefore, moment.mateBefore)} → '
-                              '${evalText(moment.pawnsAfter, moment.mateAfter)}',
+                              hideEngine
+                                  ? moment.category.label
+                                  : '${moment.category.label} · '
+                                        '${evalText(moment.pawnsBefore, moment.mateBefore)} → '
+                                        '${evalText(moment.pawnsAfter, moment.mateAfter)}',
                               style: TextStyle(
                                 fontWeight: FontWeight.w600,
                                 color: colorOf(moment.category),
                               ),
                             ),
-                            if (moment.comment != null) Text(moment.comment!, style: muted),
+                            if (hideEngine && moment.comment != null
+                                    ? withoutBestMove(moment.comment!)
+                                    : moment.comment
+                                case final comment?)
+                              Text(comment, style: muted),
                           ],
                         ),
                       ),

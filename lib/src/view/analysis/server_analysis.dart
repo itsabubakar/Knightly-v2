@@ -28,6 +28,10 @@ class const ServerAnalysisSummary({
   /// Goes to a move of the main line, by its index (the key moments).
   final void Function(int index)? onJumpToMove,
 
+  /// Whether to hide the evaluations and the engine's moves in the key moments (the user's own
+  /// game, until they have reviewed it).
+  final bool hideEngine = false,
+
   /// Whose analysis is shown (Knightly's or lichess's), and the choice between them when the game
   /// has both (null when it doesn't).
   final AnalysisSource? shownSource,
@@ -171,6 +175,7 @@ class const ServerAnalysisSummary({
                   whiteName: whiteUser?.name ?? pgnHeaders['White'] ?? 'White',
                   blackName: blackUser?.name ?? pgnHeaders['Black'] ?? 'Black',
                   onJumpToMove: onJumpToMove!,
+                  hideEngine: hideEngine,
                 )
               else
                 GameSummaryTable(

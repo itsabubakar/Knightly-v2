@@ -97,6 +97,19 @@ class const AnalysisSettingsScreen(final AnalysisOptions options) extends Consum
                     onChanged: (value) =>
                         ref.read(analysisPreferencesProvider.notifier).toggleShowEvaluationGauge(),
                   ),
+                  // Knightly: in the user's own games, the engine waits for the end of the review.
+                  SwitchSettingTile(
+                    key: const ValueKey('hide-engine-until-reviewed'),
+                    title: const Text("Hide the engine until I've reviewed"),
+                    subtitle: const Text(
+                      'In your games: no eval bar, engine lines or best move until the last move. '
+                      'Mistakes stay marked.',
+                    ),
+                    value: prefs.hideEngineUntilReviewed,
+                    onChanged: (_) => ref
+                        .read(analysisPreferencesProvider.notifier)
+                        .toggleHideEngineUntilReviewed(),
+                  ),
                   SwitchSettingTile(
                     title: Text(context.l10n.toggleGlyphAnnotations),
                     subtitle: const Text('?!, ?, ?? and ! next to moves'),

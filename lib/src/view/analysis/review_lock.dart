@@ -1,6 +1,9 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_controller.dart';
-import 'package:lichess_mobile/src/model/auth/auth_user.dart';
+import 'package:lichess_mobile/src/model/analysis/analysis_preferences.dart';
+import 'package:lichess_mobile/src/model/auth/auth_controller.dart';
 import 'package:lichess_mobile/src/model/common/id.dart';
+import 'package:lichess_mobile/src/model/review/review_progress.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The user's own finished game shown in [state], whose best move arrow stays locked until they
@@ -9,6 +12,21 @@ GameId? ownReviewedGameId(AnalysisState state, AuthUser? authUser) {
   final game = state.archivedGame;
   if (game == null || authUser == null || game.source.isImport) return null;
   return game.playerSideOf(authUser.user.id) != null ? game.id : null;
+}
+
+/// Whether the engine is hidden on [state]'s board: the user's own game, not reviewed to the last
+/// move yet, with "Hide the engine until I've reviewed" on (the default). It hides the eval bar,
+/// the engine lines, the evaluations and the engine's move in the computer's comments, but not
+/// the mistake glyphs: the user sees where they went wrong and looks for what to play.
+///
+/// Hidden while the progress is loading too.
+bool engineHiddenForReview(WidgetRef ref, AnalysisState state) {
+  if (!ref.watch(analysisPreferencesProvider.select((p) => p.hideEngineUntilReviewed))) {
+    return false;
+  }
+  final gameId = ownReviewedGameId(state, ref.watch(authControllerProvider));
+  if (gameId == null) return false;
+  return !(ref.watch(reviewProgressProvider(gameId)).value?.unlocked ?? false);
 }
 
 /// The last ply of the main line of [state]'s game.
@@ -65,7 +83,7 @@ Future<bool> showReviewLockDialog(
           children: [
             const Text(
               'Go through your game to the last move and decide what you would have played. The '
-              'best move arrow unlocks when you reach the end.',
+              'best move arrow and the engine unlock when you reach the end.',
             ),
             const SizedBox(height: 16.0),
             LinearProgressIndicator(
