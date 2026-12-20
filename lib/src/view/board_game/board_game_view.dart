@@ -363,11 +363,22 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
 
   BoardGameController get _controller => ref.read(boardGameControllerProvider(_id).notifier);
 
+  /// Runs [action], showing [failure] if it fails, with lichess's reason when it gives one.
   Future<void> _run(Future<void> Function() action, String failure) async {
     try {
       await action();
-    } catch (_) {
-      if (mounted) showSnackBar(context, failure, type: SnackBarType.error);
+    } catch (e) {
+      final reason = switch (e) {
+        ServerException(:final jsonError?) => jsonError['error'],
+        _ => null,
+      };
+      if (mounted) {
+        showSnackBar(
+          context,
+          reason is String && reason.isNotEmpty ? '$failure $reason.' : failure,
+          type: SnackBarType.error,
+        );
+      }
     }
   }
 
@@ -728,29 +739,39 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
         );
       } else if (game.canClaimVictoryAt case final claimAt?) {
         final waiting = now.isBefore(claimAt);
+        // Lichess only takes a claim on the opponent's turn: on the user's turn, a move first.
+        final myTurn = game.isMyTurn;
+        final canClaim = !waiting && !myTurn;
+        // Lichess never takes a draw claim in a game without a clock.
+        final drawClaimable = !game.isCorrespondence;
         dock = ActionDock(
           key: const ValueKey('dock-opponent-left'),
           title: 'Your opponent left the game',
           trailing: waiting ? '${claimAt.difference(now).inSeconds + 1} s' : null,
-          subtitle: waiting
+          subtitle: myTurn
+              ? 'Play your move, then you can claim victory.'
+              : waiting
               ? 'You can claim victory when the countdown ends.'
-              : 'Claim victory, or call it a draw.',
-          // In place but disabled until the countdown ends, so that nothing jumps.
+              : drawClaimable
+              ? 'Claim victory, or call it a draw.'
+              : 'You can claim victory.',
+          // In place but disabled until the user can claim, so that nothing jumps.
           buttons: [
             (
               label: 'Claim victory',
-              onPressed: waiting
-                  ? null
-                  : () => _run(_controller.claimVictory, 'Could not claim victory.'),
+              onPressed: canClaim
+                  ? () => _run(_controller.claimVictory, 'Could not claim victory.')
+                  : null,
               key: null,
             ),
-            (
-              label: 'Call it a draw',
-              onPressed: waiting
-                  ? null
-                  : () => _run(_controller.claimDraw, 'Could not claim a draw.'),
-              key: null,
-            ),
+            if (drawClaimable)
+              (
+                label: 'Call it a draw',
+                onPressed: canClaim
+                    ? () => _run(_controller.claimDraw, 'Could not claim a draw.')
+                    : null,
+                key: null,
+              ),
           ],
         );
       } else if (moveToConfirm != null && viewPly == null) {

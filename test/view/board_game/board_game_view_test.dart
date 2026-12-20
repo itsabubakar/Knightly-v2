@@ -747,12 +747,41 @@ void main() {
   });
 
   testWidgets('the opponent left: claim victory, or a draw', (tester) async {
-    await openGame(tester);
+    // The opponent's turn.
+    await openGame(tester, moves: 'e2e4 e7e5 g1f3');
     api.gameLines.add({'type': 'opponentGone', 'gone': true, 'claimWinInSeconds': 0});
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('Call it a draw'));
     await tester.pump(const Duration(milliseconds: 100));
     expect(api.posts.map((p) => p.$1), contains('/api/board/game/abcdefgh/claim-draw'));
+    await closeGame(tester);
+  });
+
+  testWidgets("the opponent left on the user's turn: a move first, then the claim", (tester) async {
+    await openGame(tester);
+    api.gameLines.add({'type': 'opponentGone', 'gone': true, 'claimWinInSeconds': 0});
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Play your move, then you can claim victory.'), findsOneWidget);
+    await tester.tap(find.text('Call it a draw'), warnIfMissed: false);
+    await tester.tap(find.text('Claim victory'), warnIfMissed: false);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(api.posts, isEmpty);
+
+    // The user's move, as lichess confirms it: the opponent's turn now.
+    api.gameLines.add(gameStateJson(moves: 'e2e4 e7e5 g1f3'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Claim victory'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(api.posts.map((p) => p.$1), contains('/api/board/game/abcdefgh/claim-victory'));
+    await closeGame(tester);
+  });
+
+  testWidgets('the opponent left a game without a clock: no draw claim', (tester) async {
+    await openGame(tester, gameFull: gameFullJson(moves: 'e2e4 e7e5 g1f3', daysPerTurn: 3));
+    api.gameLines.add({'type': 'opponentGone', 'gone': true, 'claimWinInSeconds': 0});
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Claim victory'), findsOneWidget);
+    expect(find.text('Call it a draw'), findsNothing);
     await closeGame(tester);
   });
 

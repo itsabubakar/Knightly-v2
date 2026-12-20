@@ -1258,7 +1258,7 @@ class const WeeklyReviewEntry({super.key}) extends ConsumerWidget {
               ].join(' · '),
             ),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(WeeklyReviewScreen.buildRoute()),
+            onTap: () => Navigator.of(context).pushHidingTabBar(WeeklyReviewScreen.buildRoute()),
           ),
           if (past.isNotEmpty)
             ListTile(
@@ -1430,7 +1430,8 @@ class _WeeklyReviewNoticeState() extends ConsumerState<WeeklyReviewNotice> {
               ),
             ),
             TextButton(
-              onPressed: () => Navigator.of(context).push(WeeklyReviewScreen.buildRoute()),
+              onPressed: () =>
+                  Navigator.of(context).pushHidingTabBar(WeeklyReviewScreen.buildRoute()),
               child: const Text('Start'),
             ),
             IconButton(

@@ -426,7 +426,10 @@ class _GameLayoutState() extends ConsumerState<GameLayout> {
           ),
         );
 
-        Widget bottomTable({required double boardSize}) => RotatedBox(
+        // [bounded]: the table has a height of its own to fit in (portrait, between the board and the
+        // bars), which it gets as its constraints, so a long one can scroll instead of overflowing
+        // under the bars.
+        Widget bottomTable({required double boardSize, bool bounded = false}) => RotatedBox(
           quarterTurns: widget.bottomTableUpsideDown ? 2 : 0,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -434,7 +437,7 @@ class _GameLayoutState() extends ConsumerState<GameLayout> {
                 ? VerticalDirection.up
                 : VerticalDirection.down,
             children: [
-              widget.bottomTable,
+              if (bounded) Flexible(child: widget.bottomTable) else widget.bottomTable,
               if (pockets != null)
                 PocketsMenu(
                   side: widget.orientation,
@@ -576,7 +579,7 @@ class _GameLayoutState() extends ConsumerState<GameLayout> {
                   padding: EdgeInsets.symmetric(
                     horizontal: isTablet ? kTabletBoardTableSidePadding : 12.0,
                   ),
-                  child: bottomTable(boardSize: effectiveBoardSize),
+                  child: bottomTable(boardSize: effectiveBoardSize, bounded: true),
                 ),
               ),
               // The dock's space is kept whether it's shown or not: the board never moves when a
