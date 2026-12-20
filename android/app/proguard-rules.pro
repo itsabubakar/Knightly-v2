@@ -6,6 +6,13 @@
 # ONNX Runtime (from flutter_onnxruntime)
 -keep class ai.onnxruntime.** { *; }
 
+# ML Kit text recognition (from google_mlkit_text_recognition): only the Latin script is bundled;
+# the plugin refers to the other scripts' optional libraries, left out.
+-dontwarn com.google.mlkit.vision.text.chinese.**
+-dontwarn com.google.mlkit.vision.text.devanagari.**
+-dontwarn com.google.mlkit.vision.text.japanese.**
+-dontwarn com.google.mlkit.vision.text.korean.**
+
 ##---------------Begin: proguard configuration for Gson  ----------
 # Gson uses generic type information stored in a class file when working with fields. Proguard
 # removes such information by default, so configure it to keep all of it.

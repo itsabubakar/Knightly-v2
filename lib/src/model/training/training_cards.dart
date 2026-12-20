@@ -17,6 +17,10 @@ enum TrainingKind() {
 
   /// A mistake from one of the user's games: the user finds the move they missed.
   mistake,
+
+  /// A position from one of the user's books: the user finds the book's move (or the engine's, when
+  /// the book doesn't go on).
+  book,
 }
 
 /// How many cards never reviewed are shown each day, so that a big new repertoire comes in a little
@@ -35,7 +39,7 @@ typedef TrainingCard = ({
   String id,
   TrainingKind kind,
 
-  /// The repertoire (its id) or the game the card comes from.
+  /// The repertoire (its id), the game or the book the card comes from.
   String sourceId,
 
   /// The position to play from.
@@ -318,7 +322,14 @@ Future<({int total, int due, int fresh})> countTrainingCards(
 }
 
 /// What there is to train today, for the Home card: cards due and new, by kind.
-typedef TrainingSummary = ({int openings, int mistakes, int openingCards, int mistakeCards});
+typedef TrainingSummary = ({
+  int openings,
+  int mistakes,
+  int books,
+  int openingCards,
+  int mistakeCards,
+  int bookCards,
+});
 
 final trainingSummaryProvider = FutureProvider.autoDispose<TrainingSummary?>((Ref ref) async {
   final authUser = ref.watch(authControllerProvider);
@@ -335,13 +346,15 @@ final trainingSummaryProvider = FutureProvider.autoDispose<TrainingSummary?>((Re
   return (
     openings: cards.where((card) => card.kind == TrainingKind.opening).length,
     mistakes: cards.where((card) => card.kind == TrainingKind.mistake).length,
+    books: cards.where((card) => card.kind == TrainingKind.book).length,
     openingCards: totalOf(TrainingKind.opening),
     mistakeCards: totalOf(TrainingKind.mistake),
+    bookCards: totalOf(TrainingKind.book),
   );
 }, name: 'TrainingSummaryProvider');
 
 /// Records the review of [card] at [now], [correct] or not, and gives its XP the first time it is
-/// answered right in a day (Openings for an opening card, Tactics for a mistake). Returns the new
+/// answered right in a day (Openings for an opening card, Tactics for the others). Returns the new
 /// schedule.
 final trainingReviewsProvider = Provider<TrainingReviews>(
   TrainingReviews.new,
@@ -440,3 +453,115 @@ final mistakeGamesProvider = FutureProvider.autoDispose<IList<MistakeGame>>((Ref
       ),
   ].toIList();
 }, name: 'MistakeGamesProvider');
+
+/// The books the user's book puzzles come from, the latest first: the book's title, the number of
+/// puzzles and how many are due.
+typedef BookPuzzleSource = ({String bookId, String title, int puzzles, int due});
+
+final bookPuzzleSourcesProvider = FutureProvider.autoDispose<IList<BookPuzzleSource>>((
+  Ref ref,
+) async {
+  final authUser = ref.watch(authControllerProvider);
+  if (authUser == null) return const IListConst([]);
+  final db = await ref.watch(knightlyDatabaseProvider.future);
+  final now = DateTime.now().millisecondsSinceEpoch;
+  final rows = await db.rawQuery(
+    '''
+    SELECT sourceId, MIN(title) AS title, COUNT(*) AS puzzles,
+      SUM(CASE WHEN firstReviewedAt IS NULL OR dueAt <= ? THEN 1 ELSE 0 END) AS due,
+      MAX(createdAt) AS createdAt
+    FROM training_card WHERE userId = ? AND kind = ?
+    GROUP BY sourceId ORDER BY createdAt DESC
+    ''',
+    [now, authUser.user.id.value, TrainingKind.book.name],
+  );
+  return [
+    for (final row in rows)
+      (
+        bookId: row['sourceId']! as String,
+        // "Book title · p. 12": the book's part.
+        title: (row['title']! as String).split(kBookPuzzleTitleSeparator).first,
+        puzzles: (row['puzzles']! as num).toInt(),
+        due: (row['due']! as num?)?.toInt() ?? 0,
+      ),
+  ].toIList();
+}, name: 'BookPuzzleSourcesProvider');
+
+/// Between a book puzzle's book title and where in the book it is: "Book title · p. 12".
+const kBookPuzzleTitleSeparator = ' · ';
+
+final bookPuzzlesProvider = Provider<BookPuzzles>(
+  (Ref ref) => BookPuzzles(ref),
+  name: 'BookPuzzlesProvider',
+);
+
+/// Makes puzzles of the positions of the user's books.
+class BookPuzzles(final Ref ref) {
+  /// Saves a puzzle of [position] from the book [bookId]: [answer] is the move to find; [path] the
+  /// moves (UCI) to it from the start position, when the book gives them. [title] is the book's
+  /// title and [where] where the position is in it ("p. 12", "17. Nxd5"). The same position of the
+  /// same book is the same puzzle. Returns false when no one is signed in (cards are the user's).
+  Future<bool> save({
+    required String bookId,
+    required Position position,
+    required Move answer,
+    required String title,
+    required String where,
+    Iterable<String> path = const [],
+  }) async {
+    final authUser = ref.read(authControllerProvider);
+    if (authUser == null) return false;
+    final db = await ref.read(knightlyDatabaseProvider.future);
+    final fen = position.fen;
+    await saveTrainingCard(
+      db,
+      userId: authUser.user.id,
+      id: bookPuzzleId(bookId, fen),
+      kind: TrainingKind.book,
+      sourceId: bookId,
+      fen: fen,
+      answer: answer.uci,
+      path: path,
+      orientation: position.turn,
+      title: '${title.trim()}$kBookPuzzleTitleSeparator$where',
+    );
+    _changed(bookId);
+    return true;
+  }
+
+  /// Deletes the puzzle of [position] from the book [bookId], if there is one.
+  Future<void> delete({required String bookId, required Position position}) async {
+    final authUser = ref.read(authControllerProvider);
+    if (authUser == null) return;
+    final db = await ref.read(knightlyDatabaseProvider.future);
+    await deleteTrainingCards(db, authUser.user.id, [bookPuzzleId(bookId, position.fen)]);
+    _changed(bookId);
+  }
+
+  void _changed(String bookId) {
+    ref.invalidate(trainingSummaryProvider);
+    ref.invalidate(bookPuzzleSourcesProvider);
+    ref.invalidate(bookPuzzleIdsProvider(bookId));
+  }
+}
+
+/// The id of the puzzle of the position [fen] of the book [bookId]: its pieces and side to play.
+String bookPuzzleId(String bookId, String fen) =>
+    'book:$bookId:${fen.split(' ').take(2).join(' ')}';
+
+/// The puzzles made from the book [bookId]: their ids (see [bookPuzzleId]).
+final bookPuzzleIdsProvider = FutureProvider.autoDispose.family<ISet<String>, String>((
+  Ref ref,
+  String bookId,
+) async {
+  final authUser = ref.watch(authControllerProvider);
+  if (authUser == null) return const ISetConst({});
+  final db = await ref.watch(knightlyDatabaseProvider.future);
+  final rows = await db.query(
+    'training_card',
+    columns: ['id'],
+    where: 'userId = ? AND kind = ? AND sourceId = ?',
+    whereArgs: [authUser.user.id.value, TrainingKind.book.name, bookId],
+  );
+  return {for (final row in rows) row['id']! as String}.lock;
+}, name: 'BookPuzzleIdsProvider');

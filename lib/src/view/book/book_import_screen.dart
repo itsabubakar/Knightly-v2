@@ -36,8 +36,14 @@ _Book _readBook(Uint8List bytes) {
 /// The import of a DRM-free EPUB book as a lichess study: pick the book, Knightly reads the chess
 /// out of it, the user checks the games and fixes what it couldn't read, then it uploads a chapter
 /// per game.
-class const BookImportScreen({super.key}) extends ConsumerStatefulWidget {
-  static Route<dynamic> buildRoute() => buildScreenRoute(screen: const BookImportScreen());
+class const BookImportScreen({
+  /// A book already chosen (from the library): its file's name and bytes. The user picks one when
+  /// null.
+  final ({String name, Uint8List bytes})? book,
+  super.key,
+}) extends ConsumerStatefulWidget {
+  static Route<dynamic> buildRoute({({String name, Uint8List bytes})? book}) =>
+      buildScreenRoute(screen: BookImportScreen(book: book));
 
   @override
   ConsumerState<BookImportScreen> createState() => _BookImportScreenState();
@@ -66,6 +72,12 @@ class _BookImportScreenState() extends ConsumerState<BookImportScreen> {
   StudyVisibility _visibility = StudyVisibility.private;
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.book case final book?) unawaited(_read(book.name, book.bytes));
+  }
+
+  @override
   void dispose() {
     _name.dispose();
     super.dispose();
@@ -77,6 +89,10 @@ class _BookImportScreenState() extends ConsumerState<BookImportScreen> {
     final bytes = Uint8List.fromList(
       await file.readAsByteStream().fold<List<int>>([], (all, chunk) => all..addAll(chunk)),
     );
+    await _read(file.name, bytes);
+  }
+
+  Future<void> _read(String fileName, Uint8List bytes) async {
     setState(() {
       _reading = true;
       _error = null;
@@ -88,7 +104,7 @@ class _BookImportScreenState() extends ConsumerState<BookImportScreen> {
         _book = book;
         _games = book.games.toList();
         _leftOut = {};
-        _name.text = book.title.isEmpty ? (file.name.replaceAll('.epub', '')) : book.title;
+        _name.text = book.title.isEmpty ? (fileName.replaceAll('.epub', '')) : book.title;
         _filter = book.games.any((g) => g.problem != null) ? _Filter.needLook : _Filter.all;
       });
     } on EpubException catch (e) {

@@ -17,9 +17,16 @@ String formatSessionTime(Duration time) {
 /// The time spent on a screen (the analysis board, a study), counting from when it opens: a small
 /// clock under the board. Nothing to start or stop: it stops when the screen closes, and the time
 /// is saved as a study session of [category] (a minute or more, see [kMinStudySession]), with its
-/// XP. It doesn't count while the app is in the background.
-class const SessionClock({required final Discipline category, final StudyRef? study, super.key})
-    extends ConsumerStatefulWidget {
+/// XP. It doesn't count while the app is in the background, nor beyond [limit] when there is one.
+class const SessionClock({
+  required final Discipline category,
+  final StudyRef? study,
+
+  /// The most the session counts: a screen that can stay open untouched (a book, with the screen
+  /// kept on) doesn't count all night.
+  final Duration? limit,
+  super.key,
+}) extends ConsumerStatefulWidget {
   @override
   ConsumerState<SessionClock> createState() => _SessionClockState();
 }
@@ -39,8 +46,11 @@ class _SessionClockState() extends ConsumerState<SessionClock> {
   /// Kept from the start: the session is saved once the widget is gone.
   late final StudySessions _sessions;
 
-  Duration get _elapsed =>
-      _counted + (_since != null ? clock.now().difference(_since!) : Duration.zero);
+  Duration get _elapsed {
+    final elapsed = _counted + (_since != null ? clock.now().difference(_since!) : Duration.zero);
+    final limit = widget.limit;
+    return limit != null && elapsed > limit ? limit : elapsed;
+  }
 
   @override
   void initState() {

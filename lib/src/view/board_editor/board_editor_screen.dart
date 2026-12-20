@@ -39,10 +39,22 @@ import 'package:lichess_mobile/src/widgets/variant_app_bar_title.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
-class const BoardEditorScreen({super.key, final BoardEditorControllerParams? params})
-    extends ConsumerWidget {
+class const BoardEditorScreen({
+  super.key,
+  final BoardEditorControllerParams? params,
+
+  /// Whether the screen is opened to fix a position: Use this position then closes it, giving the
+  /// position's FEN.
+  final bool pick = false,
+}) extends ConsumerWidget {
   static Route<dynamic> buildRoute(BoardEditorControllerParams? params) {
     return buildScreenRoute(screen: BoardEditorScreen(params: params));
+  }
+
+  /// The editor opened to fix a position: the route gives the position's FEN, or null when closed
+  /// without using it.
+  static Route<String?> buildPickRoute(BoardEditorControllerParams params) {
+    return buildScreenRoute<String?>(screen: BoardEditorScreen(params: params, pick: true));
   }
 
   @override
@@ -68,6 +80,13 @@ class const BoardEditorScreen({super.key, final BoardEditorControllerParams? par
                   ref.read(boardEditorControllerProvider(params).notifier).loadFen(placement),
             ),
           ),
+          if (pick)
+            SemanticIconButton(
+              key: const ValueKey('board-editor-use'),
+              semanticsLabel: 'Use this position',
+              icon: const Icon(Icons.check),
+              onPressed: () => Navigator.of(context).pop(boardEditorState.fen),
+            ),
           SemanticIconButton(
             semanticsLabel: context.l10n.mobileSharePositionAsFEN,
             onPressed: () => launchShareDialog(context, ShareParams(text: boardEditorState.fen)),

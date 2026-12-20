@@ -135,4 +135,57 @@ void main() {
     // "Kh1" read from "K hl".
     expect(normalizeChessText('8 K hl'), '8 K h1');
   });
+
+  group('the text for the reader', () {
+    test('each move written in the text, replayed to its position', () {
+      final text = annotateBookText(_book);
+      // The game's main line, across its paragraphs, in letters (the reader shows figurines).
+      final mainLine = text.spans[3].where((s) => s.move != null).map((s) => s.text);
+      expect(mainLine, ['e4', 'e5', 'Nf3', 'd6', 'd4', 'Bg4']);
+      final g4 = text.spans[3].last.move!;
+      expect(text.moves[g4].line, ['e4', 'e5', 'Nf3', 'd6', 'd4', 'Bg4']);
+      expect(text.moves[g4].block, 3);
+      // 4 dxe5 continues the game.
+      final dxe5 = text.spans[5].firstWhere((s) => s.move != null).move!;
+      expect(text.moves[dxe5].line.last, 'dxe5');
+      expect(text.moves[dxe5].line, hasLength(7));
+      expect(text.spans[2].single, (text: 'A famous game, played at the opera.', move: null));
+    });
+
+    test('a line in the prose: played from the game at its move number', () {
+      final text = annotateBookText(_book);
+      final moves = text.spans[4].where((s) => s.move != null).toList();
+      expect(moves.map((s) => s.text), ['3...exd4', 'Qxd4']);
+      expect(text.moves[moves.last.move!].line, ['e4', 'e5', 'Nf3', 'd6', 'd4', 'exd4', 'Qxd4']);
+      // The prose around it, kept.
+      expect(
+        text.spans[4].map((s) => s.text).join(),
+        'Black pins the knight. After 3...exd4 4 Qxd4 White is better.',
+      );
+    });
+
+    test('a line of a line, and a new game from move 1', () {
+      final text = annotateBookText(const [
+        (text: '1 e4 e5 2 Nf3 Nc6 3 Bb5 a6', heading: false),
+        (text: 'Instead 3...Nf6 4 O-O is the Berlin.', heading: false),
+        (text: 'Then 4...Nxe4 is the main line.', heading: false),
+        (text: '1 d4 d5 2 c4', heading: false),
+      ]);
+      final nxe4 = text.spans[2].firstWhere((s) => s.move != null).move!;
+      expect(text.moves[nxe4].line, ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'Nf6', 'O-O', 'Nxe4']);
+      final c4 = text.spans[3].last.move!;
+      expect(text.moves[c4].line, ['d4', 'd5', 'c4']);
+    });
+
+    test('a diagram shows the position after the last move just before it', () {
+      final text = annotateBookText(const [
+        (text: '1 e4 e5 2 Nf3 Nc6', heading: false),
+        (text: '', heading: false),
+        (text: 'A long way on.', heading: false),
+      ]);
+      expect(text.moves[diagramMove(text, 1)!].line, ['e4', 'e5', 'Nf3', 'Nc6']);
+      expect(diagramMove(text, 0), isNull);
+      expect(diagramMove(text, 9, within: 4), isNull);
+    });
+  });
 }

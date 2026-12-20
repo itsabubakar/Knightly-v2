@@ -20,6 +20,10 @@ final _logger = Logger('KnightlyBackup');
 /// The prefix of the shared preferences keys holding Knightly's own data, which are backed up.
 const kKnightlyPrefsPrefix = 'knightly.';
 
+/// The tables a backup leaves out: the books read in Knightly, whose files a backup doesn't hold.
+// The books' files aren't backed up, so neither is what belongs to them.
+const _kNotBackedUp = {'book', 'book_bookmark', 'book_diagram', 'book_scanned_page', 'book_note'};
+
 /// The `format` of a Knightly backup, to recognize its files.
 const kKnightlyBackupFormat = 'knightly-backup';
 
@@ -213,7 +217,11 @@ class KnightlyBackup(final Ref _ref) {
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' "
       "AND name != 'android_metadata'",
     );
-    return [for (final row in rows) row['name']! as String];
+    return [
+      for (final row in rows)
+        // The books are files on the phone, not backed up: their rows stay with them.
+        if (!_kNotBackedUp.contains(row['name'])) row['name']! as String,
+    ];
   }
 
   Future<void> _setPref(String key, Map<String, dynamic> encoded) async {

@@ -8,6 +8,7 @@ import 'package:lichess_mobile/src/styles/styles.dart';
 import 'package:lichess_mobile/src/tab_navigation.dart';
 import 'package:lichess_mobile/src/utils/l10n_context.dart';
 import 'package:lichess_mobile/src/view/analysis/analysis_screen.dart';
+import 'package:lichess_mobile/src/view/book/books_screen.dart';
 import 'package:lichess_mobile/src/view/coordinate_training/coordinate_training_screen.dart';
 import 'package:lichess_mobile/src/view/learn/learn_screen.dart';
 import 'package:lichess_mobile/src/view/practice/practice_screen.dart';
@@ -17,8 +18,8 @@ import 'package:lichess_mobile/src/view/study_tracker/study_tracker_screen.dart'
 import 'package:lichess_mobile/src/widgets/list.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The learning section of the Train tab: studies, the analysis board, the study timer, practice,
-/// coordinates and chess basics.
+/// The learning section of the Train tab: studies, books, the analysis board, the study timer,
+/// practice, coordinates and chess basics.
 ///
 /// Study opens the study last opened, where it was left; All studies opens the list.
 class const LearnMenu({super.key}) extends ConsumerWidget {
@@ -57,6 +58,14 @@ class const LearnMenu({super.key}) extends ConsumerWidget {
               title: const Text('All studies', style: Styles.callout),
               onTap: openList,
             ),
+          ListTile(
+            key: const ValueKey('learn-books'),
+            leading: const Icon(Icons.menu_book_outlined),
+            trailing: chevron,
+            title: const Text('Books', style: Styles.callout),
+            subtitle: const Text('Read EPUB chess books, see their moves on a board'),
+            onTap: () => Navigator.of(context).push(BooksScreen.buildRoute()),
+          ),
           // A shortcut: its main home is the Profile tab's tools. Its time counts as analysis.
           ListTile(
             key: const ValueKey('learn-analysis-board'),

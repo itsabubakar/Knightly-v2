@@ -24,11 +24,15 @@ class MainActivity: FlutterActivity() {
   // PGN the app was cold-started with, served once via the `getInitialPgn` method
   // call. Also holds a PGN shared while running if Flutter isn't listening yet.
   private var initialPgn: String? = null
+  // Likewise for a picture, PDF or EPUB shared or opened (Knightly): a copy of the file in the
+  // app's cache, served via `getInitialFile` as {kind, path, name}.
+  private var initialFile: Map<String, String>? = null
   private var shareEventSink: EventChannel.EventSink? = null
 
   override fun onCreate(savedInstanceState: Bundle?) {
     installSplashScreen()
-    initialPgn = readPgnFromIntent(intent)
+    initialFile = readFileFromIntent(intent)
+    if (initialFile == null) initialPgn = readPgnFromIntent(intent)
     super.onCreate(savedInstanceState)
   }
 
@@ -40,10 +44,67 @@ class MainActivity: FlutterActivity() {
   override fun onNewIntent(intent: Intent) {
     setIntent(intent)
     super.onNewIntent(intent)
+    val file = readFileFromIntent(intent)
+    if (file != null) {
+      val sink = shareEventSink
+      if (sink != null) sink.success(file) else initialFile = file
+      return
+    }
     readPgnFromIntent(intent)?.let { pgn ->
       val sink = shareEventSink
       if (sink != null) sink.success(pgn) else initialPgn = pgn
     }
+  }
+
+  private fun uriOf(intent: Intent?): Uri? = when (intent?.action) {
+    Intent.ACTION_VIEW -> intent.data
+    Intent.ACTION_SEND -> {
+      @Suppress("DEPRECATION")
+      intent.getParcelableExtra(Intent.EXTRA_STREAM)
+    }
+    else -> null
+  }
+
+  // A shared or opened picture, PDF or EPUB (Knightly), copied into the app's cache, as
+  // {kind: image|pdf|epub, path, name}. Null for anything else (a PGN).
+  private fun readFileFromIntent(intent: Intent?): Map<String, String>? {
+    val uri = uriOf(intent) ?: return null
+    // Deep links and the sign-in redirect are not files.
+    if (uri.scheme != "content" && uri.scheme != "file") return null
+    val type = (intent?.type ?: contentResolver.getType(uri) ?: "").lowercase()
+    val name = displayNameOf(uri) ?: uri.lastPathSegment ?: "shared"
+    val lowerName = name.lowercase()
+    val kind = when {
+      type.startsWith("image/") -> "image"
+      type == "application/pdf" || lowerName.endsWith(".pdf") -> "pdf"
+      type == "application/epub+zip" || lowerName.endsWith(".epub") -> "epub"
+      else -> return null
+    }
+    return try {
+      val dir = java.io.File(cacheDir, "shared").apply { mkdirs() }
+      // Only the latest shared file is kept.
+      dir.listFiles()?.forEach { it.delete() }
+      val extension = when (kind) {
+        "pdf" -> "pdf"
+        "epub" -> "epub"
+        else -> "img"
+      }
+      val file = java.io.File(dir, "${System.currentTimeMillis()}.$extension")
+      contentResolver.openInputStream(uri)?.use { input ->
+        file.outputStream().use { output -> input.copyTo(output) }
+      } ?: return null
+      mapOf("kind" to kind, "path" to file.absolutePath, "name" to name)
+    } catch (e: Exception) {
+      Log.w("ShareFile", "Failed to read shared file", e)
+      null
+    }
+  }
+
+  private fun displayNameOf(uri: Uri): String? = try {
+    contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+      ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+  } catch (e: Exception) {
+    null
   }
 
   // Reads the text of a shared/opened PGN file. The manifest only routes the
@@ -116,6 +177,9 @@ class MainActivity: FlutterActivity() {
       if (call.method == "getInitialPgn") {
         result.success(initialPgn)
         initialPgn = null
+      } else if (call.method == "getInitialFile") {
+        result.success(initialFile)
+        initialFile = null
       } else {
         result.notImplemented()
       }

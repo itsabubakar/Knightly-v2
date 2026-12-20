@@ -48,7 +48,9 @@ class _TrainingHomeCardState() extends ConsumerState<TrainingHomeCard> {
   Widget build(BuildContext context) {
     final summary = ref.watch(trainingSummaryProvider).value;
     if (summary == null) return const SizedBox.shrink();
-    final due = summary.mistakes;
+    // The mistakes first; the book puzzles once they are done.
+    final due = summary.mistakes + summary.books;
+    final kind = summary.mistakes > 0 ? TrainingKind.mistake : TrainingKind.book;
     return Card(
       child: ListTile(
         leading: const Icon(Icons.extension_outlined),
@@ -56,7 +58,7 @@ class _TrainingHomeCardState() extends ConsumerState<TrainingHomeCard> {
         subtitle: Text(
           due > 0
               ? '$due to review'
-              : summary.mistakeCards == 0
+              : summary.mistakeCards + summary.bookCards == 0
               ? 'Your mistakes in your games become puzzles'
               : 'Nothing to review right now',
         ),
@@ -64,8 +66,8 @@ class _TrainingHomeCardState() extends ConsumerState<TrainingHomeCard> {
             ? FilledButton(
                 onPressed: () => _open(
                   TrainingSessionScreen.buildRoute(
-                    kind: TrainingKind.mistake,
-                    title: 'Your mistakes',
+                    kind: kind,
+                    title: kind == TrainingKind.mistake ? 'Your mistakes' : 'From your books',
                   ),
                   board: true,
                 ),

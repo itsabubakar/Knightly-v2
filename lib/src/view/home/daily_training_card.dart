@@ -8,6 +8,7 @@ import 'package:lichess_mobile/src/model/puzzle/puzzle_providers.dart';
 import 'package:lichess_mobile/src/model/puzzle/puzzle_theme.dart';
 import 'package:lichess_mobile/src/model/review/game_tags.dart';
 import 'package:lichess_mobile/src/model/review/weekly_review.dart';
+import 'package:lichess_mobile/src/model/study/study_controller.dart';
 import 'package:lichess_mobile/src/network/connectivity.dart';
 import 'package:lichess_mobile/src/styles/knightly_theme.dart';
 import 'package:lichess_mobile/src/tab_navigation.dart';
@@ -16,6 +17,7 @@ import 'package:lichess_mobile/src/view/puzzle/puzzle_screen.dart';
 import 'package:lichess_mobile/src/view/review/pattern_screen.dart';
 import 'package:lichess_mobile/src/view/settings/training_goals_screen.dart';
 import 'package:lichess_mobile/src/view/study/study_list_screen.dart';
+import 'package:lichess_mobile/src/view/study/study_screen.dart';
 import 'package:lichess_mobile/src/view/training/training_session_screen.dart';
 import 'package:lichess_mobile/src/view/user/game_history_screen.dart';
 import 'package:lichess_mobile/src/widgets/feedback.dart';
@@ -54,7 +56,15 @@ class const DailyTrainingCard({super.key}) extends ConsumerWidget {
         await Navigator.of(context).push(GameHistoryScreen.buildRoute(isOnline: isOnline));
         await ref.read(progressionProvider.notifier).refresh();
       case DailyTask.study:
-        await Navigator.of(context).push(StudyListScreen.buildRoute());
+        // As the Learn menu's Study: back to the study last opened, else the list to pick one.
+        final lastStudy = ref.read(lastStudyProvider);
+        await _open(
+          context,
+          ref,
+          lastStudy == null
+              ? StudyListScreen.buildRoute()
+              : StudyScreen.buildRoute((id: lastStudy.id, initialChapter: null)),
+        );
     }
   }
 

@@ -103,8 +103,9 @@ String _clean(String token) => token
     .replaceAll(RegExp(r'[!?±∓⩲⩱∞=+−]*$'), '');
 
 /// A sequence of moves found in a paragraph: where it starts (the number of moves before it) and
-/// its moves as written, and how many of the paragraph's words it took.
-typedef _Sequence = ({int startPly, List<String> sans, int words});
+/// its moves as written, how many of the paragraph's words it took, and the word each move is (its
+/// index among the paragraph's words).
+typedef _Sequence = ({int startPly, List<String> sans, int words, List<int> moveWords});
 
 /// The move sequences of [text], and how many of its words are part of one.
 ({List<_Sequence> sequences, int words}) _sequencesOf(String text) {
@@ -116,6 +117,7 @@ typedef _Sequence = ({int startPly, List<String> sans, int words});
     int? number;
     var black = false;
     String? firstMove;
+    var firstWord = i;
     var used = 0;
     final clean = _clean(tokens[i]);
     if (_numberWithMove.firstMatch(clean) case final m? when _san.hasMatch(_strip(m.group(3)!))) {
@@ -136,6 +138,7 @@ typedef _Sequence = ({int startPly, List<String> sans, int words});
         number = int.parse(m.group(1)!);
         black = black || m.group(2) == '...';
         firstMove = _strip(next);
+        firstWord = i + 1 + skip;
         used = 2 + skip;
       }
     }
@@ -145,6 +148,7 @@ typedef _Sequence = ({int startPly, List<String> sans, int words});
     }
     final startPly = (number - 1) * 2 + (black ? 1 : 0);
     final sans = [firstMove];
+    final moveWords = [firstWord];
     var words = used;
     var j = i + used;
     var ply = startPly + 1;
@@ -153,12 +157,14 @@ typedef _Sequence = ({int startPly, List<String> sans, int words});
       final expectedNumber = ply ~/ 2 + 1;
       if (_san.hasMatch(_strip(t)) && !_number.hasMatch(t)) {
         sans.add(_strip(t));
+        moveWords.add(j);
         ply++;
         j++;
         words++;
       } else if (_numberWithMove.firstMatch(t) case final m?
           when int.parse(m.group(1)!) == expectedNumber && _san.hasMatch(_strip(m.group(3)!))) {
         sans.add(_strip(m.group(3)!));
+        moveWords.add(j);
         ply++;
         j++;
         words++;
@@ -170,7 +176,7 @@ typedef _Sequence = ({int startPly, List<String> sans, int words});
         break;
       }
     }
-    sequences.add((startPly: startPly, sans: sans, words: words));
+    sequences.add((startPly: startPly, sans: sans, words: words, moveWords: moveWords));
     i = j;
   }
   return (sequences: sequences, words: tokens.length);
@@ -267,9 +273,14 @@ List<String> _candidates(Position position, String written) {
 /// from an earlier position of the game is a side-line ([sideLines]); the prose is the comments.
 /// A game starts at a main line beginning at move 1; the heading before it names it. A move that
 /// gives no legal move (or several) stops the game there: [BookGame.problem] says why.
-IList<BookGame> findBookGames(Iterable<BookBlock> blocks, {bool sideLines = true}) {
-  // A book drawing its pieces as pictures: first learn which piece each picture is, from the moves
-  // where only one kind of piece can go, then read it with the pieces named.
+IList<BookGame> findBookGames(Iterable<BookBlock> blocks, {bool sideLines = true}) =>
+    _findGames(_withPiecePicturesNamed(blocks), sideLines: sideLines);
+
+/// [blocks] with their chess normalized ([normalizeChessText]), and the piece pictures named.
+///
+/// A book drawing its pieces as pictures: first learn which piece each picture is, from the moves
+/// where only one kind of piece can go, then read it with the pieces named.
+List<BookBlock> _withPiecePicturesNamed(Iterable<BookBlock> blocks) {
   var read = [for (final b in blocks) (text: normalizeChessText(b.text), heading: b.heading)];
   final text = read.map((b) => b.text).join(' ');
   final letters = [
@@ -295,7 +306,7 @@ IList<BookGame> findBookGames(Iterable<BookBlock> blocks, {bool sideLines = true
         ),
     ];
   }
-  return _findGames(read, sideLines: sideLines);
+  return read;
 }
 
 /// The piece each picture is, from the [votes] of the moves only one kind of piece could make: the
@@ -482,6 +493,7 @@ class _GameBuilder({
         startPly: moves.length,
         sans: sequence.sans,
         words: sequence.words,
+        moveWords: sequence.moveWords,
       ), sideLines: sideLines);
     }
     if (sequence.startPly > moves.length) {
@@ -691,4 +703,124 @@ String bookGamePgn(BookGame game, {bool sideLines = true}) {
     last = parsed;
   }
   return (position: position, lastMove: last);
+}
+
+/// A piece of a book's paragraph, for the reader: plain text, or a move ([move] is its index in
+/// [BookText.moves]) the reader can tap to see its position.
+typedef BookSpan = ({String text, int? move});
+
+/// A move written in a book's text: the moves (SAN) from the start position to the position after
+/// it, and the paragraph it's in (its index in the book's blocks).
+typedef BookTextMove = ({IList<String> line, int block});
+
+/// The chess of a book's text, for the reader: each block's text in [spans] (normalized, with the
+/// piece pictures named), and the moves written in it, in reading order.
+typedef BookText = ({IList<IList<BookSpan>> spans, IList<BookTextMove> moves});
+
+/// How many of the most recent side-lines a move sequence is tried from, after the game's moves.
+const _kRecentLines = 6;
+
+/// The moves of a book's [blocks], each replayed to its position, for the reader.
+///
+/// A paragraph made mostly of moves, starting with one, is the main line: its moves continue the
+/// game (or, from move 1, start a new one). Moves inside prose are side-lines: played from the
+/// game's position at their move number, or else from one of the side-lines just before (a
+/// side-line of a side-line). A move that can't be played ends its sequence: the words after it
+/// stay text.
+BookText annotateBookText(Iterable<BookBlock> blocks) {
+  final read = _withPiecePicturesNamed(blocks);
+  final spans = <IList<BookSpan>>[];
+  final moves = <BookTextMove>[];
+  var game = (line: <String>[], positions: <Position>[Chess.initial]);
+  final recent = <({List<String> line, List<Position> positions})>[];
+
+  for (final (index, block) in read.indexed) {
+    final text = block.text;
+    if (text.isEmpty) {
+      spans.add(const IListConst([]));
+      continue;
+    }
+    final (:sequences, :words) = _sequencesOf(text);
+    final moveWords = sequences.fold(0, (sum, s) => sum + s.words);
+    final isMainLine = !block.heading && _startsWithMove(text) && moveWords >= words * 0.6;
+    final moveOfWord = <int, int>{};
+    for (final sequence in sequences) {
+      ({List<String> line, List<Position> positions, int played})? playFrom(
+        ({List<String> line, List<Position> positions}) base,
+      ) {
+        if (sequence.startPly > base.line.length) return null;
+        final line = base.line.sublist(0, sequence.startPly);
+        final positions = base.positions.sublist(0, sequence.startPly + 1);
+        var played = 0;
+        for (final written in sequence.sans) {
+          final move = _parse(positions.last, written);
+          if (move == null) break;
+          final (next, san) = positions.last.makeSan(move);
+          line.add(san);
+          positions.add(next);
+          played++;
+        }
+        return played == 0 ? null : (line: line, positions: positions, played: played);
+      }
+
+      final bases = sequence.startPly == 0
+          ? [
+              (line: <String>[], positions: <Position>[Chess.initial]),
+            ]
+          : [game, ...recent];
+      ({List<String> line, List<Position> positions, int played})? best;
+      var fromGame = false;
+      for (final (i, base) in bases.indexed) {
+        final result = playFrom(base);
+        if (result == null) continue;
+        if (best == null || result.played > best.played) {
+          best = result;
+          fromGame = sequence.startPly > 0 && i == 0;
+        }
+        if (result.played == sequence.sans.length) break;
+      }
+      if (best == null) continue;
+      if (isMainLine &&
+          (sequence.startPly == 0 || (fromGame && sequence.startPly == game.line.length))) {
+        if (sequence.startPly == 0) recent.clear();
+        game = (line: best.line, positions: best.positions);
+      } else {
+        recent.insert(0, (line: best.line, positions: best.positions));
+        if (recent.length > _kRecentLines) recent.removeLast();
+      }
+      for (var k = 0; k < best.played; k++) {
+        moveOfWord[sequence.moveWords[k]] = moves.length;
+        moves.add((line: best.line.take(sequence.startPly + k + 1).toIList(), block: index));
+      }
+    }
+    // The text in pieces: the words between the moves, and each move on its own.
+    final tokens = text.split(' ').where((t) => t.isNotEmpty).toList();
+    final pieces = <BookSpan>[];
+    final plain = StringBuffer();
+    for (final (i, token) in tokens.indexed) {
+      final space = i < tokens.length - 1 ? ' ' : '';
+      if (moveOfWord[i] case final move?) {
+        if (plain.isNotEmpty) pieces.add((text: plain.toString(), move: null));
+        plain.clear();
+        pieces.add((text: token, move: move));
+        plain.write(space);
+      } else {
+        plain.write('$token$space');
+      }
+    }
+    if (plain.isNotEmpty) pieces.add((text: plain.toString(), move: null));
+    spans.add(pieces.toIList());
+  }
+  return (spans: spans.toIList(), moves: moves.toIList());
+}
+
+/// The move a diagram at [block] shows the position after: the last move written in the
+/// [within] blocks before it, or null when there's none that close.
+int? diagramMove(BookText text, int block, {int within = 4}) {
+  int? found;
+  for (final (i, move) in text.moves.indexed) {
+    if (move.block >= block) break;
+    if (move.block >= block - within) found = i;
+  }
+  return found;
 }

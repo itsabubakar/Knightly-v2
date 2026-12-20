@@ -42,8 +42,8 @@ String pathSan(Iterable<String> path) {
 }
 
 /// A training session: the cards due and the new ones, one after the other. The user plays the
-/// move; a wrong one shows the right move, which the user then plays, and the card comes back at
-/// the end of the session.
+/// move; after a wrong one they try again, or ask for the solution, and the card comes back at the
+/// end of the session.
 class const TrainingSessionScreen({
   /// The kind of cards trained, all when null.
   final TrainingKind? kind,
@@ -76,7 +76,7 @@ enum _Answer() {
   /// Found the first time: the card counts as right.
   correct,
 
-  /// A wrong move: the right one is shown, to play.
+  /// A wrong move: the user tries again, or asks for the solution.
   wrong,
 
   /// The right move played after a wrong one: the card comes back at the end of the session.
@@ -116,6 +116,9 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
 
   /// The move the user played: the right one once found, or the wrong one.
   Move? _played;
+
+  /// Whether the user asked for the solution after a wrong move: it shows as an arrow.
+  bool _solutionShown = false;
 
   /// The move of the line shown while going through it (the number of moves from the start), null
   /// for the card's position.
@@ -160,8 +163,12 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
         move.uci == card.answer || card.alsoRight.contains(move.uci) || _sameCastling(card, move);
     final sound = ref.read(soundServiceProvider);
     if (_answer == _Answer.wrong) {
-      // Correcting: only the right move goes on.
-      if (!correct) return;
+      // Trying again: only the right move goes on.
+      if (!correct) {
+        unawaited(sound.play(Sound.error));
+        setState(() => _played = move);
+        return;
+      }
       unawaited(sound.play(Sound.move));
       setState(() {
         _answer = _Answer.corrected;
@@ -209,6 +216,7 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
       if (requeue) queue.add(card);
       _answer = _Answer.waiting;
       _played = null;
+      _solutionShown = false;
       _viewPly = null;
     });
     if (queue.isEmpty) {
@@ -313,8 +321,12 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
                     key: ValueKey(card.id),
                     orientation: mySide,
                     boardParams: board,
-                    // After a wrong move: the right one.
-                    shapes: _answer == _Answer.wrong && viewPly == null && answer is NormalMove
+                    // The solution, once asked for after a wrong move.
+                    shapes:
+                        _answer == _Answer.wrong &&
+                            _solutionShown &&
+                            viewPly == null &&
+                            answer is NormalMove
                         ? ISet({Arrow(color: Mono.good, orig: answer.from, dest: answer.to)})
                         : null,
                     topTable: Padding(
@@ -324,7 +336,11 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            card.kind == TrainingKind.opening ? 'Opening' : 'Your mistake',
+                            switch (card.kind) {
+                              TrainingKind.opening => 'Opening',
+                              TrainingKind.mistake => 'Your mistake',
+                              TrainingKind.book => 'From your book',
+                            },
                             style: TextStyle(
                               color: scheme.primary,
                               fontWeight: FontWeight.w800,
@@ -351,16 +367,20 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
                             viewPly != null
                                 ? 'Going through the game: come back to the end to play.'
                                 : switch (_answer) {
-                                    _Answer.waiting =>
-                                      card.kind == TrainingKind.opening
-                                          ? 'Your move: what does your repertoire play?'
-                                          : 'Find the move you missed in your game.',
+                                    _Answer.waiting => switch (card.kind) {
+                                      TrainingKind.opening =>
+                                        'Your move: what does your repertoire play?',
+                                      TrainingKind.mistake =>
+                                        'Find the move you missed in your game.',
+                                      TrainingKind.book => 'Find the best move.',
+                                    },
                                     _Answer.correct
                                         when _played?.uci != card.answer &&
                                             card.alsoRight.contains(_played?.uci) =>
                                       'Good: nearly as strong as the best move.',
                                     _Answer.correct => 'Correct!',
-                                    _Answer.wrong => 'Not this one. Play the move shown.',
+                                    _Answer.wrong when _solutionShown => 'Play the move shown.',
+                                    _Answer.wrong => 'Not this one. Try again.',
                                     _Answer.corrected => "That's the move. It comes back later.",
                                   },
                             textAlign: TextAlign.center,
@@ -417,13 +437,22 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
                             icon: Icons.arrow_forward,
                             onTap: () => _next(requeue: _answer == _Answer.corrected),
                           )
-                        else
+                        else ...[
+                          if (_answer == _Answer.wrong && !_solutionShown)
+                            BottomBarButton(
+                              key: const ValueKey('training-show-solution'),
+                              label: 'Show solution',
+                              showLabel: true,
+                              icon: Icons.lightbulb_outline,
+                              onTap: () => setState(() => _solutionShown = true),
+                            ),
                           BottomBarButton(
                             label: 'Skip',
                             showLabel: true,
                             icon: Icons.skip_next,
                             onTap: () => _next(requeue: true),
                           ),
+                        ],
                         // Held down, they go through the moves.
                         RepeatButton(
                           onLongPress: canBack ? () => _step(card, -1) : null,

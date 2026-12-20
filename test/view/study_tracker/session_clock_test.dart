@@ -28,4 +28,21 @@ void main() {
     // Leaving: the clock stops (signed out here: nothing saved).
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('a clock with a limit stops counting there', (tester) async {
+    final app = await makeTestProviderScopeApp(
+      tester,
+      home: const Scaffold(
+        body: Center(
+          child: SessionClock(category: Discipline.strategy, limit: Duration(seconds: 5)),
+        ),
+      ),
+    );
+    await tester.pumpWidget(app);
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.text('0:05'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }

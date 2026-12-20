@@ -189,14 +189,25 @@ void main() {
     expect(find.text('Good: nearly as strong as the best move.'), findsOneWidget);
   });
 
-  testWidgets('a wrong move shows the right one, which the user then plays', (tester) async {
+  testWidgets('after a wrong move, the solution shows only when asked for', (tester) async {
     await openSession(tester);
     await playMove(tester, 'd2', 'd4');
     await tester.pump();
-    expect(find.text('Not this one. Play the move shown.'), findsOneWidget);
+    expect(find.text('Not this one. Try again.'), findsOneWidget);
+    expect(tester.widget<GameLayout>(find.byType(GameLayout)).shapes, isNull);
+    await _settleDb(tester);
+
+    // Wrong again: still no answer.
+    await playMove(tester, 'g1', 'f3');
+    await tester.pump();
+    expect(find.text('Not this one. Try again.'), findsOneWidget);
+    expect(tester.widget<GameLayout>(find.byType(GameLayout)).shapes, isNull);
+
+    await tester.tap(find.byKey(const ValueKey('training-show-solution')));
+    await tester.pump();
+    expect(find.text('Play the move shown.'), findsOneWidget);
     final shapes = tester.widget<GameLayout>(find.byType(GameLayout)).shapes;
     expect(shapes?.whereType<Arrow>().single.dest, Square.e4);
-    await _settleDb(tester);
 
     // The right move: the card comes back at the end of the session.
     await playMove(tester, 'e2', 'e4');

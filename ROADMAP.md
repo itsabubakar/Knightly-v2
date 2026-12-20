@@ -338,7 +338,27 @@ Knightly's own (`BoardGameView`).
 ## Later
 
 - [ ] Home review queue: games waiting to be reviewed
-- [ ] Spaced repetition for failed puzzles
+- [ ] Spaced repetition for failed puzzles: designed as "Positions from anywhere" (spec, Train &
+  analysis page): share a screenshot (Chess Tempo, chess.com...) or open a book diagram, make it a
+  puzzle, review it with the training cards. Screenshots read with fenshot (1.3 MB, MIT), the
+  camera keeps ChessQueries; text (Chess Tempo's move list, scanned captions) with Google ML Kit
+  text recognition. Four kinds ("Your puzzles" in the spec): from your games (mistakes, missed
+  wins, tagged, picked; checked after each game and on app open, held until the game is reviewed,
+  released after 7 days), imported, lichess puzzles failed, openings that went wrong
+- [~] Books and PDFs in a reader, in Train ("Books and PDFs" in the spec): tap a diagram to open it
+  on a board, tap the moves in the text to follow them, a page of exercises into puzzles (the
+  book's answer wins over the engine's). Engine always starts hidden; no highlights. Built in
+  1.6.0, not yet tried on a phone: EPUB and PDF readers (pdfrx), diagrams found on PDF pages and in
+  shared screenshots (fenshot ported to Dart, ML Kit for captions), your own moves, notes, guess
+  the move, vs computer, and Make a puzzle (one position at a time, a "book" training card, in
+  Training under "From your books"), Make puzzles for a page (engine's answers), All diagrams,
+  Pages, search (text and moves), page colours, Fix / It's right for a misread diagram. Still to do:
+  the book's own answers from its solutions section, exercise numbers, search by position and by
+  opening, a diagram that disagrees with the moves, To study, a chapter or range into puzzles,
+  finding diagrams in the background with the book closed, opening a puzzle's page from Training
+- [ ] Guess the move, on a book diagram from a game: play the master's side, the app plays the
+  game's other moves, each move compared with the game's ("12 of 20 matched"), with the book's
+  comment; next to "vs computer" (rename "Play out" to that)
 - [ ] Bug: "unable to fetch tournament data" on Home, seen only when the debug app runs without
   `flutter run` attached (check in a release build)
 - [ ] Bug: the profile screen shows "Retry" for a moment before the real data

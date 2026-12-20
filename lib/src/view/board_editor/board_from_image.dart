@@ -3,7 +3,13 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lichess_mobile/src/model/board_editor/board_vision.dart';
+import 'package:lichess_mobile/src/model/board_scan/board_scan.dart'
+    show placementToFen, resolveOrientation;
+import 'package:lichess_mobile/src/model/board_scan/board_scanner.dart';
+import 'package:lichess_mobile/src/model/common/chess.dart';
+import 'package:lichess_mobile/src/tab_navigation.dart';
 import 'package:lichess_mobile/src/utils/l10n_context.dart';
+import 'package:lichess_mobile/src/view/board_editor/board_editor_screen.dart';
 import 'package:lichess_mobile/src/widgets/adaptive_action_sheet.dart';
 import 'package:lichess_mobile/src/widgets/platform_alert_dialog.dart';
 import 'package:logging/logging.dart';
@@ -32,11 +38,36 @@ Future<void> showBoardFromImageSheet(
         onPressed: () => _readFrom(context, reader, ImageSource.camera, onPlacementRead),
       ),
       BottomSheetAction(
-        makeLabel: (context) => const Text('Choose a photo'),
+        makeLabel: (context) => const Text('Choose a photo or screenshot'),
         onPressed: () => _readFrom(context, reader, ImageSource.gallery, onPlacementRead),
       ),
     ],
   );
+}
+
+/// Reads the board in a picture shared into the app (a screenshot, a book page), then opens the
+/// board editor on it, to check it and go on to analyse or play it.
+Future<void> openBoardFromSharedPicture(BuildContext context, Uint8List imageBytes) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  // Keeps the photo model's reader (the fallback) while the picture is read.
+  final reader = container.listen(boardReaderProvider, (_, _) {});
+  try {
+    final placement = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _BoardFromImageDialog(imageBytes, reader.read(), flatFirst: true),
+    );
+    if (placement == null || !context.mounted) return;
+    await Navigator.of(context).pushHidingTabBar(
+      BoardEditorScreen.buildRoute((
+        initialVariant: Variant.standard,
+        initialFen: placementToFen(placement, 'w'),
+        initialOrientation: null,
+      )),
+    );
+  } finally {
+    reader.close();
+  }
 }
 
 Future<void> _readFrom(
@@ -64,7 +95,9 @@ Future<void> _readFrom(
   final placement = await showDialog<String>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => _BoardFromImageDialog(bytes, reader),
+    // A picture from the library is often a screenshot or a book page: fenshot's reader, made for
+    // those, tries first.
+    builder: (_) => _BoardFromImageDialog(bytes, reader, flatFirst: source == ImageSource.gallery),
   );
   if (placement != null) onPlacementRead(placement);
 }
@@ -79,9 +112,15 @@ enum _Step() {
 
 /// Reads the board pictured in an image, downloading the model first if needed.
 ///
+/// With [flatFirst], the board is first looked for as on a screenshot or a printed page, with the
+/// [BoardScanner] shipped with the app; the photo model is the fallback.
+///
 /// Pops with the piece placement read, or with null if cancelled.
-class const _BoardFromImageDialog(final Uint8List imageBytes, final BoardReader reader)
-    extends ConsumerStatefulWidget {
+class const _BoardFromImageDialog(
+  final Uint8List imageBytes,
+  final BoardReader reader, {
+  final bool flatFirst = false,
+}) extends ConsumerStatefulWidget {
   @override
   ConsumerState<_BoardFromImageDialog> createState() => _BoardFromImageDialogState();
 }
@@ -93,6 +132,27 @@ class _BoardFromImageDialogState() extends ConsumerState<_BoardFromImageDialog> 
   @override
   void initState() {
     super.initState();
+    if (widget.flatFirst) {
+      _scanFlat();
+    } else {
+      _checkModel();
+    }
+  }
+
+  /// Looks for a flat board (a screenshot, a book diagram), falling back to the photo model.
+  Future<void> _scanFlat() async {
+    setState(() => _step = .reading);
+    try {
+      final found = await ref.read(boardScannerProvider).scanImage(widget.imageBytes);
+      if (!mounted) return;
+      if (found != null && found.scan.plausible) {
+        Navigator.of(context).pop(resolveOrientation(found.scan.read.placement).placement);
+        return;
+      }
+    } catch (e, st) {
+      _logger.warning('Could not scan the picture for a board:', e, st);
+      if (!mounted) return;
+    }
     _checkModel();
   }
 
@@ -138,6 +198,8 @@ class _BoardFromImageDialogState() extends ConsumerState<_BoardFromImageDialog> 
   @override
   Widget build(BuildContext context) {
     final service = ref.watch(boardVisionServiceProvider);
+    // Keeps the scanner's model while the dialog is open.
+    ref.watch(boardScannerProvider);
 
     return PlatformAlertDialog(
       content: Column(

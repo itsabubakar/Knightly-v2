@@ -11,7 +11,7 @@ import 'package:lichess_mobile/src/widgets/list.dart';
 import 'package:lichess_mobile/src/widgets/platform.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Training: the puzzles made from the user's mistakes in their games.
+/// Training: the puzzles made from the user's mistakes in their games, and from their books.
 ///
 /// (The openings trainer is set aside for now: its repertoires and cards are kept, not shown.)
 class const TrainingScreen({super.key}) extends ConsumerStatefulWidget {
@@ -27,6 +27,7 @@ class _TrainingScreenState() extends ConsumerState<TrainingScreen> {
   void _refresh() {
     ref.invalidate(trainingSummaryProvider);
     ref.invalidate(mistakeGamesProvider);
+    ref.invalidate(bookPuzzleSourcesProvider);
   }
 
   /// Opens [route]; a board screen ([board]) hides the tab bar.
@@ -55,6 +56,9 @@ class _TrainingScreenState() extends ConsumerState<TrainingScreen> {
   Widget build(BuildContext context) {
     final summary = ref.watch(trainingSummaryProvider).value;
     final games = ref.watch(mistakeGamesProvider).value ?? const IListConst<MistakeGame>([]);
+    final books =
+        ref.watch(bookPuzzleSourcesProvider).value ?? const IListConst<BookPuzzleSource>([]);
+    final bookDue = summary?.books ?? 0;
     final scheme = ColorScheme.of(context);
     final mistakes = summary?.mistakes ?? 0;
     return PlatformScaffold(
@@ -129,6 +133,46 @@ class _TrainingScreenState() extends ConsumerState<TrainingScreen> {
                 ),
             ],
           ),
+          if (books.isNotEmpty)
+            ListSection(
+              header: const Text('From your books'),
+              children: [
+                if (bookDue > 0)
+                  Padding(
+                    padding: const EdgeInsets.all(16.0),
+                    child: FilledButton.icon(
+                      key: const ValueKey('train-books'),
+                      icon: const Icon(Icons.menu_book_outlined),
+                      label: Text('Train book puzzles ($bookDue)'),
+                      onPressed: () => _open(
+                        TrainingSessionScreen.buildRoute(
+                          kind: TrainingKind.book,
+                          title: 'From your books',
+                        ),
+                        board: true,
+                      ),
+                    ),
+                  ),
+                for (final book in books)
+                  ListTile(
+                    leading: const Icon(Icons.menu_book_outlined),
+                    title: Text(book.title),
+                    subtitle: Text(
+                      '${book.puzzles} ${book.puzzles == 1 ? 'puzzle' : 'puzzles'}'
+                      '${book.due > 0 ? ' · ${book.due} to review' : ''}',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _open(
+                      TrainingSessionScreen.buildRoute(
+                        kind: TrainingKind.book,
+                        sourceId: book.bookId,
+                        title: book.title,
+                      ),
+                      board: true,
+                    ),
+                  ),
+              ],
+            ),
           Padding(
             padding: Styles.bodyPadding,
             child: Text(

@@ -10,7 +10,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 const kKnightlyDatabaseName = 'knightly.db';
 
 /// The current version of [kKnightlyDatabaseName]'s schema.
-const kKnightlyDatabaseVersion = 14;
+const kKnightlyDatabaseVersion = 16;
 
 /// A provider for Knightly's own [Database]: the data that only Knightly has (XP, achievements,
 /// streak, tags, study sessions, goals), backed up by `KnightlyBackup`.
@@ -366,5 +366,71 @@ final Map<int, void Function(Batch batch)> _migrations = {
     batch.execute('ALTER TABLE weekly_review ADD COLUMN cardsDone INTEGER');
     batch.execute('ALTER TABLE weekly_review ADD COLUMN cardsRight INTEGER');
     batch.execute('ALTER TABLE weekly_review ADD COLUMN tagged INTEGER');
+  },
+  // The books read in Knightly: each book's file (kept in the app's files), where the reader is in
+  // it (a block of its text) and its bookmarks.
+  15: (batch) {
+    batch.execute('''
+      CREATE TABLE book (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        author TEXT NOT NULL,
+        format TEXT NOT NULL,
+        addedAt INTEGER NOT NULL,
+        openedAt INTEGER,
+        position INTEGER NOT NULL,
+        blocks INTEGER NOT NULL,
+        diagrams INTEGER NOT NULL
+      )
+    ''');
+    batch.execute('''
+      CREATE TABLE book_bookmark (
+        bookId TEXT NOT NULL,
+        block INTEGER NOT NULL,
+        createdAt INTEGER NOT NULL,
+        PRIMARY KEY (bookId, block)
+      )
+    ''');
+  },
+  // The diagrams found on the pages of PDF books (their box as fractions of the page, the position
+  // read, the side to play when known), the pages already searched for them, and notes on moves.
+  16: (batch) {
+    batch.execute('''
+      CREATE TABLE book_diagram (
+        bookId TEXT NOT NULL,
+        page INTEGER NOT NULL,
+        idx INTEGER NOT NULL,
+        x0 REAL NOT NULL,
+        y0 REAL NOT NULL,
+        x1 REAL NOT NULL,
+        y1 REAL NOT NULL,
+        placement TEXT NOT NULL,
+        orientation TEXT NOT NULL,
+        toPlay TEXT,
+        sure INTEGER NOT NULL,
+        unsure TEXT NOT NULL,
+        PRIMARY KEY (bookId, page, idx)
+      )
+    ''');
+    // Notes written on moves of a book's text (by the move's index in the text), with the move's
+    // label and where it is (an EPUB's block, a PDF's page) to list them.
+    batch.execute('''
+      CREATE TABLE book_note (
+        bookId TEXT NOT NULL,
+        move INTEGER NOT NULL,
+        label TEXT NOT NULL,
+        place INTEGER NOT NULL,
+        note TEXT NOT NULL,
+        createdAt INTEGER NOT NULL,
+        PRIMARY KEY (bookId, move)
+      )
+    ''');
+    batch.execute('''
+      CREATE TABLE book_scanned_page (
+        bookId TEXT NOT NULL,
+        page INTEGER NOT NULL,
+        PRIMARY KEY (bookId, page)
+      )
+    ''');
   },
 };

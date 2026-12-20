@@ -39,7 +39,7 @@ Future<void> bootstrapApp(
 
   final locale = setupIntl(widgetsBinding);
 
-  // The bundled fonts' licences, listed with the packages' ones.
+  // The bundled fonts' and fenshot's licences, listed with the packages' ones.
   LicenseRegistry.addLicense(() async* {
     for (final (font, file) in [
       ('Source Serif 4', 'SourceSerif4-OFL.md'),
@@ -49,6 +49,10 @@ Future<void> bootstrapApp(
         font,
       ], await rootBundle.loadString('assets/fonts/licenses/$file'));
     }
+    // The board scanner's model and code (lib/src/model/board_scan).
+    yield LicenseEntryWithLineBreaks([
+      'fenshot',
+    ], await rootBundle.loadString('assets/fenshot/LICENSE'));
   });
 
   // Background initialization tasks (non-blocking for first frame)
