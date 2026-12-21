@@ -27,6 +27,7 @@ import 'package:lichess_mobile/src/view/board_editor/board_from_image.dart';
 import 'package:lichess_mobile/src/view/offline_computer/offline_computer_game_screen.dart';
 import 'package:lichess_mobile/src/view/over_the_board/over_the_board_screen.dart';
 import 'package:lichess_mobile/src/view/play/create_challenge_bottom_sheet.dart';
+import 'package:lichess_mobile/src/view/training/new_puzzle_screen.dart';
 import 'package:lichess_mobile/src/view/user/pick_player_screen.dart';
 import 'package:lichess_mobile/src/widgets/adaptive_action_sheet.dart';
 import 'package:lichess_mobile/src/widgets/adaptive_bottom_sheet.dart';
@@ -80,6 +81,15 @@ class const BoardEditorScreen({
                   ref.read(boardEditorControllerProvider(params).notifier).loadFen(placement),
             ),
           ),
+          // Knightly: the position on the board made a puzzle.
+          if (!pick)
+            SemanticIconButton(
+              key: const ValueKey('board-editor-make-puzzle'),
+              semanticsLabel: 'Make it a puzzle',
+              icon: const Icon(Icons.extension_outlined),
+              onPressed: () =>
+                  Navigator.of(context).push(NewPuzzleScreen.buildRoute(fen: boardEditorState.fen)),
+            ),
           if (pick)
             SemanticIconButton(
               key: const ValueKey('board-editor-use'),

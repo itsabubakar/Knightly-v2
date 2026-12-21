@@ -56,6 +56,9 @@ typedef MonthQuality = ({
 
   /// The user's mistake tags of the month, most used first.
   IList<({String label, int count})> mistakeTags,
+
+  /// How many of them Knightly put (auto tagging).
+  int autoTagged,
 });
 
 /// A rating from the start of a month to its end.
@@ -210,10 +213,16 @@ final monthlyReportProvider = FutureProvider.autoDispose.family<MonthlyReport, M
     }
 
     final tagRows = await db.rawQuery(
-      'SELECT tag, COUNT(*) AS n FROM move_tag WHERE userId = ? AND createdAt >= ? '
-      'AND createdAt < ? GROUP BY tag ORDER BY n DESC',
+      'SELECT tag, COUNT(*) AS n, SUM(auto) AS auto FROM move_tag WHERE userId = ? '
+      'AND createdAt >= ? AND createdAt < ? GROUP BY tag ORDER BY n DESC',
       [userId, month.start.millisecondsSinceEpoch, month.end.millisecondsSinceEpoch],
     );
+    final mistakeRows = [
+      for (final row in tagRows)
+        if (tags.firstWhereOrNull((tag) => tag.id == row['tag']) case final tag?
+            when tag.kind == TagKind.mistake)
+          (tag: tag, row: row),
+    ];
     return (
       analysedGames: accuracies.length,
       unanalysed: unanalysed.lock,
@@ -221,11 +230,9 @@ final monthlyReportProvider = FutureProvider.autoDispose.family<MonthlyReport, M
       mistakesPerGame: accuracies.isEmpty ? null : mistakes / accuracies.length,
       blundersPerGame: accuracies.isEmpty ? null : blunders / accuracies.length,
       mistakeTags: [
-        for (final row in tagRows)
-          if (tags.firstWhereOrNull((tag) => tag.id == row['tag']) case final tag?
-              when tag.kind == TagKind.mistake)
-            (label: tag.label, count: row['n']! as int),
+        for (final (:tag, :row) in mistakeRows) (label: tag.label, count: row['n']! as int),
       ].lock,
+      autoTagged: mistakeRows.fold(0, (sum, it) => sum + ((it.row['auto'] as num?)?.toInt() ?? 0)),
     );
   }
 

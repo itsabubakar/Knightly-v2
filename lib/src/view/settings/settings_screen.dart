@@ -9,6 +9,7 @@ import 'package:lichess_mobile/src/model/auth/auth_controller.dart';
 import 'package:lichess_mobile/src/model/common/preloaded_data.dart';
 import 'package:lichess_mobile/src/model/daily_training/daily_goals.dart';
 import 'package:lichess_mobile/src/model/notifications/reminders.dart';
+import 'package:lichess_mobile/src/model/review/auto_tagging.dart';
 import 'package:lichess_mobile/src/model/settings/general_preferences.dart';
 import 'package:lichess_mobile/src/model/user/user.dart';
 import 'package:lichess_mobile/src/network/connectivity.dart';
@@ -18,6 +19,7 @@ import 'package:lichess_mobile/src/utils/l10n.dart';
 import 'package:lichess_mobile/src/utils/l10n_context.dart';
 import 'package:lichess_mobile/src/utils/navigation.dart';
 import 'package:lichess_mobile/src/view/home/home_tab_screen.dart';
+import 'package:lichess_mobile/src/view/review/tagging_settings_screen.dart';
 import 'package:lichess_mobile/src/view/settings/account_preferences_screen.dart';
 import 'package:lichess_mobile/src/view/settings/app_log_settings_screen.dart';
 import 'package:lichess_mobile/src/view/settings/board_settings_screen.dart';
@@ -235,6 +237,20 @@ class const SettingsScreen({super.key}) extends ConsumerWidget {
                   onTap: () {
                     showDailyGoalsSheet(context);
                   },
+                ),
+                // Knightly: who tags the user's games, their tags, and the reviews built from them.
+                ListTile(
+                  leading: const Icon(Icons.sell_outlined),
+                  title: const Text('Tagging and insights'),
+                  subtitle: Text(
+                    ref.watch(autoTagSettingsProvider).mode == TagMode.automatically
+                        ? 'Knightly tags your games'
+                        : 'You tag your games',
+                  ),
+                  trailing: Theme.of(context).platform == TargetPlatform.iOS
+                      ? const CupertinoListTileChevron()
+                      : null,
+                  onTap: () => Navigator.of(context).push(TaggingSettingsScreen.buildRoute()),
                 ),
                 // Knightly: its own notifications (correspondence deadlines, reminders).
                 ListTile(

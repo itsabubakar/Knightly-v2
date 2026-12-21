@@ -8,6 +8,7 @@ import 'package:lichess_mobile/src/model/local_analysis/move_comments.dart';
 import 'package:lichess_mobile/src/model/progression/progression.dart';
 import 'package:lichess_mobile/src/model/puzzle/puzzle_angle.dart';
 import 'package:lichess_mobile/src/model/puzzle/puzzle_theme.dart';
+import 'package:lichess_mobile/src/model/review/auto_tagging.dart';
 import 'package:lichess_mobile/src/model/review/game_review.dart';
 import 'package:lichess_mobile/src/model/review/game_tags.dart';
 import 'package:lichess_mobile/src/model/review/insights.dart';
@@ -155,6 +156,8 @@ class _PatternScreenState() extends ConsumerState<PatternScreen> {
     final week = widget.usual != null;
     ref.watch(tagListProvider);
     final tagList = ref.read(tagListProvider.notifier);
+    // What Knightly said of the cases it tagged (auto tagging).
+    final autoNotes = ref.watch(autoTagNotesProvider).value;
     final tag = tagList.byId(tagId);
     final label = tag?.label ?? tagId;
     final data = ref.watch(insightsProvider(widget.range)).value;
@@ -323,7 +326,11 @@ class _PatternScreenState() extends ConsumerState<PatternScreen> {
                 ),
                 title: 'vs ${c.game.info.opponent} · move ${(c.tag.ply + 1) ~/ 2}',
                 subtitle: [
-                  phaseOfPly(c.tag.ply).label.toLowerCase(),
+                  if (autoNotes?[autoNoteKey(c.game.info.gameId.value, c.tag.ply, tagId)]
+                      case final note? when !week)
+                    note.reason
+                  else
+                    phaseOfPly(c.tag.ply).label.toLowerCase(),
                   if (week)
                     switch (widget.redone[key]) {
                       true => 'redo solved',

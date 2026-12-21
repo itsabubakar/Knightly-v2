@@ -10,7 +10,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 const kKnightlyDatabaseName = 'knightly.db';
 
 /// The current version of [kKnightlyDatabaseName]'s schema.
-const kKnightlyDatabaseVersion = 16;
+const kKnightlyDatabaseVersion = 18;
 
 /// A provider for Knightly's own [Database]: the data that only Knightly has (XP, achievements,
 /// streak, tags, study sessions, goals), backed up by `KnightlyBackup`.
@@ -63,6 +63,7 @@ const _addedColumns = {
   },
   'maia_move': {'ladder': 'TEXT'},
   'maia_game': {'version': 'INTEGER'},
+  'move_tag': {'auto': 'INTEGER NOT NULL DEFAULT 0', 'theme': 'TEXT', 'reason': 'TEXT'},
 };
 
 /// Adds the [_addedColumns] a table lacks.
@@ -432,5 +433,29 @@ final Map<int, void Function(Batch batch)> _migrations = {
         PRIMARY KEY (bookId, page)
       )
     ''');
+  },
+  // Tags Knightly puts on the user's mistakes (auto tagging): marked [auto], with the tactic's
+  // theme and why; and the games it tagged.
+  17: (batch) {
+    batch.execute('ALTER TABLE move_tag ADD COLUMN auto INTEGER NOT NULL DEFAULT 0');
+    batch.execute('ALTER TABLE move_tag ADD COLUMN theme TEXT');
+    batch.execute('ALTER TABLE move_tag ADD COLUMN reason TEXT');
+    batch.execute('''
+      CREATE TABLE auto_tag_scan (
+        gameId TEXT NOT NULL,
+        userId TEXT NOT NULL,
+        taggedAt INTEGER NOT NULL,
+        found INTEGER NOT NULL,
+        PRIMARY KEY (gameId, userId)
+      )
+    ''');
+  },
+  // A puzzle played out as structured (e.g. a Chess Tempo problem): the opponent's move that sets
+  // it up, played first from the position before it, and the rest of its solution after the move to
+  // find.
+  18: (batch) {
+    batch.execute('ALTER TABLE training_card ADD COLUMN setupFen TEXT');
+    batch.execute('ALTER TABLE training_card ADD COLUMN setupMove TEXT');
+    batch.execute('ALTER TABLE training_card ADD COLUMN line TEXT');
   },
 };

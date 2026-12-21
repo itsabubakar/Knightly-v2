@@ -2,6 +2,7 @@ import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
+import 'package:lichess_mobile/src/db/knightly_database.dart';
 import 'package:lichess_mobile/src/model/common/id.dart';
 import 'package:lichess_mobile/src/model/progression/progression.dart';
 import 'package:lichess_mobile/src/model/review/game_review.dart';
@@ -38,7 +39,56 @@ Future<ProviderContainer> _container() async {
   return container;
 }
 
+/// Puts Knightly's tag [tagId] on the move at [ply], as auto tagging does.
+Future<void> _autoTag(ProviderContainer container, int ply, String tagId) async {
+  final db = await container.read(knightlyDatabaseProvider.future);
+  await db.insert('game_review', {
+    'gameId': _gameId.value,
+    'userId': fakeAuthUser.user.id.value,
+    'opponent': 'Bob',
+    'playedAt': DateTime(2026, 11, 15).millisecondsSinceEpoch,
+    'orientation': 'white',
+    'note': '',
+    'updatedAt': 0,
+  });
+  await db.insert('move_tag', {
+    'gameId': _gameId.value,
+    'userId': fakeAuthUser.user.id.value,
+    'ply': ply,
+    'san': 'Nxe5',
+    'tag': tagId,
+    'createdAt': 0,
+    'auto': 1,
+    'theme': null,
+    'reason': 'The knight on e5 was left undefended',
+  });
+}
+
 void main() {
+  test("Knightly's tags earn no XP; changing them makes them the user's, with theirs", () async {
+    final container = await _container();
+    container.listen(gameReviewProvider(_gameId), (_, _) {});
+    container.listen(reviewedGamesProvider, (_, _) {});
+    await _autoTag(container, 27, 'hanging_piece');
+    container.invalidate(gameReviewProvider(_gameId));
+    final state = await container.read(gameReviewProvider(_gameId).future);
+    expect(state.tagsAt(27), {'hanging_piece'});
+    expect(state.autoAt(27, 'hanging_piece')?.reason, 'The knight on e5 was left undefended');
+    await container.read(progressionProvider.notifier).recalculate();
+    // No XP, and no "Honest Mirror": the user tagged nothing.
+    expect(container.read(progressionProvider).value!.totalXp, 0);
+
+    // The user adds Time trouble: Knightly's Hanging piece is kept as theirs.
+    await container
+        .read(gameReviewProvider(_gameId).notifier)
+        .toggleTag(ply: 27, san: 'Nxe5', tagId: 'time_trouble', info: _info);
+    final after = await container.read(gameReviewProvider(_gameId).future);
+    expect(after.tagsAt(27), {'hanging_piece', 'time_trouble'});
+    expect(after.autoAt(27, 'hanging_piece'), isNull);
+    // 5 XP each, and 15 for the first mistake tagged.
+    expect(container.read(progressionProvider).value!.totalXp, kMoveTaggedXp * 2 + 15);
+  });
+
   test('tagging a move earns XP, untagging takes it back', () async {
     final container = await _container();
     // Kept alive like the tag sheet does by watching it.

@@ -56,21 +56,53 @@ class MainActivity: FlutterActivity() {
     }
   }
 
-  private fun uriOf(intent: Intent?): Uri? = when (intent?.action) {
-    Intent.ACTION_VIEW -> intent.data
+  private fun urisOf(intent: Intent?): List<Uri> = when (intent?.action) {
+    Intent.ACTION_VIEW -> listOfNotNull(intent.data)
     Intent.ACTION_SEND -> {
       @Suppress("DEPRECATION")
-      intent.getParcelableExtra(Intent.EXTRA_STREAM)
+      listOfNotNull(intent.getParcelableExtra(Intent.EXTRA_STREAM))
     }
-    else -> null
+    Intent.ACTION_SEND_MULTIPLE -> {
+      @Suppress("DEPRECATION")
+      intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)?.toList() ?: emptyList()
+    }
+    else -> emptyList()
   }
 
   // A shared or opened picture, PDF or EPUB (Knightly), copied into the app's cache, as
-  // {kind: image|pdf|epub, path, name}. Null for anything else (a PGN).
+  // {kind: image|pdf|epub, path, name}. Several pictures shared at once come as one image, its
+  // `paths` the copies of all of them, one per line. Null for anything else (a PGN).
   private fun readFileFromIntent(intent: Intent?): Map<String, String>? {
-    val uri = uriOf(intent) ?: return null
     // Deep links and the sign-in redirect are not files.
-    if (uri.scheme != "content" && uri.scheme != "file") return null
+    val uris = urisOf(intent).filter { it.scheme == "content" || it.scheme == "file" }
+    if (uris.isEmpty()) return null
+    val dir = java.io.File(cacheDir, "shared").apply { mkdirs() }
+    if (uris.size > 1) {
+      val paths = try {
+        // Only the latest shared files are kept.
+        dir.listFiles()?.forEach { it.delete() }
+        uris.mapIndexedNotNull { i, uri ->
+          val type = (contentResolver.getType(uri) ?: intent?.type ?: "").lowercase()
+          if (!type.startsWith("image/")) return@mapIndexedNotNull null
+          val file = java.io.File(dir, "${System.currentTimeMillis()}-$i.img")
+          contentResolver.openInputStream(uri)?.use { input ->
+            file.outputStream().use { output -> input.copyTo(output) }
+          } ?: return@mapIndexedNotNull null
+          file.absolutePath
+        }
+      } catch (e: Exception) {
+        Log.w("ShareFile", "Failed to read shared pictures", e)
+        emptyList()
+      }
+      if (paths.isEmpty()) return null
+      return mapOf(
+        "kind" to "image",
+        "path" to paths.first(),
+        "paths" to paths.joinToString("\n"),
+        "name" to "${paths.size} pictures",
+      )
+    }
+    val uri = uris.first()
     val type = (intent?.type ?: contentResolver.getType(uri) ?: "").lowercase()
     val name = displayNameOf(uri) ?: uri.lastPathSegment ?: "shared"
     val lowerName = name.lowercase()
@@ -81,7 +113,6 @@ class MainActivity: FlutterActivity() {
       else -> return null
     }
     return try {
-      val dir = java.io.File(cacheDir, "shared").apply { mkdirs() }
       // Only the latest shared file is kept.
       dir.listFiles()?.forEach { it.delete() }
       val extension = when (kind) {
@@ -111,6 +142,13 @@ class MainActivity: FlutterActivity() {
   // chess-pgn mime types and *.pgn content URIs here, so we can read the stream
   // directly without inspecting the mime type.
   private fun readPgnFromIntent(intent: Intent?): String? {
+    // Knightly: a PGN or FEN shared as text (no file), e.g. from Chess Tempo.
+    if (intent?.action == Intent.ACTION_SEND) {
+      @Suppress("DEPRECATION")
+      val stream: Uri? = intent.getParcelableExtra(Intent.EXTRA_STREAM)
+      val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+      if (stream == null && !text.isNullOrBlank()) return text
+    }
     val uri: Uri? = when (intent?.action) {
       Intent.ACTION_VIEW -> intent.data
       Intent.ACTION_SEND -> {

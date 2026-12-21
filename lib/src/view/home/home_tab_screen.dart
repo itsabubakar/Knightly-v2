@@ -19,6 +19,7 @@ import 'package:lichess_mobile/src/model/correspondence/offline_correspondence_g
 import 'package:lichess_mobile/src/model/game/game_history.dart';
 import 'package:lichess_mobile/src/model/progression/progression.dart';
 import 'package:lichess_mobile/src/model/relation/following_user.dart';
+import 'package:lichess_mobile/src/model/review/auto_tagging.dart';
 import 'package:lichess_mobile/src/model/user/user.dart';
 import 'package:lichess_mobile/src/network/connectivity.dart';
 import 'package:lichess_mobile/src/styles/knightly_theme.dart';
@@ -35,6 +36,7 @@ import 'package:lichess_mobile/src/view/account/profile_screen.dart';
 import 'package:lichess_mobile/src/view/auth/sign_in_error.dart';
 import 'package:lichess_mobile/src/view/auth/sign_in_options.dart';
 import 'package:lichess_mobile/src/view/blog/blog_screen.dart';
+import 'package:lichess_mobile/src/view/book/books_home_section.dart';
 import 'package:lichess_mobile/src/view/correspondence/offline_correspondence_game_screen.dart';
 import 'package:lichess_mobile/src/view/game/offline_correspondence_games_screen.dart';
 import 'package:lichess_mobile/src/view/home/blog_carousel.dart';
@@ -92,10 +94,23 @@ class _HomeScreenState() extends ConsumerState<HomeTabScreen> {
   /// Whether level-ups and achievements are being celebrated, so that they are shown only once.
   bool _isCelebrating = false;
 
+  /// Starts Knightly's tagging of the user's new games, a moment after Home shows.
+  Timer? _autoTagTimer;
+
   @override
   void initState() {
     super.initState();
     _loadImageWorker();
+    // Knightly tags the user's new games when they let it (it does nothing otherwise).
+    _autoTagTimer = Timer(const Duration(seconds: 10), () {
+      if (mounted) ref.read(autoTaggingProvider).tagRecentGames();
+    });
+  }
+
+  @override
+  void dispose() {
+    _autoTagTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadImageWorker() async {
@@ -337,6 +352,7 @@ class _HomeScreenState() extends ConsumerState<HomeTabScreen> {
                             ? _OngoingGamesList(ongoingGames)
                             : _OfflineCorrespondenceList(offlineCorresGames),
                       .bookmarkedStudies => const BookmarkedStudiesSection(),
+                      .books => const BooksHomeSection(),
                       .friends when authUser != null && hasServerContent && hasFollowing =>
                         FollowingCarousel(followingAsync),
                       .recentGames => RecentGamesWidget(

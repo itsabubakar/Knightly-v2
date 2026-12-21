@@ -21,7 +21,14 @@ enum TrainingKind() {
   /// A position from one of the user's books: the user finds the book's move (or the engine's, when
   /// the book doesn't go on).
   book,
+
+  /// A position the user added (a screenshot, a position set up): the user finds the move they
+  /// gave, or the engine's.
+  imported,
 }
+
+/// The kinds of the user's puzzles (the training cards other than the openings').
+const kPuzzleKinds = [TrainingKind.mistake, TrainingKind.book, TrainingKind.imported];
 
 /// How many cards never reviewed are shown each day, so that a big new repertoire comes in a little
 /// at a time.
@@ -54,6 +61,14 @@ typedef TrainingCard = ({
 
   /// The moves (UCI) from the start position to [fen], to show how the position came about.
   IList<String> path,
+
+  /// The opponent's move (UCI) that sets the puzzle up, played first from the position before it
+  /// ([PuzzleSetup.fen]) and leading to [fen]; null when the puzzle starts at [fen].
+  PuzzleSetup? setup,
+
+  /// The rest of the solution after [answer] (UCI): the opponent's reply, the next move to find, and
+  /// so on. Empty for a one-move puzzle.
+  IList<String> line,
   Side orientation,
 
   /// What the card is, e.g. "Sicilian, as Black" or "vs opponent, move 23".
@@ -74,6 +89,9 @@ typedef TrainingCard = ({
   CardEval? playedEval,
   CardEval? bestEval,
 });
+
+/// The opponent's [move] (UCI) that sets a puzzle up, from the position [fen] before it.
+typedef PuzzleSetup = ({String fen, String move});
 
 /// An evaluation of a position, from White's side: centipawns, or a mate in so many moves.
 typedef CardEval = ({int? cp, int? mate});
@@ -146,6 +164,14 @@ TrainingCard _cardFromRow(Map<String, Object?> row) {
       _ => const IListConst([]),
     },
     path: path.isEmpty ? const IListConst([]) : path.split(' ').toIList(),
+    setup: switch ((row['setupFen'], row['setupMove'])) {
+      (final String fen, final String move) when move.isNotEmpty => (fen: fen, move: move),
+      _ => null,
+    },
+    line: switch (row['line']) {
+      final String moves when moves.isNotEmpty => moves.split(' ').toIList(),
+      _ => const IListConst([]),
+    },
     orientation: Side.values.byName(row['orientation']! as String),
     title: row['title']! as String,
     dueAt: DateTime.fromMillisecondsSinceEpoch(row['dueAt']! as int),
@@ -181,6 +207,8 @@ Future<void> saveTrainingCard(
   CardEval? playedEval,
   CardEval? bestEval,
   Iterable<String> alsoRight = const [],
+  PuzzleSetup? setup,
+  Iterable<String> line = const [],
 }) async {
   final existing = await db.query(
     'training_card',
@@ -202,6 +230,9 @@ Future<void> saveTrainingCard(
     'playedEval': encodeCardEval(playedEval),
     'bestEval': encodeCardEval(bestEval),
     'alsoRight': alsoRight.join(' '),
+    'setupFen': setup?.fen,
+    'setupMove': setup?.move,
+    'line': line.join(' '),
   };
   if (existing.isEmpty || existing.first['answer'] != answer) {
     await db.insert('training_card', {
@@ -346,10 +377,12 @@ final trainingSummaryProvider = FutureProvider.autoDispose<TrainingSummary?>((Re
   return (
     openings: cards.where((card) => card.kind == TrainingKind.opening).length,
     mistakes: cards.where((card) => card.kind == TrainingKind.mistake).length,
-    books: cards.where((card) => card.kind == TrainingKind.book).length,
+    books: cards
+        .where((card) => card.kind == TrainingKind.book || card.kind == TrainingKind.imported)
+        .length,
     openingCards: totalOf(TrainingKind.opening),
     mistakeCards: totalOf(TrainingKind.mistake),
-    bookCards: totalOf(TrainingKind.book),
+    bookCards: totalOf(TrainingKind.book) + totalOf(TrainingKind.imported),
   );
 }, name: 'TrainingSummaryProvider');
 
@@ -540,6 +573,7 @@ class BookPuzzles(final Ref ref) {
 
   void _changed(String bookId) {
     ref.invalidate(trainingSummaryProvider);
+    ref.invalidate(yourPuzzlesProvider);
     ref.invalidate(bookPuzzleSourcesProvider);
     ref.invalidate(bookPuzzleIdsProvider(bookId));
   }
@@ -565,3 +599,146 @@ final bookPuzzleIdsProvider = FutureProvider.autoDispose.family<ISet<String>, St
   );
   return {for (final row in rows) row['id']! as String}.lock;
 }, name: 'BookPuzzleIdsProvider');
+
+/// Where a position added as a puzzle comes from ("From" when adding it).
+enum PuzzleSource(final String label) {
+  chessTempo('Chess Tempo'),
+  chessCom('chess.com'),
+  book('A book'),
+  other('Other'),
+}
+
+/// How the user's puzzles of some kinds stand: how many there are, are due now (and new ones
+/// allowed today), are being learnt and are learnt (right 3 times in a row, the last after a gap of
+/// 3 weeks or more).
+typedef PuzzleCounts = ({int total, int due, int learning, int learnt});
+
+/// Whether [card] is learnt: right 3 times in a row, the last after a gap of 3 weeks or more.
+bool isLearnt(TrainingCard card) => card.reps >= 3 && card.intervalDays >= 21;
+
+/// The user's puzzles: the cards of each of [kPuzzleKinds], and the ones to review now.
+typedef YourPuzzles = ({
+  IMap<TrainingKind, PuzzleCounts> byKind,
+  IList<TrainingCard> toReview,
+  IList<TrainingCard> imported,
+});
+
+final yourPuzzlesProvider = FutureProvider.autoDispose<YourPuzzles?>((Ref ref) async {
+  final authUser = ref.watch(authControllerProvider);
+  if (authUser == null) return null;
+  final db = await ref.watch(knightlyDatabaseProvider.future);
+  final now = DateTime.now();
+  final byKind = <TrainingKind, PuzzleCounts>{};
+  final toReview = <TrainingCard>[];
+  IList<TrainingCard> imported = const IListConst([]);
+  for (final kind in kPuzzleKinds) {
+    final cards = await readTrainingCards(db, authUser.user.id, kind: kind);
+    final queue = await readTrainingQueue(db, authUser.user.id, now: now, kind: kind);
+    toReview.addAll([...queue.due, ...queue.fresh]);
+    final learnt = cards.where(isLearnt).length;
+    byKind[kind] = (
+      total: cards.length,
+      due: queue.due.length + queue.fresh.length,
+      learning: cards.length - learnt,
+      learnt: learnt,
+    );
+    if (kind == TrainingKind.imported) imported = cards.reversed.toIList();
+  }
+  return (byKind: byKind.lock, toReview: toReview.toIList(), imported: imported);
+}, name: 'YourPuzzlesProvider');
+
+/// The puzzles the user made (imported and from books), the latest first. Reloaded with
+/// [yourPuzzlesProvider], so invalidating that one refreshes this list too.
+final myPuzzleCardsProvider = FutureProvider.autoDispose<IList<TrainingCard>>((Ref ref) async {
+  final authUser = ref.watch(authControllerProvider);
+  if (authUser == null) return const IListConst([]);
+  await ref.watch(yourPuzzlesProvider.future);
+  final db = await ref.watch(knightlyDatabaseProvider.future);
+  final cards = await readTrainingCards(db, authUser.user.id);
+  return cards.reversed
+      .where((card) => card.kind == TrainingKind.imported || card.kind == TrainingKind.book)
+      .toIList();
+}, name: 'MyPuzzleCardsProvider');
+
+/// Where the puzzle [card] comes from: its source's label ("Chess Tempo"), or its book's title.
+String puzzleSourceLabel(TrainingCard card) => switch (card.kind) {
+  TrainingKind.book => card.title.split(kBookPuzzleTitleSeparator).first,
+  _ => PuzzleSource.values.asNameMap()[card.sourceId]?.label ?? card.sourceId,
+};
+
+/// Saves a puzzle of [position] that the user added: [answer] the move to find, [source] where it
+/// comes from. Returns false when no one is signed in.
+Future<bool> saveImportedPuzzle(
+  Ref ref, {
+  required Position position,
+  required Move answer,
+  required PuzzleSource source,
+  Iterable<String> alsoRight = const [],
+  PuzzleSetup? setup,
+  Iterable<String> line = const [],
+}) async {
+  final authUser = ref.read(authControllerProvider);
+  if (authUser == null) return false;
+  final db = await ref.read(knightlyDatabaseProvider.future);
+  final fen = position.fen;
+  final now = DateTime.now();
+  await saveTrainingCard(
+    db,
+    userId: authUser.user.id,
+    id: 'imported:${fen.split(' ').take(2).join(' ')}',
+    kind: TrainingKind.imported,
+    sourceId: source.name,
+    fen: fen,
+    answer: answer.uci,
+    path: const [],
+    orientation: position.turn,
+    title: '${source.label} · ${now.day} ${_months[now.month - 1]}',
+    alsoRight: alsoRight,
+    setup: setup,
+    line: line,
+  );
+  ref.invalidate(yourPuzzlesProvider);
+  ref.invalidate(trainingSummaryProvider);
+  return true;
+}
+
+const _months = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+/// A provider to save the puzzles the user adds.
+final importedPuzzlesProvider = Provider<ImportedPuzzles>(
+  (Ref ref) => ImportedPuzzles(ref),
+  name: 'ImportedPuzzlesProvider',
+);
+
+/// Saves the puzzles the user adds.
+class ImportedPuzzles(final Ref ref) {
+  Future<bool> save({
+    required Position position,
+    required Move answer,
+    required PuzzleSource source,
+    Iterable<String> alsoRight = const [],
+    PuzzleSetup? setup,
+    Iterable<String> line = const [],
+  }) => saveImportedPuzzle(
+    ref,
+    position: position,
+    answer: answer,
+    source: source,
+    alsoRight: alsoRight,
+    setup: setup,
+    line: line,
+  );
+}

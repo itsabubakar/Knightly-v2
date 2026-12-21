@@ -48,6 +48,28 @@ Future<void> openSharedBook(BuildContext context, String fileName, Uint8List byt
   }
 }
 
+/// [book]'s format and where the reader is in it: "PDF · page 46 of 260 · 18 %".
+String bookProgressLine(LibraryBook book) {
+  final percent = book.blocks == 0 ? 0 : book.position * 100 ~/ book.blocks;
+  return [
+    if (book.format == 'pdf') 'PDF' else 'EPUB',
+    if (book.openedAt == null)
+      'not started'
+    else ...[
+      if (book.format == 'pdf') 'page ${book.position + 1} of ${book.blocks}',
+      '$percent %',
+    ],
+  ].join(' · ');
+}
+
+/// Opens [book] in its reader, where it was left.
+Future<void> openLibraryBook(BuildContext context, LibraryBook book, {int? page}) =>
+    Navigator.of(context).pushHidingTabBar(
+      book.format == 'pdf'
+          ? PdfReaderScreen.buildRoute(bookId: book.id, page: page ?? book.position)
+          : BookReaderScreen.buildRoute(bookId: book.id, position: book.position),
+    );
+
 /// The books read in Knightly: DRM-free EPUBs and PDFs added from the phone's files, each opened in
 /// its reader where it was left.
 class const BooksScreen({super.key}) extends ConsumerStatefulWidget {
@@ -83,11 +105,7 @@ class _BooksScreenState() extends ConsumerState<BooksScreen> {
     }
   }
 
-  void _open(LibraryBook book, {int? page}) => Navigator.of(context).pushHidingTabBar(
-    book.format == 'pdf'
-        ? PdfReaderScreen.buildRoute(bookId: book.id, page: page ?? book.position)
-        : BookReaderScreen.buildRoute(bookId: book.id, position: book.position),
-  );
+  void _open(LibraryBook book, {int? page}) => openLibraryBook(context, book, page: page);
 
   Future<void> _rename(LibraryBook book) async {
     final input = TextEditingController(text: book.title);
@@ -185,20 +203,6 @@ class _BooksScreenState() extends ConsumerState<BooksScreen> {
     ],
   );
 
-  /// The book's format and where the reader is in it: "PDF · page 46 of 260 · 18 %".
-  String _where(LibraryBook book) {
-    final percent = book.blocks == 0 ? 0 : book.position * 100 ~/ book.blocks;
-    return [
-      if (book.format == 'pdf') 'PDF' else 'EPUB',
-      if (book.openedAt == null)
-        'not started'
-      else ...[
-        if (book.format == 'pdf') 'page ${book.position + 1} of ${book.blocks}',
-        '$percent %',
-      ],
-    ].join(' · ');
-  }
-
   @override
   Widget build(BuildContext context) {
     final books = ref.watch(libraryProvider);
@@ -294,7 +298,7 @@ class _BooksScreenState() extends ConsumerState<BooksScreen> {
                                           style: Styles.bold,
                                         ),
                                         Text(
-                                          _where(last),
+                                          bookProgressLine(last),
                                           style: TextStyle(color: scheme.onSurfaceVariant),
                                         ),
                                         const SizedBox(height: 6),
@@ -347,7 +351,10 @@ class _BooksScreenState() extends ConsumerState<BooksScreen> {
                     title: Text(book.title, maxLines: 2, overflow: TextOverflow.ellipsis),
                     subtitle: Text(
                       [
-                        [if (book.author.isNotEmpty) book.author, _where(book)].join(' · '),
+                        [
+                          if (book.author.isNotEmpty) book.author,
+                          bookProgressLine(book),
+                        ].join(' · '),
                         if (book.diagrams > 0 || made > 0)
                           [
                             if (book.diagrams > 0) '${book.diagrams} diagrams',

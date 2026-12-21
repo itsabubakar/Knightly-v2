@@ -34,11 +34,24 @@ typedef MoveTag = ({int ply, String san, String tagId});
 class const GameReviewState({
   required final IList<MoveTag> tags,
   final ISet<String> verdicts = const ISetConst({}),
+
+  /// The tags Knightly put (auto tagging), by [autoKey]: the tactic's theme and why.
+  final IMap<String, AutoTagNote> auto = const IMapConst({}),
 }) {
   /// The tags of the move at [ply].
   ISet<String> tagsAt(int ply) =>
       tags.where((tag) => tag.ply == ply).map((tag) => tag.tagId).toISet();
+
+  /// What Knightly said of the tag [tagId] it put on the move at [ply]; null for the user's tags.
+  AutoTagNote? autoAt(int ply, String tagId) => auto[autoKey(ply, tagId)];
 }
+
+/// What Knightly said of a tag it put: the [theme] of a missed tactic (a `TacticTheme` name) and
+/// the [reason].
+typedef AutoTagNote = ({String? theme, String reason});
+
+/// The key of a move's tag in [GameReviewState.auto].
+String autoKey(int ply, String tagId) => '$ply:$tagId';
 
 /// The review of the signed in user's game; empty when signed out.
 final gameReviewProvider = AsyncNotifierProvider.autoDispose
@@ -68,11 +81,41 @@ class GameReviewNotifier(final GameId gameId) extends AsyncNotifier<GameReviewSt
     final userId = authUser.user.id;
     // Read before the first await: the sheet may be closed, and this provider disposed, meanwhile.
     final progression = ref.read(progressionProvider.notifier);
-    final discipline = ref.read(tagListProvider.notifier).byId(tagId)?.discipline;
+    final tagList = ref.read(tagListProvider.notifier);
+    final discipline = tagList.byId(tagId)?.discipline;
     final db = await ref.read(knightlyDatabaseProvider.future);
     final eventId = 'tag:$gameId:$ply:$tagId';
     final isTagged = (await future).tagsAt(ply).contains(tagId);
     await db.transaction((txn) async {
+      // Changing Knightly's tags on a move makes them the user's: those kept get their XP.
+      final autoTags = [
+        for (final row in await txn.query(
+          'move_tag',
+          columns: ['tag'],
+          where: 'gameId = ? AND userId = ? AND ply = ? AND auto = 1',
+          whereArgs: [gameId.value, userId.value, ply],
+        ))
+          row['tag']! as String,
+      ];
+      if (autoTags.isNotEmpty) {
+        await txn.update(
+          'move_tag',
+          {'auto': 0, 'theme': null, 'reason': null},
+          where: 'gameId = ? AND userId = ? AND ply = ? AND auto = 1',
+          whereArgs: [gameId.value, userId.value, ply],
+        );
+        for (final kept in autoTags) {
+          if (kept == tagId) continue;
+          await txn.insert('xp_event', {
+            'id': 'tag:$gameId:$ply:$kept',
+            'userId': userId.value,
+            'source': 'tag',
+            'xp': kMoveTaggedXp,
+            'discipline': tagList.byId(kept)?.discipline?.name,
+            'createdAt': DateTime.now().millisecondsSinceEpoch,
+          }, conflictAlgorithm: ConflictAlgorithm.ignore);
+        }
+      }
       if (isTagged) {
         await txn.delete(
           'move_tag',
@@ -185,6 +228,14 @@ class GameReviewNotifier(final GameId gameId) extends AsyncNotifier<GameReviewSt
           (ply: row['ply']! as int, san: row['san']! as String, tagId: row['tag']! as String),
       ].toIList(),
       verdicts: {for (final row in verdicts) row['tag']! as String}.toISet(),
+      auto: {
+        for (final row in tags)
+          if (row['auto'] == 1)
+            autoKey(row['ply']! as int, row['tag']! as String): (
+              theme: row['theme'] as String?,
+              reason: (row['reason'] as String?) ?? '',
+            ),
+      }.lock,
     );
   }
 }

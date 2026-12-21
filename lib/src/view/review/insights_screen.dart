@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_controller.dart';
 import 'package:lichess_mobile/src/model/progression/progression.dart';
+import 'package:lichess_mobile/src/model/review/auto_tagging.dart';
 import 'package:lichess_mobile/src/model/review/game_review.dart';
 import 'package:lichess_mobile/src/model/review/game_tags.dart';
 import 'package:lichess_mobile/src/model/review/insights.dart';
@@ -20,6 +21,7 @@ import 'package:lichess_mobile/src/utils/navigation.dart';
 import 'package:lichess_mobile/src/view/analysis/analysis_screen.dart';
 import 'package:lichess_mobile/src/view/review/pattern_screen.dart';
 import 'package:lichess_mobile/src/view/review/tag_list_screen.dart';
+import 'package:lichess_mobile/src/view/review/tagging_settings_screen.dart';
 import 'package:lichess_mobile/src/view/review/to_tag_screen.dart';
 import 'package:lichess_mobile/src/widgets/platform.dart';
 import 'package:lichess_mobile/src/widgets/platform_tab_bar.dart';
@@ -101,6 +103,12 @@ class _InsightsScreenState()
             icon: const Icon(Icons.sell_outlined),
             onPressed: () => Navigator.of(context).push(TagListScreen.buildRoute()),
           ),
+          IconButton(
+            key: const ValueKey('insights-settings'),
+            tooltip: 'Tagging and insights',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => Navigator.of(context).push(TaggingSettingsScreen.buildRoute()),
+          ),
         ],
         bottom: PlatformTabBar(controller: _tabs, tabs: const ['Overview', 'Patterns', 'Games']),
       ),
@@ -170,6 +178,19 @@ class const _Overview({required final InsightsData data, required final Insights
     // The focus chosen in the weekly review, in cobalt.
     final focus = ref.watch(currentFocusProvider).value?.focusTag;
     final top = data.headline;
+    final auto = ref.watch(autoTagSettingsProvider.select((s) => s.mode)) == TagMode.automatically;
+    // The games only Knightly tagged (auto tagging), and those the user tagged.
+    final autoNotes = ref.watch(autoTagNotesProvider).value;
+    final byKnightly = data.games
+        .where(
+          (game) =>
+              game.tags.isNotEmpty &&
+              game.tags.every(
+                (tag) =>
+                    autoNotes?[autoNoteKey(game.info.gameId.value, tag.ply, tag.tagId)] != null,
+              ),
+        )
+        .length;
     final maxPhase = data.phases.values.fold(0, math.max);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16.0, 12.0, 16.0, 32.0),
@@ -181,8 +202,10 @@ class const _Overview({required final InsightsData data, required final Insights
           ),
           const SizedBox(height: 8.0),
           Text(
-            'Open one of your finished games, tap Tag on the moves that went wrong, and they come '
-            'together here.',
+            auto
+                ? 'Knightly tags your games as they’re analysed: their mistakes come together here.'
+                : 'Open one of your finished games, tap Tag on the moves that went wrong, and they '
+                      'come together here.',
             style: TextStyle(color: scheme.onSurfaceVariant),
           ),
         ] else ...[
@@ -206,7 +229,10 @@ class const _Overview({required final InsightsData data, required final Insights
         ],
         const SizedBox(height: 8.0),
         Text(
-          'From ${data.gamesPlayed} games played: ${data.games.length} reviewed by you.',
+          byKnightly == 0
+              ? 'From ${data.gamesPlayed} games played: ${data.games.length} reviewed by you.'
+              : 'From ${data.gamesPlayed} games played: $byKnightly tagged by Knightly, '
+                    '${data.games.length - byKnightly} by you.',
           style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12.0),
         ),
         if (toTag > 0) ...[

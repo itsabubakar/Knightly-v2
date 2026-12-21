@@ -27,7 +27,10 @@ enum HomeEditableWidget(
   dailyPuzzle(false),
 
   /// The bookmarked studies.
-  bookmarkedStudies(false);
+  bookmarkedStudies(false),
+
+  /// Knightly: the books read last, to continue.
+  books(false);
 
   /// The widgets the user orders on the phone's Home, in their default order.
   static const defaultOrder = IListConst<HomeEditableWidget>([
@@ -37,6 +40,7 @@ enum HomeEditableWidget(
     dailyPuzzle,
     ongoingGames,
     bookmarkedStudies,
+    books,
     friends,
     recentGames,
     blogCarousel,
@@ -57,6 +61,7 @@ enum HomeEditableWidget(
     HomeEditableWidget.dailyTraining => "Today's training",
     HomeEditableWidget.dailyPuzzle => l10n.puzzlePuzzleOfTheDay,
     HomeEditableWidget.bookmarkedStudies => 'Bookmarked studies',
+    HomeEditableWidget.books => 'Books',
   };
 
   /// What the widget shows, under its name in the customize screen.
@@ -67,6 +72,7 @@ enum HomeEditableWidget(
     HomeEditableWidget.dailyPuzzle => "Lichess's daily puzzle",
     HomeEditableWidget.ongoingGames => 'Live and correspondence',
     HomeEditableWidget.bookmarkedStudies => 'Your saved lichess studies',
+    HomeEditableWidget.books => 'The books you read last',
     HomeEditableWidget.friends => 'Watch or challenge',
     HomeEditableWidget.recentGames => 'Your last finished games',
     HomeEditableWidget.blogCarousel => 'Lichess blog posts',

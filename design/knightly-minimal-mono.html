@@ -825,6 +825,8 @@ footer p + p{margin-top:8px}
 .shot .board{width:100%}
 .shotbar{display:flex;justify-content:space-between;font-size:11px;margin-bottom:8px;color:#bbb}
 .shotbad{font-size:12px;margin-top:8px;color:#E8836B;font-weight:700}
+.rdo{width:18px;height:18px;border-radius:50%;border:2px solid var(--line2);flex:none}
+.rdo.on{border:6px solid var(--acc)}
 .scanbox{position:relative}
 .scanbox::before{content:"";position:absolute;inset:-3px;border:2px solid var(--acc);border-radius:2px;z-index:2}
 .scanbox::after{content:"";position:absolute;left:0;right:0;height:2px;background:var(--acc);box-shadow:0 0 10px var(--acc);z-index:3;animation:scanline 1.6s ease-in-out infinite alternate}
@@ -1056,6 +1058,7 @@ footer p + p{margin-top:8px}
     <a href="#weekly-review">Weekly review</a>
     <a href="#weekly-proto">Weekly prototype</a>
     <a href="#insights">Insights</a>
+    <a href="#autotag-proto">Auto tagging</a>
     <a href="#report-quality">Report quality</a>
     <a href="#profile">Profile</a>
     <a href="#player">Player</a>
@@ -6157,6 +6160,8 @@ footer p + p{margin-top:8px}
 
 
 
+
+
 <section class="docsec" id="tagging">
   <div class="secnum">3 · Screens · Analysis</div>
   <h2 class="doc">Tagging, step by step<span class="ddir">Design direction · not built</span></h2>
@@ -6609,6 +6614,309 @@ footer p + p{margin-top:8px}
   </div>
   <div class="callout"><b>As built.</b> Where the app differs from this design:<ul style="margin:8px 0 0 18px"><li><b>Go through the cases</b> includes only the cases the background analysis also flagged (its mistake cards): those are the ones where the best move is known. Cases tagged on moves it didn't flag are listed, and open in the game, but aren't in the walkthrough.</li><li><b>Game timelines</b> are full length only for games tagged from now on: a game's length is saved when it's tagged. Older reviewed games draw their timeline up to their last tagged move.</li><li><b>Game phases</b> come from the move number (the opening up to move 12, the endgame from move 36), not from the material on the board.</li></ul></div>
 </section>
+
+<section class="docsec" id="autotag-proto">
+  <div class="secnum">3 · Prototype · Progress · Insights</div>
+  <h2 class="doc">Auto tagging<span class="ddir">Clickable prototype · not built</span></h2>
+  <p class="d">Part of tagging and insights: a setting for who tags your games. <b>Myself</b> (today, the default) is for players who want to think each mistake through. <b>Automatically</b> is for those who'd rather just read their insights: Knightly tags each mistake as soon as the game is analysed, from rules ported from lichess's own puzzle tagger (fork, pin, hanging piece, back rank…), with the clock and the phase of the game. Everything runs on the phone. Every auto tag says why, and you can change it. <b>Auto tags are ordinary tags</b>: Insights, the weekly review and the monthly report are built from them exactly as from yours. Tap the phone as you would the app; the list on the left jumps to any screen.</p>
+  <div class="ptp"><nav class="ptp-map"></nav><div class="ptp-stage B">
+
+<!-- ============ The setting ============ -->
+<div class="ptp-s" data-sid="at0" data-group="The setting" data-title="Tagging and insights">
+  <figure class="phone"><div class="screen fix">
+    <div class="sbar" data-t="19:30"></div>
+    <div class="body">
+      <div class="appbar"><svg class="ic" data-go="at5"><use href="#i-back"/></svg><span class="ttl">Tagging and insights</span></div>
+      <div class="sec" style="margin-top:4px"><span class="cap"><b>Tagging</b></span></div>
+      <div class="row" data-go="at1"><svg class="ic s18"><use href="#i-tag"/></svg><div class="t"><b>Tag my games</b><span>Myself</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+      <div class="row"><svg class="ic s18"><use href="#i-edit"/></svg><div class="t"><b>Your tags</b><span>9 starter tags · 2 of your own</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+      <div class="row"><svg class="ic s18"><use href="#i-cpu"/></svg><div class="t"><b>Analyse new games</b><span>On the phone, while charging</span></div><span class="tog on"></span></div>
+      <div class="sec"><span class="cap"><b>Insights</b></span></div>
+      <div class="row"><svg class="ic s18"><use href="#i-check"/></svg><div class="t"><b>Weekly review</b><span>Saturday · 11:00</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+      <div class="row"><svg class="ic s18"><use href="#i-progress"/></svg><div class="t"><b>Monthly report</b><span>On the 1st · notification on</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+    </div>
+  </div></figure>
+  <aside class="ptp-note"><h3>Tagging and insights</h3><ul>
+    <li>One settings screen for everything that feeds Insights: who tags, your tag list, the analysis of new games, and the weekly and monthly reviews built from them.</li>
+    <li>Opened from Insights (⚙, top right) and from Settings › Tagging and insights. Tap <b>Tag my games</b>.</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="at1" data-group="The setting" data-title="Myself or automatically">
+  <figure class="phone"><div class="screen fix">
+    <div class="sbar" data-t="19:30"></div>
+    <div class="body">
+      <div class="appbar"><svg class="ic" data-go="at0"><use href="#i-back"/></svg><span class="ttl">Tag my games</span></div>
+      <div class="row" data-go="at1"><span class="rdo"></span><div class="t"><b>Myself</b><span>You tag each flagged move, in reviews and Tag the rest. You remember better what you worked out yourself. +5 XP a tag.</span></div></div>
+      <div class="row" data-go="at3"><span class="rdo"></span><div class="t"><b>Automatically</b><span>Knightly tags each mistake when the game is analysed, and says why. You read your insights; change any tag you disagree with.</span></div></div>
+      <div class="sec"><span class="cap"><b>When automatic</b></span></div>
+      <div class="row" data-go="at2"><div class="t"><b>Which tags</b><span>9 of 9 starter tags · your own tags stay yours</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+      <div class="row"><div class="t"><b>Name the tactic</b><span>"Missed tactic · fork", not just "Missed tactic"</span></div><span class="tog on" data-tog></span></div>
+    </div>
+  </div></figure>
+  <aside class="ptp-note"><h3>Two ways</h3><ul>
+    <li><b>Myself</b> stays the default: tagging is how the patterns are learnt.</li>
+    <li><b>Automatically</b>: tap it. It can be switched back any time; tags already made are kept.</li>
+    <li><b>Name the tactic</b> adds the lichess theme found (fork, pin, skewer, back rank, hanging piece…) to the tag, so patterns can go one level deeper.</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="at2" data-group="The setting" data-title="Which tags">
+  <figure class="phone"><div class="screen fix">
+    <div class="sbar" data-t="19:31"></div>
+    <div class="body">
+      <div class="appbar"><svg class="ic" data-go="at1"><use href="#i-back"/></svg><span class="ttl">Which tags</span></div>
+      <p class="muted" style="font-size:12.5px;margin:2px 0 6px">The ones turned off are left for you to tag.</p>
+      <div class="sec" style="margin-top:4px"><span class="cap"><b>Sure</b></span></div>
+      <div class="row"><div class="t"><b>Time trouble</b><span>Under 10 s, or 10 % of your time</span></div><span class="tog on" data-tog></span></div>
+      <div class="row"><div class="t"><b>Opening mistake</b><span>By move 12</span></div><span class="tog on" data-tog></span></div>
+      <div class="row"><div class="t"><b>Endgame technique</b><span>From move 36, or little material left</span></div><span class="tog on" data-tog></span></div>
+      <div class="sec"><span class="cap"><b>Usually right</b></span></div>
+      <div class="row"><div class="t"><b>Hanging piece</b><span>Their best reply wins a piece you left undefended</span></div><span class="tog on" data-tog></span></div>
+      <div class="row"><div class="t"><b>Missed tactic</b><span>You missed a forcing win: fork, pin, mate…</span></div><span class="tog on" data-tog></span></div>
+      <div class="row"><div class="t"><b>Good move</b><span>You found the only move</span></div><span class="tog on" data-tog></span></div>
+      <div class="sec"><span class="cap"><b>Best guess</b></span></div>
+      <div class="row"><div class="t"><b>Calculation error</b><span>Your capture or check fails a few moves on</span></div><span class="tog on" data-tog></span></div>
+      <div class="row"><div class="t"><b>Positional error</b><span>Everything else: no material lost soon</span></div><span class="tog on" data-tog></span></div>
+      <p class="muted" style="font-size:12px;margin-top:10px">Good plan and your own tags can't be seen in the moves: always yours.</p>
+    </div>
+  </div></figure>
+  <aside class="ptp-note"><h3>Which tags</h3><ul>
+    <li>Grouped by how reliable the rule is, so you can let Knightly do the sure ones and keep the guesses for yourself.</li>
+    <li>A move gets one main tag (the first that fits, top to bottom) plus Time trouble when the clock was low.</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="at3" data-group="The setting" data-title="Your games so far">
+  <figure class="phone"><div class="screen fix">
+    <div class="sbar" data-t="19:31"></div>
+    <div class="body" style="opacity:.35">
+      <div class="appbar"><span class="ttl">Tag my games</span></div>
+      <div class="row"><span class="rdo"></span><div class="t"><b>Myself</b></div></div>
+      <div class="row"><span class="rdo on"></span><div class="t"><b>Automatically</b></div></div>
+    </div>
+    <div class="grow"></div>
+    <div class="sheet">
+      <div class="handle"></div>
+      <div class="sh"><b>Tag your games so far?</b><span></span></div>
+      <p style="font-size:13.5px;margin:10px 0 0">From now on, each new game is tagged once it's analysed. Your last 30 days can be done too:</p>
+      <div class="gstats"><div><b class="num">38</b><span>games</span></div><div><b class="num">29</b><span>analysed</span></div><div><b class="num">~6</b><span>minutes</span></div></div>
+      <p class="muted" style="font-size:12px;margin:8px 0 0">Moves you already tagged keep your tags.</p>
+      <div style="display:flex;gap:8px;margin-top:14px"><span class="btn ol" style="flex:1" data-go="at5">New games only</span><span class="btn" style="flex:1" data-go="at4">Tag 38 games</span></div>
+    </div>
+    <div class="gesture"></div>
+  </div></figure>
+  <aside class="ptp-note"><h3>The games so far</h3><ul>
+    <li>Asked once, when switching on. 9 of the 38 aren't analysed yet, so those take most of the time.</li>
+    <li>Your own tags are never overwritten.</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="at4" data-group="The setting" data-title="Tagging">
+  <figure class="phone"><div class="screen fix">
+    <div class="sbar" data-t="19:32"></div>
+    <div class="body">
+      <div class="appbar"><svg class="ic" data-go="at3"><use href="#i-x"/></svg><span class="ttl">Tagging your games</span></div>
+      <div class="d1" style="margin-top:14px">12 of 38.</div>
+      <div class="spinbar" style="margin:6px 0 0"><i></i></div>
+      <p class="muted" style="font-size:12.5px;margin:8px 0 0">Analysing vs ChessWiz9 · then 26 more · about 4 minutes</p>
+      <div class="sec"><span class="cap"><b>Found so far</b></span></div>
+      <div class="row"><div class="t"><b>Missed tactic</b><span>7 · forks 4, pins 2, back rank 1</span></div></div>
+      <div class="row"><div class="t"><b>Time trouble</b><span>5</span></div></div>
+      <div class="row"><div class="t"><b>Hanging piece</b><span>3</span></div></div>
+      <div class="row"><div class="t"><b>Opening mistake</b><span>2</span></div></div>
+      <span class="btn ol block" style="margin-top:18px" data-go="at5">Carry on in the background</span>
+    </div>
+  </div></figure>
+  <aside class="ptp-note"><h3>Tagging</h3><ul>
+    <li>Analysis first (the part that takes time), then the tagging, which is instant. What's found shows as it comes, by tag.</li>
+    <li>It carries on with the screen closed, with a progress notification, and stops if the battery gets low.</li>
+  </ul></aside>
+</div>
+
+<!-- ============ Reading the insights ============ -->
+<div class="ptp-s" data-sid="at5" data-group="Reading the insights" data-title="Insights, tagged for you">
+  <figure class="phone"><div class="screen fix">
+    <div class="sbar" data-t="19:40"></div>
+    <div class="body">
+      <div class="appbar"><span class="ttl">Insights</span><span class="icons"><svg class="ic" data-go="at0"><use href="#i-gear"/></svg></span></div>
+      <div class="ptabs" style="margin:0 0 10px"><span class="on">Overview</span><span>Patterns</span><span>Games</span></div>
+      <div class="gstats"><div><b class="num">38</b><span>games</span></div><div><b class="num">24</b><span>tagged by Knightly</span></div><div><b class="num">3</b><span>by you</span></div></div>
+      <div class="sec"><span class="cap"><b>Your patterns</b></span><span class="ct">30 days</span></div>
+      <div class="row" data-go="at6"><div class="t"><b>Missed tactic</b><span>9 · forks 5 · in 4 of your losses</span></div><span class="meta"><b>9</b>↑</span></div>
+      <div class="row"><div class="t"><b>Time trouble</b><span>6 · after move 30 · lost 4 of 6</span></div><span class="meta"><b>6</b>↑</span></div>
+      <div class="row"><div class="t"><b>Hanging piece</b><span>4 · all in Blitz</span></div><span class="meta"><b>4</b>↓</span></div>
+      <div class="row"><div class="t"><b>Opening mistake</b><span>3 · 2 in the Caro-Kann</span></div><span class="meta"><b>3</b></span></div>
+      <div class="sec"><span class="cap"><b>The headline</b></span></div>
+      <p style="font-size:13.5px;margin:6px 0 0">Forks are your most missed tactic: 5 in 30 days, 3 of them knight forks.</p>
+    </div>
+    <div class="tabbar" data-tab="progress"></div>
+  </div></figure>
+  <aside class="ptp-note"><h3>Insights, without tagging</h3><ul>
+    <li>The same Insights as today, filled in by the auto tags: patterns, trends and what they cost. "Tagged by Knightly / by you" says where they came from.</li>
+    <li>With <b>Name the tactic</b> on, a pattern is split by theme ("forks 5"), which makes the headline more specific than a tag alone.</li>
+    <li>Tap <b>Missed tactic</b>.</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="at6" data-group="Reading the insights" data-title="A pattern's cases">
+  <figure class="phone"><div class="screen fix">
+    <div class="sbar" data-t="19:41"></div>
+    <div class="body">
+      <div class="appbar"><svg class="ic" data-go="at5"><use href="#i-back"/></svg><span class="ttl">Missed tactic</span></div>
+      <div class="chips" style="margin-top:4px"><span class="chip on" data-radio="atth">All 9</span><span class="chip" data-radio="atth">Fork 5</span><span class="chip" data-radio="atth">Pin 2</span><span class="chip" data-radio="atth">Back rank 1</span><span class="chip" data-radio="atth">Other 1</span></div>
+      <div class="sec"><span class="cap"><b>Cases</b></span><span class="ct">latest first</span></div>
+      <div class="row" data-go="at7"><div class="board mini" data-fen="5rk1/ppr1bppp/2nqpn2/3p4/3P4/2NBPN1P/PP3PP1/R2Q1RK1"></div><div class="t"><b>Fork</b><span>vs Lena_K · move 18 · Nb5 forks queen and rook</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+      <div class="row"><div class="board mini" data-fen="r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR"></div><div class="t"><b>Pin</b><span>vs PawnStorm · move 12 · Bb5 pins the knight</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+      <div class="row"><div class="board mini" data-fen="6k1/5ppp/8/8/8/8/5PPP/3R2K1"></div><div class="t"><b>Back rank</b><span>vs ChessWiz9 · move 33 · tagged by you</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+      <span class="btn ol block" style="margin-top:16px">Redo these 9</span>
+    </div>
+  </div></figure>
+  <aside class="ptp-note"><h3>A pattern's cases</h3><ul>
+    <li>Each case says what the rule saw, in one line: the move missed and what it did. No "auto" label: someone who turned auto tagging on knows where the tags come from.</li>
+    <li><b>Redo these 9</b> turns them into a short session, as today. Tap the first case.</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="at7" data-group="Reading the insights" data-title="An auto tag, on the board">
+  <figure class="phone"><div class="screen fix">
+    <div class="sbar" data-t="19:42"></div>
+    <div class="gtop"><svg class="ic" data-go="at6"><use href="#i-back"/></svg><span>Analysis</span><svg class="ic"><use href="#i-dots"/></svg></div>
+    <div class="st"><b>Your game vs Lena_K · Lost</b><span>Move 18 · White · you played h3?</span></div>
+    <div class="an"><div class="ev"><i style="height:42%"></i></div><div class="board" data-coords data-fen="5rk1/ppr1bppp/2nqpn2/3p4/3P4/2NBPN1P/PP3PP1/R2Q1RK1" data-last="h2,h3" data-arrow="c3,b5"></div></div>
+    <div class="ub"><span><b class="mono" style="color:var(--text)">+1.9</b> · Stockfish 17 · depth 22</span><span class="sc"><svg class="ic s14"><use href="#i-clock"/></svg>4:12 left</span></div>
+    <div class="ptabs four" style="margin:8px 14px 0"><span class="on">Moves</span><span>Computer analysis</span><span>Explorer</span><span>Move times</span></div>
+    <div class="mvtext"><span>… 15. Ne1 Nc6 16. Bd3 Qd6 17. Nf3 Rc7</span> <b style="box-shadow:inset 0 -2px 0 var(--acc)">18. h3?</b><span style="display:inline-flex;align-items:center;margin-left:3px;color:var(--acc)"><svg class="ic s14"><use href="#i-tag"/></svg></span> a6 19. Ne2 …</div>
+    <div class="mynote" style="margin-top:8px"><div class="cap" style="font-size:10.5px">Why this tag</div><p style="font-family:inherit;font-size:13.5px"><b>Missed tactic · fork.</b> 18. Nb5 forks the queen on d6 and the rook on c7. You played h3, with 4:12 left.</p></div>
+    <div class="grow"></div>
+    <div class="bb"><div class="items"><div class="it"><svg class="ic s18"><use href="#i-menu"/></svg>Menu</div><div class="it w2"><svg class="ic s18"><use href="#i-arrow"/></svg>Best move arrow</div><div class="it on" data-go="at8"><span class="icw"><svg class="ic s18"><use href="#i-tag"/></svg></span>Tag</div><div class="it on"><span class="tog on"></span>Engine</div></div><div class="nav"><span><svg class="ic s18"><use href="#i-left"/></svg></span><span><svg class="ic s18"><use href="#i-right"/></svg></span></div><div class="gesture"></div></div>
+  </div></figure>
+  <aside class="ptp-note"><h3>An auto tag, on the board</h3><ul>
+    <li>The game opens at the move, on the analysis board as any tagged move does. The tag's reason is written out, and the arrow shows the move missed.</li>
+    <li>Disagree? Tap <b>Tag</b> to change it.</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="at8" data-group="Reading the insights" data-title="Change it">
+  <figure class="phone"><div class="screen fix">
+    <div class="sbar" data-t="19:42"></div>
+    <div class="gtop"><svg class="ic" data-go="at6"><use href="#i-back"/></svg><span>Analysis</span><svg class="ic"><use href="#i-dots"/></svg></div>
+    <div class="st"><b>Your game vs Lena_K · Lost</b><span>Move 18 · White · you played h3?</span></div>
+    <div class="an"><div class="ev"><i style="height:42%"></i></div><div class="board" data-coords data-fen="5rk1/ppr1bppp/2nqpn2/3p4/3P4/2NBPN1P/PP3PP1/R2Q1RK1" data-last="h2,h3" data-arrow="c3,b5"></div></div>
+    <div class="ub"><span><b class="mono" style="color:var(--text)">+1.9</b> · Stockfish 17 · depth 22</span><span class="sc"><svg class="ic s14"><use href="#i-clock"/></svg>4:12 left</span></div>
+    <div class="ptabs four" style="margin:8px 14px 0"><span class="on">Moves</span><span>Computer analysis</span><span>Explorer</span><span>Move times</span></div>
+    <div class="mvtext"><span>… 15. Ne1 Nc6 16. Bd3 Qd6 17. Nf3 Rc7</span> <b style="box-shadow:inset 0 -2px 0 var(--acc)">18. h3?</b><span style="display:inline-flex;align-items:center;margin-left:3px;color:var(--acc)"><svg class="ic s14"><use href="#i-tag"/></svg></span> a6 19. Ne2 …</div>
+    <div class="grow"></div>
+    <div class="bb"><div class="items"><div class="it"><svg class="ic s18"><use href="#i-menu"/></svg>Menu</div><div class="it w2"><svg class="ic s18"><use href="#i-arrow"/></svg>Best move arrow</div><div class="it on" data-go="at8"><span class="icw"><svg class="ic s18"><use href="#i-tag"/></svg></span>Tag</div><div class="it on"><span class="tog on"></span>Engine</div></div><div class="nav"><span><svg class="ic s18"><use href="#i-left"/></svg></span><span><svg class="ic s18"><use href="#i-right"/></svg></span></div><div class="gesture"></div></div>
+    <div class="scrim"><div class="sheet"><div class="handle"></div>
+      <div class="ptabs" style="margin:0 0 12px"><span class="on">Move 18 · h3</span><span>Game</span></div>
+      <p class="muted" style="font-size:12.5px;margin:0 0 8px">Knightly's tag: <b style="color:var(--text)">Missed tactic · fork</b></p>
+      <div class="sec" style="margin-top:0"><span class="cap"><b>Mistakes</b></span></div>
+      <div class="chips" style="margin-top:10px"><span class="chip" data-pick>Hanging piece</span><span class="chip on" data-pick>Missed tactic</span><span class="chip" data-pick>Calculation error</span><span class="chip" data-pick>Time trouble</span><span class="chip" data-pick>Opening mistake</span><span class="chip" data-pick>Positional error</span></div>
+      <div class="field" style="margin-top:12px"><span class="ph muted">Note (optional)</span></div>
+      <div style="display:flex;gap:8px;margin-top:12px"><span class="btn ol" style="flex:1" data-go="at7">Not a mistake</span><span class="btn" style="flex:1" data-go="at7">Save</span></div>
+    </div></div>
+  </div></figure>
+  <aside class="ptp-note"><h3>Change it</h3><ul>
+    <li>The usual tag sheet, with Knightly's tag shown above. Saving (even unchanged, with a note) makes the tag yours, with its +5 XP.</li>
+    <li>Changed tags are remembered, so later we can tell how often each rule is right.</li>
+  </ul></aside>
+</div>
+
+<!-- ============ The weekly review ============ -->
+<div class="ptp-s" data-sid="at9" data-group="The weekly review" data-title="The same weekly review">
+  <figure class="phone"><div class="screen fix">
+    <div class="sbar" data-t="11:00"></div>
+    <div class="body">
+      <div class="appbar"><svg class="ic"><use href="#i-x"/></svg><span class="ct">Weekly review</span></div>
+      <div class="cap" style="margin-top:6px">29 Nov – 5 Dec</div>
+      <div class="d1" style="margin-top:4px">11 games this week.</div>
+      <p class="muted" style="font-size:13px;margin:-4px 0 8px">About 12 minutes.</p>
+      <div class="row"><span class="cb"></span><div class="t"><b>1 · Look back</b><span>Last week's focus and plan</span></div></div>
+      <div class="row"><span class="cb"></span><div class="t"><b>2 · Review games</b><span>The 3 that need a look</span></div></div>
+      <div class="row"><span class="cb"></span><div class="t"><b>3 · Tag the rest</b><span>Knightly tagged 9 moves · look them over</span></div></div>
+      <div class="row"><span class="cb"></span><div class="t"><b>4 · Redo mistakes</b><span>7 positions</span></div></div>
+      <div class="row"><span class="cb"></span><div class="t"><b>5 · What came back</b><span>Your patterns this week</span></div></div>
+      <div class="row"><span class="cb"></span><div class="t"><b>6 · Next week</b><span>Focus, rule, plan</span></div></div>
+      <span class="btn block" style="margin-top:16px" data-go="at9b">Start</span>
+    </div>
+  </div></figure>
+  <aside class="ptp-note"><h3>The same weekly review</h3><ul>
+    <li>Auto tags are ordinary tags, so the weekly review is built from them as it is from yours: the same six steps, the same numbers, the same +50 XP.</li>
+    <li>Only step 3 changes: with nothing left untagged, it's a look over Knightly's tags instead of tagging. Skip to step 3.</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="at9b" data-group="The weekly review" data-title="Step 3: look over the tags">
+  <figure class="phone"><div class="screen fix">
+    <div class="sbar" data-t="11:10"></div>
+    <div class="body">
+      <div class="appbar"><svg class="ic" data-go="at9"><use href="#i-back"/></svg><span class="ct">3 of 6 · Tag the rest</span></div>
+      <div class="prog"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div>
+      <div class="d1" style="margin-top:0">Tagged for you.</div>
+      <p class="muted" style="font-size:13px;margin:-6px 0 4px">9 moves, tagged as the games were analysed. Tap one to see it or change it.</p>
+      <div class="row" data-go="at7"><div class="t"><b>Missed tactic · fork</b><span>vs Lena_K · move 18 · Nb5 forks queen and rook</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+      <div class="row"><div class="t"><b>Time trouble</b><span>vs kasparov_fan · move 31 · 9 s left</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+      <div class="row"><div class="t"><b>Hanging piece</b><span>vs PawnStorm · move 22 · the bishop on e3</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+      <div class="row"><div class="t"><b>Opening mistake</b><span>vs ChessWiz9 · move 9</span></div><svg class="ic s18 chev"><use href="#i-right"/></svg></div>
+      <p class="muted" style="font-size:12.5px;margin:8px 0 0">and 5 more</p>
+      <span class="btn block" style="margin-top:16px" data-go="at10">Looks right · next</span>
+    </div>
+  </div></figure>
+  <aside class="ptp-note"><h3>Step 3, auto tagged</h3><ul>
+    <li>The step stays, as a list to look over: nothing to do unless a tag looks wrong. A tag you change becomes yours (+5 XP), as in <i>Change it</i>.</li>
+    <li>The positions still come back in step 4 as usual, so the list shows the tag and the reason, not the best move.</li>
+  </ul></aside>
+</div>
+
+<div class="ptp-s" data-sid="at10" data-group="The weekly review" data-title="What came back, by tactic">
+  <figure class="phone"><div class="screen">
+    <div class="sbar" data-t="11:20"></div>
+    <div class="body">
+      <div class="appbar"><svg class="ic" data-go="at9b"><use href="#i-back"/></svg><span class="ct">5 of 6 · What came back</span></div>
+      <div class="d1" style="margin-top:0">What came back.</div>
+      <p class="muted" style="font-size:13px;margin:-6px 0 4px">Your tags this week, against your usual week.</p>
+      <div class="sec"><span class="cap"><b>Mistakes</b></span><span class="ct">this week · usual</span></div>
+      <div class="row"><div class="t"><b>Missed tactic</b><span>Forks 3, pins 1 · redo 2 of 4</span></div><div class="wbar"><i style="width:80%"></i><u style="left:40%"></u></div><span class="meta"><b>4</b>2</span></div>
+      <div class="row"><div class="t"><b>Time trouble</b><span>After move 30 · lost 2 of 3</span></div><div class="wbar"><i style="width:60%"></i><u style="left:60%"></u></div><span class="meta"><b>3</b>3</span></div>
+      <div class="row"><div class="t"><b>Hanging piece<span class="yt">Focus</span></b><span>Fewest in 8 weeks</span></div><div class="wbar acc"><i style="width:20%"></i><u style="left:60%"></u></div><span class="meta"><b style="color:var(--acc)">1</b>3</span></div>
+      <div class="sec"><span class="cap"><b>Suggested focus</b></span></div>
+      <p style="font-size:13.5px;margin:6px 0 0">Knight forks: 3 this week, all missed with more than a minute left. A chess problem, not a clock one.</p>
+      <span class="btn block" style="margin-top:20px" data-go="at11">Next: next week</span>
+    </div>
+  </div></figure>
+  <aside class="ptp-note"><h3>What came back</h3><ul>
+    <li>The same step, built the same way from the tags. With <b>Name the tactic</b> on, a pattern is also split by tactic, which makes the suggested focus sharper. Choosing the focus stays yours, in step 6.</li>
+  </ul></aside>
+</div>
+
+<!-- ============ The monthly report ============ -->
+<div class="ptp-s" data-sid="at11" data-group="The monthly report" data-title="The same monthly report">
+  <figure class="phone"><div class="screen">
+    <div class="sbar" data-t="09:00"></div>
+    <div class="body">
+      <div class="appbar"><svg class="ic" data-go="at5"><use href="#i-back"/></svg><span class="ct">November report</span></div>
+      <div class="d1" style="margin-top:0">November.</div>
+      <div class="gstats"><div><b class="num">41</b><span>games</span></div><div><b class="num">81 %</b><span>accuracy</span></div><div><b class="num">2.1</b><span>mistakes a game</span></div></div>
+      <div class="sec"><span class="cap"><b>Your patterns</b></span><span class="ct">vs October</span></div>
+      <div class="row"><div class="t"><b>Missed tactic</b><span>14 · forks 8, pins 3 · up from 9</span></div><span class="meta"><b>14</b>↑</span></div>
+      <div class="row"><div class="t"><b>Time trouble</b><span>9 · lost 6 of 9 · down from 13</span></div><span class="meta"><b>9</b>↓</span></div>
+      <div class="row"><div class="t"><b>Hanging piece</b><span>5 · the weekly focus twice · down from 11</span></div><span class="meta"><b>5</b>↓</span></div>
+      <p class="muted" style="font-size:12px;margin:10px 0 0">Tagged by Knightly 31 · by you 7</p>
+      <div class="sec"><span class="cap"><b>The month in one line</b></span></div>
+      <p style="font-size:13.5px;margin:6px 0 0">Hanging pieces halved since you made them your focus; forks are next.</p>
+    </div>
+    <div class="tabbar" data-tab="progress"></div>
+  </div></figure>
+  <aside class="ptp-note"><h3>The same monthly report</h3><ul>
+    <li>Built from the tags whoever made them: the patterns, their trend against last month and what they cost, as for someone who tags by hand.</li>
+    <li>One small line says where the tags came from. Switching between Myself and Automatically mid-month doesn't break the comparison: a tag is a tag.</li>
+  </ul></aside>
+</div>
+
+  </div><div class="ptp-notes"></div></div>
+</section>
+<!-- /ptp -->
 
 <section class="docsec" id="report-weekly">
   <div class="secnum">3 · Screens · Progress</div>

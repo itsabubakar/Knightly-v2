@@ -9,12 +9,10 @@ import 'package:lichess_mobile/src/model/book/library.dart';
 import 'package:lichess_mobile/src/model/book/pdf_diagram_finder.dart';
 import 'package:lichess_mobile/src/model/book/pdf_diagrams.dart';
 import 'package:lichess_mobile/src/model/book/pdf_text.dart';
-import 'package:lichess_mobile/src/model/common/chess.dart';
 import 'package:lichess_mobile/src/model/progression/xp_rules.dart';
 import 'package:lichess_mobile/src/model/study_tracker/study_tracker.dart'
     show kMaxStopwatchDuration;
 import 'package:lichess_mobile/src/utils/navigation.dart';
-import 'package:lichess_mobile/src/view/board_editor/board_editor_screen.dart';
 import 'package:lichess_mobile/src/view/book/book_board_panel.dart';
 import 'package:lichess_mobile/src/view/book/book_note_dialog.dart';
 import 'package:lichess_mobile/src/view/book/book_reader_widgets.dart';
@@ -179,8 +177,8 @@ class _PdfReaderScreenState() extends ConsumerState<PdfReaderScreen> {
     if (mounted) setState(() => _findingDiagrams = null);
   }
 
-  /// Shows the diagram [diagram] on the board: as the move it follows when it shows that move's
-  /// position, else as a position of its own.
+  /// Shows the diagram [diagram] on a board: as the move it follows, on the board above the text,
+  /// when it shows that move's position; else opened on a screen of its own.
   void _showDiagram(PdfDiagram diagram) {
     final text = _text;
     final move = text == null
@@ -193,8 +191,26 @@ class _PdfReaderScreenState() extends ConsumerState<PdfReaderScreen> {
     setState(() {
       _move = null;
       _diagram = (page: diagram.page, index: diagram.index);
-      _orientation = diagram.toPlay ?? diagram.orientation;
     });
+    final title = ref
+        .read(libraryProvider)
+        .value
+        ?.where((b) => b.id == widget.bookId)
+        .firstOrNull
+        ?.title;
+    Navigator.of(context).push(
+      PdfDiagramScreen.buildRoute(
+        bookId: widget.bookId,
+        bookTitle: title ?? 'Book',
+        diagram: diagram,
+        // The diagram shown, outlined and brought on screen on the page behind.
+        onShown: (shown) {
+          if (!mounted) return;
+          setState(() => _diagram = (page: shown.page, index: shown.index));
+          _scrollToDiagram(shown);
+        },
+      ),
+    );
   }
 
   /// Shows the move [index] on the board; [scroll] brings it on screen.
@@ -217,7 +233,12 @@ class _PdfReaderScreenState() extends ConsumerState<PdfReaderScreen> {
 
   /// Shows [diagram] on the board and brings it on screen.
   void _goToDiagram(PdfDiagram diagram) {
+    _scrollToDiagram(diagram);
     _showDiagram(diagram);
+  }
+
+  /// Brings [diagram] on screen.
+  void _scrollToDiagram(PdfDiagram diagram) {
     if (!_controller.isReady || diagram.page >= _pageSizes.length) return;
     final size = _pageSizes[diagram.page];
     unawaited(
@@ -439,27 +460,6 @@ class _PdfReaderScreenState() extends ConsumerState<PdfReaderScreen> {
     }
   }
 
-  /// Fixes [diagram]'s position in the board editor: the position used is kept, its squares checked.
-  Future<void> _fixDiagram(PdfDiagram diagram) async {
-    final fen = await Navigator.of(context).push(
-      BoardEditorScreen.buildPickRoute((
-        initialVariant: Variant.standard,
-        initialFen: diagramFen(diagram),
-        initialOrientation: _orientation,
-      )),
-    );
-    if (fen == null) return;
-    final parts = fen.split(' ');
-    await _library.checkDiagram(widget.bookId, diagram.page, diagram.index, placement: parts.first);
-    // The side to play set in the editor.
-    if (parts.length > 1) {
-      final toPlay = parts[1] == 'b' ? Side.black : Side.white;
-      if (toPlay != diagram.toPlay) {
-        await _library.setDiagramToPlay(widget.bookId, diagram.page, diagram.index, toPlay);
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final bookmarks = ref.watch(bookBookmarksProvider(widget.bookId)).value;
@@ -481,6 +481,7 @@ class _PdfReaderScreenState() extends ConsumerState<PdfReaderScreen> {
     for (final diagram in diagrams) {
       (diagramsByPage[diagram.page] ??= []).add(diagram);
     }
+    // The diagram last opened, outlined on the page.
     final diagramIndex = _diagram == null
         ? -1
         : diagrams.indexWhere((d) => d.page == _diagram!.page && d.index == _diagram!.index);
@@ -519,81 +520,6 @@ class _PdfReaderScreenState() extends ConsumerState<PdfReaderScreen> {
               key: const ValueKey('pdf-finding-diagrams'),
               value: total == 0 ? null : done / total,
               minHeight: 2,
-            ),
-          if (diagram != null)
-            BookBoardPanel(
-              bookId: widget.bookId,
-              fen: diagramFen(diagram),
-              marked: {for (final name in diagram.unsure) ?Square.parse(name)}.toISet(),
-              // A puzzle needs the side to play.
-              bookTitle: diagram.toPlay != null ? title ?? 'Book' : null,
-              place: 'p. ${diagram.page + 1}',
-              label: [
-                'Diagram, p. ${diagram.page + 1}',
-                switch (diagram.toPlay) {
-                  Side.white => 'White to play',
-                  Side.black => 'Black to play',
-                  null => 'Who plays?',
-                },
-              ].join(' · '),
-              details: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                child: Wrap(
-                  spacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  alignment: WrapAlignment.center,
-                  children: [
-                    if (diagram.toPlay == null)
-                      for (final side in Side.values)
-                        ActionChip(
-                          key: ValueKey('diagram-to-play-${side.name}'),
-                          label: Text(side == Side.white ? 'White to play' : 'Black to play'),
-                          onPressed: () {
-                            setState(() => _orientation = side);
-                            unawaited(
-                              _library.setDiagramToPlay(
-                                widget.bookId,
-                                diagram.page,
-                                diagram.index,
-                                side,
-                              ),
-                            );
-                          },
-                        ),
-                    Text(
-                      diagram.sure
-                          ? 'Read from the page · sure of every square'
-                          : diagram.unsure.isEmpty
-                          ? 'Check it against the page'
-                          : 'Check ${diagram.unsure.join(', ')} against the page: circled',
-                      key: const ValueKey('diagram-status'),
-                      style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
-                    ),
-                    if (!diagram.sure)
-                      TextButton(
-                        key: const ValueKey('diagram-right'),
-                        onPressed: () => unawaited(
-                          _library.checkDiagram(widget.bookId, diagram.page, diagram.index),
-                        ),
-                        child: const Text("It's right"),
-                      ),
-                    TextButton.icon(
-                      key: const ValueKey('diagram-edit'),
-                      icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: const Text('Fix'),
-                      onPressed: () => unawaited(_fixDiagram(diagram)),
-                    ),
-                  ],
-                ),
-              ),
-              orientation: _orientation,
-              figurines: figurines,
-              onClose: () => setState(() => _diagram = null),
-              onFlip: () => setState(() => _orientation = _orientation.opposite),
-              onPrevious: diagramIndex > 0 ? () => _goToDiagram(diagrams[diagramIndex - 1]) : null,
-              onNext: diagramIndex < diagrams.length - 1
-                  ? () => _goToDiagram(diagrams[diagramIndex + 1])
-                  : null,
             ),
           if ((_move, text) case (final move?, final text?))
             BookBoardPanel(

@@ -1,11 +1,14 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:dartchess/dartchess.dart' show Chess, Move, PgnGame, Position, Setup;
+import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lichess_mobile/src/model/training/training_cards.dart';
 import 'package:lichess_mobile/src/tab_navigation.dart';
-import 'package:lichess_mobile/src/view/board_editor/board_from_image.dart';
+import 'package:lichess_mobile/src/view/board_editor/picture_screens.dart';
 import 'package:lichess_mobile/src/view/book/books_screen.dart';
 import 'package:lichess_mobile/src/view/more/import_pgn_screen.dart';
 import 'package:logging/logging.dart';
@@ -14,6 +17,83 @@ final _logger = Logger('SharedPgn');
 
 const _methods = MethodChannel('mobile.lichess.org/share');
 const _events = EventChannel('mobile.lichess.org/share/events');
+
+/// Knightly: one position shared into the app, as a puzzle to make: where it comes from, the
+/// opponent's move that sets it up (played first), the move to find and the rest of the solution.
+typedef SharedPosition = ({
+  Position position,
+  PuzzleSource? source,
+  PuzzleSetup? setup,
+  Move? answer,
+  IList<String> line,
+});
+
+/// Knightly: the position in [text] shared into the app, when it is one position rather than a
+/// game: a FEN, or a PGN with a FEN (e.g. a Chess Tempo problem), with where it comes from (the
+/// PGN's Site). A PGN's moves are its solution: the first is the [SharedPosition.answer], the others
+/// the [SharedPosition.line]. Chess Tempo's FEN is the position before the opponent's last move: its
+/// first move is the opponent's, the [SharedPosition.setup], and the puzzle starts after it. Null
+/// for anything else (a game).
+@visibleForTesting
+SharedPosition? sharedPosition(String text) {
+  Position? positionOf(String fen) {
+    try {
+      return Chess.fromSetup(Setup.parseFen(fen.trim()));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  final trimmed = text.trim();
+  if (!trimmed.startsWith('[')) {
+    final position = positionOf(trimmed);
+    if (position == null) return null;
+    return (
+      position: position,
+      source: null,
+      setup: null,
+      answer: null,
+      line: const IListConst<String>([]),
+    );
+  }
+  try {
+    if (PgnGame.parseMultiGameLazy(trimmed).length != 1) return null;
+    final game = PgnGame.parsePgn(trimmed);
+    final fen = game.headers['FEN'];
+    if (fen == null) return null;
+    final start = positionOf(fen);
+    if (start == null) return null;
+    final site = (game.headers['Site'] ?? '').toLowerCase();
+    final source = site.contains('chesstempo')
+        ? PuzzleSource.chessTempo
+        : site.contains('chess.com')
+        ? PuzzleSource.chessCom
+        : null;
+    // The moves, as UCI, played through from the start.
+    var position = start;
+    final moves = <String>[];
+    for (final node in game.moves.mainline()) {
+      final move = position.parseSan(node.san);
+      // Moves that aren't legal here: a game, not a problem.
+      if (move == null) return null;
+      moves.add(move.uci);
+      position = position.play(move);
+    }
+    final setup = source == PuzzleSource.chessTempo && moves.isNotEmpty
+        ? (fen: start.fen, move: moves.removeAt(0))
+        : null;
+    final puzzle = setup == null ? start : start.play(Move.parse(setup.move)!);
+    return (
+      position: puzzle,
+      source: source,
+      setup: setup,
+      answer: moves.isEmpty ? null : Move.parse(moves.first),
+      line: moves.skip(1).toIList(),
+    );
+  } catch (_) {
+    return null;
+  }
+}
 
 final sharedPgnServiceProvider = Provider<SharedPgnService>((ref) {
   final service = SharedPgnService(ref);
@@ -24,8 +104,8 @@ final sharedPgnServiceProvider = Provider<SharedPgnService>((ref) {
 /// Handles PGN content shared into the app from other apps or opened from a
 /// `.pgn` file, routing it to the import screen.
 ///
-/// Knightly: also a picture shared into the app (on Android), whose board is read and opened in
-/// the board editor, and a PDF or EPUB book shared or opened, added to Books and opened. The
+/// Knightly: also pictures shared into the app (on Android), one or several, whose boards are read
+/// and checked on the picture screens, and a PDF or EPUB book shared or opened, added to Books and opened. The
 /// native side copies the file into the app's cache and delivers it as a map: its `kind` (image,
 /// pdf or epub), `path` and `name`.
 ///
@@ -66,6 +146,14 @@ class SharedPgnService(final Ref ref) {
   void _handlePgn(String pgnText) {
     final context = ref.read(currentNavigatorKeyProvider).currentContext;
     if (context == null || !context.mounted) return;
+    // Knightly: one position (a FEN, or a problem with no moves) gets the position sheet.
+    final shared = sharedPosition(pgnText);
+    if (shared != null) {
+      unawaited(
+        showPositionSheet(context, shared.position, source: shared.source, answer: shared.answer),
+      );
+      return;
+    }
     ImportPgnScreen.handlePgnText(context, pgnText);
   }
 
@@ -77,7 +165,14 @@ class SharedPgnService(final Ref ref) {
     if (context == null || !context.mounted) return;
     switch (file['kind']) {
       case 'image':
-        await openBoardFromSharedPicture(context, bytes);
+        // Several pictures shared at once come with all their paths, one per line.
+        final paths = file['paths']?.split('\n') ?? [path];
+        final pictures = [
+          bytes,
+          for (final other in paths.skip(1)) await File(other).readAsBytes(),
+        ];
+        if (!context.mounted) return;
+        await openPictures(Navigator.of(context), pictures);
       case final kind && ('pdf' || 'epub'):
         // The book's format goes by the end of its name.
         final name = file['name'] ?? 'Book';

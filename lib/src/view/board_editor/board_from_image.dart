@@ -3,13 +3,9 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lichess_mobile/src/model/board_editor/board_vision.dart';
-import 'package:lichess_mobile/src/model/board_scan/board_scan.dart'
-    show placementToFen, resolveOrientation;
+import 'package:lichess_mobile/src/model/board_scan/board_scan.dart' show resolveOrientation;
 import 'package:lichess_mobile/src/model/board_scan/board_scanner.dart';
-import 'package:lichess_mobile/src/model/common/chess.dart';
-import 'package:lichess_mobile/src/tab_navigation.dart';
 import 'package:lichess_mobile/src/utils/l10n_context.dart';
-import 'package:lichess_mobile/src/view/board_editor/board_editor_screen.dart';
 import 'package:lichess_mobile/src/widgets/adaptive_action_sheet.dart';
 import 'package:lichess_mobile/src/widgets/platform_alert_dialog.dart';
 import 'package:logging/logging.dart';
@@ -43,31 +39,6 @@ Future<void> showBoardFromImageSheet(
       ),
     ],
   );
-}
-
-/// Reads the board in a picture shared into the app (a screenshot, a book page), then opens the
-/// board editor on it, to check it and go on to analyse or play it.
-Future<void> openBoardFromSharedPicture(BuildContext context, Uint8List imageBytes) async {
-  final container = ProviderScope.containerOf(context, listen: false);
-  // Keeps the photo model's reader (the fallback) while the picture is read.
-  final reader = container.listen(boardReaderProvider, (_, _) {});
-  try {
-    final placement = await showDialog<String>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => _BoardFromImageDialog(imageBytes, reader.read(), flatFirst: true),
-    );
-    if (placement == null || !context.mounted) return;
-    await Navigator.of(context).pushHidingTabBar(
-      BoardEditorScreen.buildRoute((
-        initialVariant: Variant.standard,
-        initialFen: placementToFen(placement, 'w'),
-        initialOrientation: null,
-      )),
-    );
-  } finally {
-    reader.close();
-  }
 }
 
 Future<void> _readFrom(

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:dartchess/dartchess.dart';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
@@ -13,6 +15,7 @@ import 'package:lichess_mobile/src/model/puzzle/puzzle_angle.dart';
 import 'package:lichess_mobile/src/model/puzzle/puzzle_providers.dart';
 import 'package:lichess_mobile/src/model/puzzle/puzzle_theme.dart';
 import 'package:lichess_mobile/src/model/puzzle/streak_storage.dart';
+import 'package:lichess_mobile/src/model/training/training_cards.dart';
 import 'package:lichess_mobile/src/network/connectivity.dart';
 import 'package:lichess_mobile/src/service/puzzle_service.dart';
 import 'package:lichess_mobile/src/styles/knightly_theme.dart';
@@ -24,6 +27,8 @@ import 'package:lichess_mobile/src/utils/l10n_context.dart';
 import 'package:lichess_mobile/src/utils/screen.dart';
 import 'package:lichess_mobile/src/utils/string.dart';
 import 'package:lichess_mobile/src/view/account/account_menu.dart';
+import 'package:lichess_mobile/src/view/board_editor/picture_screens.dart';
+import 'package:lichess_mobile/src/view/book/books_screen.dart';
 import 'package:lichess_mobile/src/view/learn/learn_menu.dart';
 import 'package:lichess_mobile/src/view/puzzle/dashboard_screen.dart';
 import 'package:lichess_mobile/src/view/puzzle/puzzle_history_screen.dart';
@@ -31,6 +36,7 @@ import 'package:lichess_mobile/src/view/puzzle/puzzle_screen.dart';
 import 'package:lichess_mobile/src/view/puzzle/puzzle_themes_screen.dart';
 import 'package:lichess_mobile/src/view/puzzle/storm_screen.dart';
 import 'package:lichess_mobile/src/view/puzzle/streak_screen.dart';
+import 'package:lichess_mobile/src/view/training/your_puzzles_screen.dart';
 import 'package:lichess_mobile/src/widgets/board_preview.dart';
 import 'package:lichess_mobile/src/widgets/feedback.dart';
 import 'package:lichess_mobile/src/widgets/list.dart';
@@ -270,6 +276,7 @@ class const _PuzzleMenuListTile({
   final String? best,
   final VoidCallback? onTap,
   final bool enabled = true,
+  super.key,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -308,10 +315,41 @@ class const _PuzzleMenu() extends ConsumerWidget {
         ? null
         : ref.watch(stormDashboardProvider(authUser.user.id)).value?.highScore.allTime;
 
+    final yourPuzzles = authUser == null ? null : ref.watch(yourPuzzlesProvider).value;
+    final puzzleCount = yourPuzzles?.byKind.values.fold(0, (n, c) => n + c.total) ?? 0;
+    final puzzleDue = yourPuzzles?.toReview.length ?? 0;
     return ListSection(
       hasLeading: true,
       header: const Text('Modes'),
       children: [
+        // Knightly: the user's own puzzles (from their games, screenshots, books), and adding one.
+        if (authUser != null)
+          _PuzzleMenuListTile(
+            key: const ValueKey('train-your-puzzles'),
+            icon: Icons.extension_outlined,
+            title: 'Your puzzles',
+            subtitle: puzzleCount == 0
+                ? 'Add your own: a screenshot, a position, a book'
+                : 'From your games, imported · $puzzleCount'
+                      '${puzzleDue > 0 ? ' · $puzzleDue due' : ''}',
+            onTap: () => Navigator.of(context).push(YourPuzzlesScreen.buildRoute()),
+          ),
+        if (authUser != null)
+          _PuzzleMenuListTile(
+            key: const ValueKey('train-add-screenshot'),
+            icon: Icons.upload_outlined,
+            title: 'From a screenshot',
+            subtitle: 'Chess Tempo, Reddit… one or several, or share them to Knightly',
+            onTap: () => unawaited(showFromPictureSheet(context)),
+          ),
+        if (authUser != null)
+          _PuzzleMenuListTile(
+            key: const ValueKey('train-add-book'),
+            icon: Icons.menu_book_outlined,
+            title: 'From a book or PDF',
+            subtitle: 'Open it, tap a diagram',
+            onTap: () => Navigator.of(context).push(BooksScreen.buildRoute()),
+          ),
         _PuzzleMenuListTile(
           enabled: isOnline,
           icon: LichessIcons.streak,

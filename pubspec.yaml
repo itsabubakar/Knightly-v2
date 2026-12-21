@@ -2,7 +2,7 @@ name: lichess_mobile
 description: Lichess mobile app V2
 publish_to: "none"
 
-version: 1.6.0+010600 # Knightly's version: see README.md for how to bump it
+version: 1.6.6+010606 # Knightly's version: see README.md for how to bump it
 
 environment:
   sdk: ^3.14.0

@@ -96,6 +96,12 @@
                 <data android:mimeType="application/pdf" />
                 <data android:mimeType="application/epub+zip" />
             </intent-filter>
+            <!-- Knightly: several screenshots shared at once, read into a list of puzzles. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -109,6 +115,12 @@
                 <data android:mimeType="application/x-chess-pgn" />
                 <data android:mimeType="application/vnd.chess-pgn" />
                 <data android:mimeType="text/x-chess-pgn" />
+            </intent-filter>
+            <!-- Knightly: a PGN or FEN shared as text, e.g. a Chess Tempo problem's "Share". -->
+            <intent-filter>
+               <action android:name="android.intent.action.SEND" />
+               <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
 
             <!-- App Links verified against https://lichess.org/.well-known/assetlinks.json -->

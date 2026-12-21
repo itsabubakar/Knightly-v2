@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_controller.dart';
 import 'package:lichess_mobile/src/model/notifications/reminders.dart';
 import 'package:lichess_mobile/src/model/progression/progression.dart';
+import 'package:lichess_mobile/src/model/review/auto_tagging.dart';
 import 'package:lichess_mobile/src/model/review/game_review.dart';
 import 'package:lichess_mobile/src/model/review/game_tags.dart';
 import 'package:lichess_mobile/src/model/review/weekly_plan.dart';
@@ -114,11 +115,29 @@ class _WeeklyReviewScreenState() extends ConsumerState<WeeklyReviewScreen> {
     super.dispose();
   }
 
+  /// The tags Knightly put this week (auto tagging), to look over in Tag the rest: each with its
+  /// game, the move (the number of moves up to it), the tag and what Knightly said.
+  List<({WeekGame game, int ply, String tagId, AutoTagNote note})> _autoTags(
+    WeeklyReviewData data,
+  ) {
+    final notes = ref.read(autoTagNotesProvider).value;
+    final reviewed = ref.read(reviewedGamesProvider).value;
+    if (notes == null || notes.isEmpty || reviewed == null) return const [];
+    final byId = {for (final game in data.games) game.id.value: game};
+    return [
+      for (final game in reviewed)
+        if (byId[game.info.gameId.value] case final week?)
+          for (final tag in game.tags)
+            if (notes[autoNoteKey(game.info.gameId.value, tag.ply, tag.tagId)] case final note?)
+              (game: week, ply: tag.ply, tagId: tag.tagId, note: note),
+    ];
+  }
+
   /// The steps with something in them: Tag the rest and Redo are left out when empty.
   List<_Step> _steps(WeeklyReviewData data) => [
     for (final step in _Step.values)
       if (switch (step) {
-        _Step.tag => data.toTag > 0,
+        _Step.tag => data.toTag > 0 || _autoTags(data).isNotEmpty,
         _Step.redo => data.cardIds.isNotEmpty,
         _ => true,
       })
@@ -220,6 +239,9 @@ class _WeeklyReviewScreenState() extends ConsumerState<WeeklyReviewScreen> {
   @override
   Widget build(BuildContext context) {
     final data = ref.watch(weeklyReviewProvider);
+    // Knightly's tags of the week (auto tagging), for Tag the rest.
+    ref.watch(autoTagNotesProvider);
+    ref.watch(reviewedGamesProvider);
     final steps = switch (data) {
       AsyncData(value: final value?) => _steps(value),
       _ => _Step.values.toList(),
@@ -571,24 +593,60 @@ class _WeeklyReviewScreenState() extends ConsumerState<WeeklyReviewScreen> {
         ];
       }(),
       _Step.tag => [
-        ReviewTitle(
-          data.toTag == 1 ? 'One move to tag.' : '${_numberWord(data.toTag)} moves to tag.',
-          lead:
-              "The analysis flagged moves you haven't tagged, and an untagged move never reaches "
-              'a pattern. One at a time: what went wrong? The best move stays hidden, since '
-              'these positions come back in the next step.',
-        ),
-        const SizedBox(height: 16.0),
-        BlockButton(
-          key: const ValueKey('tag-the-rest'),
-          label: 'Tag ${data.toTag} ${data.toTag == 1 ? 'move' : 'moves'}',
-          onPressed: () async {
-            await Navigator.of(context).push(
-              ToTagScreen.buildRoute(gameIds: {for (final g in data.games) g.id.value}.toISet()),
-            );
-            ref.invalidate(weeklyReviewProvider);
-          },
-        ),
+        if (data.toTag > 0) ...[
+          ReviewTitle(
+            data.toTag == 1 ? 'One move to tag.' : '${_numberWord(data.toTag)} moves to tag.',
+            lead:
+                "The analysis flagged moves you haven't tagged, and an untagged move never "
+                'reaches a pattern. One at a time: what went wrong? The best move stays hidden, '
+                'since these positions come back in the next step.',
+          ),
+          const SizedBox(height: 16.0),
+          BlockButton(
+            key: const ValueKey('tag-the-rest'),
+            label: 'Tag ${data.toTag} ${data.toTag == 1 ? 'move' : 'moves'}',
+            onPressed: () async {
+              await Navigator.of(context).push(
+                ToTagScreen.buildRoute(gameIds: {for (final g in data.games) g.id.value}.toISet()),
+              );
+              ref.invalidate(weeklyReviewProvider);
+            },
+          ),
+        ],
+        // Knightly's tags of the week (auto tagging): to look over, and change if wrong.
+        if (_autoTags(data) case final autoTags when autoTags.isNotEmpty) ...[
+          if (data.toTag > 0) const SizedBox(height: 24.0),
+          ReviewTitle(
+            data.toTag > 0 ? 'And Knightly tagged ${autoTags.length}.' : 'Tagged for you.',
+            key: const ValueKey('auto-tagged'),
+            lead:
+                '${_numberWord(autoTags.length)} ${autoTags.length == 1 ? 'move' : 'moves'}, '
+                'tagged as the games were analysed. Tap one to see it or change it.',
+          ),
+          for (final tag in autoTags)
+            MonoRow(
+              key: ValueKey('auto-tag-${tag.game.id}-${tag.ply}-${tag.tagId}'),
+              title: autoTagLabel(
+                label(tag.tagId),
+                tag.note.theme,
+                nameTactic: ref.watch(autoTagSettingsProvider).nameTactic,
+              ),
+              subtitle: [
+                'vs ${tag.game.opponent} · move ${(tag.ply + 1) ~/ 2}',
+                // A missed tactic's reason names the move to find: it comes back in the next step.
+                if (tag.tagId != 'missed_tactic') tag.note.reason,
+              ].join(' · '),
+              onTap: () => Navigator.of(context).pushHidingTabBar(
+                AnalysisScreen.buildRoute(
+                  AnalysisOptions.archivedGame(
+                    orientation: tag.game.side,
+                    gameId: tag.game.id,
+                    initialMoveCursor: tag.ply,
+                  ),
+                ),
+              ),
+            ),
+        ],
         if (nextStep != null) ...[
           const SizedBox(height: 8.0),
           BlockButton(

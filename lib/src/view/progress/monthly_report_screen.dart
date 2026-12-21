@@ -301,7 +301,13 @@ class _MonthlyReportScreenState() extends ConsumerState<MonthlyReportScreen> {
             if (report.quality.mistakeTags.isNotEmpty)
               ListSection(
                 header: const Text('Most common mistake tags'),
-                headerTrailing: const Text('your tags'),
+                // Where the tags came from, when Knightly put some (auto tagging).
+                headerTrailing: Text(
+                  report.quality.autoTagged == 0
+                      ? 'your tags'
+                      : 'by Knightly ${report.quality.autoTagged} · by you '
+                            '${report.quality.mistakeTags.fold(0, (n, t) => n + t.count) - report.quality.autoTagged}',
+                ),
                 children: [
                   for (final tag in report.quality.mistakeTags.take(5))
                     _Line(label: tag.label, value: '${tag.count}'),

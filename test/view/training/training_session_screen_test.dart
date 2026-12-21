@@ -1,6 +1,3 @@
-@Skip('Set aside: the training screens (ROADMAP.md, Set aside).')
-library;
-
 import 'package:chessground/chessground.dart';
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -84,13 +81,14 @@ void main() {
     await playMove(tester, 'g7', 'g6', orientation: Side.black);
     await tester.pump();
     await _settleDb(tester);
-    expect(find.text('Correct!'), findsOneWidget);
+    expect(find.text('Solved'), findsOneWidget);
     expect(find.textContaining('Best: g6', findRichText: true), findsOneWidget);
     expect(find.textContaining('-0.4', findRichText: true), findsOneWidget);
   });
 
-  /// Opens a session with one card: 1. e4, the user's move as White.
-  Future<ProviderContainer> openSession(WidgetTester tester) async {
+  /// Opens a session with one card: 1. e4, the user's move as White; then an imported card (1. e4
+  /// e5, Nf3 as White) when [withImported].
+  Future<ProviderContainer> openSession(WidgetTester tester, {bool withImported = false}) async {
     final app = await makeTestProviderScopeApp(
       tester,
       authUser: fakeAuthUser,
@@ -117,6 +115,20 @@ void main() {
         orientation: Side.white,
         title: 'My White',
       );
+      if (withImported) {
+        await saveTrainingCard(
+          db,
+          userId: fakeAuthUser.user.id,
+          id: 'imported:1',
+          kind: TrainingKind.imported,
+          sourceId: 'screenshot',
+          fen: Chess.initial.play(Move.parse('e2e4')!).play(Move.parse('e7e5')!).fen,
+          answer: 'g1f3',
+          path: const [],
+          orientation: Side.white,
+          title: 'From a screenshot',
+        );
+      }
     });
     await tester.tap(find.text('Open'));
     await tester.pump();
@@ -125,22 +137,35 @@ void main() {
     return container;
   }
 
-  testWidgets('the right move: correct, and the session is done', (tester) async {
+  testWidgets('the right move: solved with the next review, and the session is done', (
+    tester,
+  ) async {
     final container = await openSession(tester);
     expect(find.text('My White'), findsOneWidget);
     expect(find.text('Your move: what does your repertoire play?'), findsOneWidget);
 
     await playMove(tester, 'e2', 'e4');
     await tester.pump();
-    expect(find.text('Correct!'), findsOneWidget);
+    expect(find.text('Solved'), findsOneWidget);
     await _settleDb(tester);
+    expect(find.text('Next tomorrow · right once'), findsOneWidget);
+    expect(find.text('Solution: e4'), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-analyse')), findsOneWidget);
     // It waits for Next.
     await tester.pump(const Duration(seconds: 2));
-    expect(find.text('Correct!'), findsOneWidget);
+    expect(find.text('Solved'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('training-next')));
     await tester.pump();
-    expect(find.text('Session done'), findsOneWidget);
-    expect(find.text('1 of 1 right the first time.'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('training-end-title'))).data,
+      'Done for today.',
+    );
+    expect(find.text('newly learnt'), findsOneWidget);
+    expect(find.text('Opening lines'), findsOneWidget);
+    expect(find.text('1 of 1 right'), findsOneWidget);
+    expect(find.text('100 %'), findsOneWidget);
+    expect(find.text('+1 XP'), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-more')), findsNothing);
 
     await tester.runAsync(() async {
       final db = await container.read(knightlyDatabaseProvider.future);
@@ -186,7 +211,8 @@ void main() {
     await playMove(tester, 'd2', 'd4');
     await tester.pump();
     await _settleDb(tester);
-    expect(find.text('Good: nearly as strong as the best move.'), findsOneWidget);
+    expect(find.text('Solved'), findsOneWidget);
+    expect(find.text('Best: e4 · d4 is nearly as strong'), findsOneWidget);
   });
 
   testWidgets('after a wrong move, the solution shows only when asked for', (tester) async {
@@ -213,7 +239,8 @@ void main() {
     await playMove(tester, 'e2', 'e4');
     await tester.pump();
     await _settleDb(tester);
-    expect(find.text("That's the move. It comes back later."), findsOneWidget);
+    expect(find.text('Right, after a miss'), findsOneWidget);
+    expect(find.text('Comes back later today'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('training-next')));
     await tester.pump();
     expect(find.text('My White'), findsOneWidget);
@@ -225,6 +252,127 @@ void main() {
     await _settleDb(tester);
     await tester.tap(find.byKey(const ValueKey('training-next')));
     await tester.pump();
-    expect(find.text('0 of 1 right the first time.'), findsOneWidget);
+    expect(find.text('Done for today.'), findsOneWidget);
+    expect(find.text('0 of 1 right'), findsOneWidget);
+    expect(find.text('0 %'), findsOneWidget);
+  });
+
+  testWidgets('ending early asks first, then sums up and offers more', (tester) async {
+    await openSession(tester, withImported: true);
+    // Nothing reviewed yet: no End.
+    expect(find.byKey(const ValueKey('training-end')), findsNothing);
+
+    await playMove(tester, 'e2', 'e4');
+    await tester.pump();
+    await _settleDb(tester);
+    await tester.tap(find.byKey(const ValueKey('training-next')));
+    await tester.pump();
+    expect(find.text('From a screenshot'), findsOneWidget);
+
+    // The back button asks too; keep going.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('End the review?'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('training-end-keep')));
+    await tester.pumpAndSettle();
+    expect(find.text('From a screenshot'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('training-end')));
+    await tester.pumpAndSettle();
+    expect(find.text('End the review?'), findsOneWidget);
+    expect(
+      find.textContaining('1 done, 1 right first time. The 1 left stay due', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.textContaining("The puzzle on the board now doesn't count"), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('training-end-confirm')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 done.'), findsOneWidget);
+    expect(find.text('still due'), findsOneWidget);
+    expect(find.text('Opening lines'), findsOneWidget);
+    expect(find.text('Imported'), findsNothing);
+    expect(find.textContaining('The 1 left are in Due today'), findsOneWidget);
+
+    // One more: the imported card, then done for today.
+    await tester.tap(find.byKey(const ValueKey('training-more')));
+    await tester.pump();
+    expect(find.text('From a screenshot'), findsOneWidget);
+    await playMove(tester, 'g1', 'f3');
+    await tester.pump();
+    await _settleDb(tester);
+    await tester.tap(find.byKey(const ValueKey('training-next')));
+    await tester.pump();
+    expect(find.text('Done for today.'), findsOneWidget);
+    expect(find.text('Opening lines'), findsOneWidget);
+    expect(find.text('Imported'), findsOneWidget);
+    expect(find.text('1 of 1 right'), findsNWidgets(2));
+    expect(find.text('+2 XP'), findsOneWidget);
+  });
+
+  testWidgets("a Chess Tempo puzzle: the opponent's move first, then the line played out", (
+    tester,
+  ) async {
+    final app = await makeTestProviderScopeApp(
+      tester,
+      authUser: fakeAuthUser,
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => Navigator.of(context).push(TrainingSessionScreen.buildRoute()),
+          child: const Text('Open'),
+        ),
+      ),
+    );
+    await tester.pumpWidget(app);
+    final container = ProviderScope.containerOf(tester.element(find.text('Open')));
+    // 1... h6 (the opponent's) 2. Ra8+ Kh7 3. Rbb8.
+    const before = '6k1/5ppp/8/8/8/8/5PPP/RR4K1 b - - 0 1';
+    await tester.runAsync(() async {
+      final db = await container.read(knightlyDatabaseProvider.future);
+      await saveTrainingCard(
+        db,
+        userId: fakeAuthUser.user.id,
+        id: 'imported:ct',
+        kind: TrainingKind.imported,
+        sourceId: 'chessTempo',
+        fen: Chess.fromSetup(Setup.parseFen(before)).play(Move.parse('h7h6')!).fen,
+        answer: 'a1a8',
+        path: const [],
+        orientation: Side.white,
+        title: 'Chess Tempo',
+        setup: (fen: before, move: 'h7h6'),
+        line: const ['g8h7', 'b1b8'],
+      );
+    });
+    await tester.tap(find.text('Open'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pump();
+    expect(find.text("The opponent's move…"), findsOneWidget);
+    await _settleDb(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Find the best move.'), findsOneWidget);
+
+    await playMove(tester, 'a1', 'a8');
+    await tester.pump();
+    expect(find.text('Right. Find the next move.'), findsOneWidget);
+    expect(find.text('Solved'), findsNothing);
+    // The opponent's reply, then a miss, then the right move.
+    await tester.pump(const Duration(seconds: 1));
+    await playMove(tester, 'g2', 'g3');
+    await tester.pump();
+    expect(find.text('Not this one. Try again.'), findsOneWidget);
+    await _settleDb(tester);
+    await playMove(tester, 'b1', 'b8');
+    await tester.pump();
+    expect(find.text('Right, after a miss'), findsOneWidget);
+    expect(find.text('Solution: 2. Ra8+ Kh7 3. Rbb8'), findsOneWidget);
+
+    await tester.runAsync(() async {
+      final db = await container.read(knightlyDatabaseProvider.future);
+      final row = (await db.query('training_card')).single;
+      expect(row['lapses'], 1);
+    });
   });
 }

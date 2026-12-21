@@ -516,7 +516,8 @@ Future<Map<AchievementMetric, int>> _readMetrics(
     AchievementMetric.streakDays: (await _currentStreak(db, userId, startedAt)).longest,
     AchievementMetric.mistakesTagged: await _count(
       db,
-      'SELECT COUNT(*) AS n FROM move_tag WHERE userId = ? AND tag IN (${_mistakeTagIds()})',
+      // The user's own tags: Knightly's (auto tagging) aren't work done.
+      'SELECT COUNT(*) AS n FROM move_tag WHERE userId = ? AND auto = 0 AND tag IN (${_mistakeTagIds()})',
       userId,
     ),
     AchievementMetric.gamesReviewed: await _count(

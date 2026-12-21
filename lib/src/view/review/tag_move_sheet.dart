@@ -6,6 +6,7 @@ import 'package:lichess_mobile/src/model/common/uci.dart';
 import 'package:lichess_mobile/src/model/engine/evaluation_preferences.dart';
 import 'package:lichess_mobile/src/model/game/exported_game.dart';
 import 'package:lichess_mobile/src/model/local_analysis/move_comments.dart';
+import 'package:lichess_mobile/src/model/review/auto_tagging.dart';
 import 'package:lichess_mobile/src/model/review/game_review.dart';
 import 'package:lichess_mobile/src/model/review/game_tags.dart';
 import 'package:lichess_mobile/src/model/review/move_judgement.dart';
@@ -288,6 +289,17 @@ class _TagMoveSheetState() extends ConsumerState<TagMoveSheet> with SingleTicker
           if (_tab == ReviewSheetTab.game)
             ReviewGamePanel(info: info, options: widget.options)
           else ...[
+            // Knightly's tags on this move (auto tagging), with why: changing them makes them yours.
+            for (final tagId in selected)
+              if (review.value?.autoAt(ply, tagId) case final note?)
+                _Suggestion(
+                  text: [
+                    'Knightly: ${autoTagLabel(ref.read(tagListProvider.notifier).byId(tagId)?.label ?? tagId, note.theme, nameTactic: ref.watch(autoTagSettingsProvider).nameTactic)}',
+                    // A missed tactic's reason names the move: not while the engine is hidden.
+                    if (note.reason.isNotEmpty && !(engineHidden && tagId == 'missed_tactic'))
+                      note.reason,
+                  ].join(' · '),
+                ),
             if (widget.verdict != null)
               _Suggestion(
                 text:
