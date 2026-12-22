@@ -55,6 +55,61 @@ void main() {
       expect(shared.line.toList(), ['g8h7', 'b1b8']);
     });
 
+    test('Chess Tempo: the whole solution in a variation of the main line', () {
+      const text = '''
+[Result "*"]
+[Event "CT Problem"]
+[Site "Chesstempo.com"]
+[Date "????.??.??"]
+[Round "-"]
+[White "173779170"]
+[Black "player"]
+[SetUp "1"]
+[FEN "6k1/4R3/6p1/4K1rp/2p1P3/2P2P2/8/8 w - - 0 1"]
+
+1.Kf6 Rg3 ( 1...Rg3 {[%eval 0,20]} 2.f4 h4 3.Rd7 h3 4.Rd8+ Kh7 5.Rd7+ Kh6 6.Rd8 Kh7 ) *
+''';
+      final shared = sharedPosition(text);
+      expect(shared, isNotNull);
+      expect(shared!.setup?.move, 'e5f6');
+      expect(shared.position.turn.name, 'black');
+      expect(shared.answer?.uci, 'g5g3');
+      expect(shared.line.toList(), [
+        'f3f4',
+        'h5h4',
+        'e7d7',
+        'h4h3',
+        'd7d8',
+        'g8h7',
+        'd8d7',
+        'h7h6',
+        'd7d8',
+        'h6h7',
+      ]);
+    });
+
+    test('Chess Tempo: the solution in a variation of a later main line move', () {
+      const text = '''
+[Result "*"]
+[Event "CT Problem"]
+[Site "Chesstempo.com"]
+[White "115691"]
+[Black "player"]
+[SetUp "1"]
+[FEN "r5k1/4qpp1/1p2p2p/3b1n1P/8/b2BP2N/1B3PP1/2RQ2K1 w - - 0 1"]
+
+1.Bxa3 Qxa3 2.Bxf5 exf5 ( 2...exf5 3.Rc7 Bb3 4.Qd7 Qa1+ 5.Kh2 Qf6 6.Rc8+ Rxc8 7.Qxc8+ Kh7 8.Nf4 b5 9.Kg1 Qa1+ ) *
+''';
+      final shared = sharedPosition(text);
+      expect(shared, isNotNull);
+      expect(shared!.setup?.move, 'b2a3');
+      expect(shared.answer?.uci, 'e7a3');
+      // 2.Bxf5 exf5, then the variation to 9...Qa1+: the user's move last.
+      expect(shared.line.length, 16);
+      expect(shared.line.first, 'd3f5');
+      expect(shared.line.last, 'f6a1');
+    });
+
     test('moves not legal from the FEN: not a problem', () {
       expect(
         sharedPosition('[SetUp "1"]\n[FEN "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1"]\n\n1. e4 *'),

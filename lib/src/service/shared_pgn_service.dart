@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:dartchess/dartchess.dart' show Chess, Move, PgnGame, Position, Setup;
+import 'package:dartchess/dartchess.dart'
+    show Chess, Move, PgnChildNode, PgnGame, PgnNodeData, Position, Setup;
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -69,15 +70,23 @@ SharedPosition? sharedPosition(String text) {
         : site.contains('chess.com')
         ? PuzzleSource.chessCom
         : null;
-    // The moves, as UCI, played through from the start.
+    // The moves, as UCI, played through from the start. Chess Tempo gives the whole solution as a
+    // variation of the main line's move (1.Kf6 Rg3 (1...Rg3 2.f4 h4 ...)): of the branches with
+    // the main line's move, the longest is followed.
     var position = start;
     final moves = <String>[];
-    for (final node in game.moves.mainline()) {
-      final move = position.parseSan(node.san);
+    var children = game.moves.children;
+    while (children.isNotEmpty) {
+      final san = children.first.data.san;
+      final node = children
+          .where((child) => child.data.san == san)
+          .reduce((a, b) => _depth(b) > _depth(a) ? b : a);
+      final move = position.parseSan(san);
       // Moves that aren't legal here: a game, not a problem.
       if (move == null) return null;
       moves.add(move.uci);
       position = position.play(move);
+      children = node.children;
     }
     final setup = source == PuzzleSource.chessTempo && moves.isNotEmpty
         ? (fen: start.fen, move: moves.removeAt(0))
@@ -93,6 +102,17 @@ SharedPosition? sharedPosition(String text) {
   } catch (_) {
     return null;
   }
+}
+
+/// The number of moves along [node]'s main line, [node] included.
+int _depth(PgnChildNode<PgnNodeData> node) {
+  var depth = 1;
+  var children = node.children;
+  while (children.isNotEmpty) {
+    depth++;
+    children = children.first.children;
+  }
+  return depth;
 }
 
 final sharedPgnServiceProvider = Provider<SharedPgnService>((ref) {
