@@ -1,12 +1,12 @@
 import 'package:dartchess/dartchess.dart';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lichess_mobile/src/model/book/library.dart';
 import 'package:lichess_mobile/src/model/book/pdf_diagrams.dart';
 import 'package:lichess_mobile/src/model/training/training_cards.dart';
 import 'package:lichess_mobile/src/view/book/pdf_book_screens.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../test_provider_scope.dart';
 
@@ -43,11 +43,99 @@ void main() {
     expect(find.text('To check 1'), findsOneWidget);
     expect(find.byKey(const ValueKey('diagrams-45-1')), findsOneWidget);
 
+    // No last diagram marked yet.
+    expect(find.byKey(const ValueKey('book-last-diagram-dot')), findsNothing);
+
     await tester.tap(find.byKey(const ValueKey('diagrams-filter-toCheck')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('diagrams-45-1')), findsOneWidget);
     expect(find.byKey(const ValueKey('diagrams-45-0')), findsNothing);
     expect(find.byKey(const ValueKey('diagrams-46-0')), findsNothing);
+  });
+
+  testWidgets('all diagrams: the last diagram marked with a dot', (tester) async {
+    final diagrams = [_diagram(45, 0), _diagram(46, 0)].toIList();
+    final app = await makeTestProviderScopeApp(
+      tester,
+      home: const PdfDiagramsScreen(bookId: 'b1'),
+      overrides: {
+        bookDiagramsProvider: bookDiagramsProvider.overrideWith((ref, id) => diagrams),
+        bookLastDiagramProvider: bookLastDiagramProvider.overrideWith((ref, id) => '46:0'),
+      },
+    );
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('diagrams-46-0')),
+        matching: find.byKey(const ValueKey('book-last-diagram-dot')),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('book-last-diagram-dot')), findsOneWidget);
+  });
+
+  testWidgets('a diagram open when the book is closed stays open; back to the page, none', (
+    tester,
+  ) async {
+    final diagram = _diagram(70, 2);
+    final readingTime = ValueNotifier(const Duration(minutes: 3, seconds: 5));
+    addTearDown(readingTime.dispose);
+    // The library, then the book's page, then the diagram above it.
+    final app = await makeTestProviderScopeApp(
+      tester,
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (context) => TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  PdfDiagramScreen.buildRoute(
+                    bookId: 'b1',
+                    bookTitle: 'Tactics Workbook',
+                    diagram: diagram,
+                    onShown: (_) {},
+                    readingTime: readingTime,
+                  ),
+                ),
+                child: const Text('The page'),
+              ),
+            ),
+          ),
+          child: const Text('The library'),
+        ),
+      ),
+    );
+    await tester.pumpWidget(app);
+    final container = ProviderScope.containerOf(tester.element(find.text('The library')));
+    final library = container.read(bookLibraryProvider);
+    Future<String?> open() => tester.runAsync<String?>(() => library.openDiagram('b1'));
+    Future<void> settle() async {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(find.text('The library'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('The page'));
+    await settle();
+    expect(await open(), '70:2');
+    // The time reading the book, from the page's clock.
+    expect(find.text('3:05'), findsOneWidget);
+
+    // Back to the page: no diagram open.
+    await tester.tap(find.byKey(const ValueKey('diagram-close')));
+    await settle();
+    expect(find.text('The page'), findsOneWidget);
+    expect(await open(), isNull);
+
+    // The book closed from the diagram: back to the library, the diagram kept.
+    await tester.tap(find.text('The page'));
+    await settle();
+    await tester.tap(find.byKey(const ValueKey('diagram-close-book')));
+    await settle();
+    expect(find.text('The library'), findsOneWidget);
+    expect(await open(), '70:2');
   });
 
   group('a diagram opened', () {
@@ -94,6 +182,29 @@ void main() {
       await tester.pumpAndSettle();
       expect(text(tester, 'diagram-title'), 'Black to play');
       expect(find.byKey(const ValueKey('book-make-puzzle')), findsOneWidget);
+    });
+
+    testWidgets('marked as the last diagram, then the mark removed', (tester) async {
+      await open(tester, _diagram(70, 2));
+      Icon dot() => tester.widget<Icon>(
+        find.descendant(
+          of: find.byKey(const ValueKey('book-last-diagram')),
+          matching: find.byType(Icon),
+        ),
+      );
+      expect(dot().icon, Icons.circle_outlined);
+
+      final container = ProviderScope.containerOf(tester.element(find.byType(PdfDiagramScreen)));
+      for (final (mark, icon) in [('70:2', Icons.circle), (null, Icons.circle_outlined)]) {
+        await tester.tap(find.byKey(const ValueKey('book-last-diagram')));
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.pumpAndSettle();
+        expect(dot().icon, icon);
+        expect(
+          await tester.runAsync(() => container.read(bookLastDiagramProvider('b1').future)),
+          mark,
+        );
+      }
     });
 
     testWidgets("a square to check: circled, then It's right", (tester) async {

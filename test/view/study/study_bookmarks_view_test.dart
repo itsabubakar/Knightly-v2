@@ -6,6 +6,7 @@ import 'package:lichess_mobile/src/model/study/study_bookmarks.dart';
 import 'package:lichess_mobile/src/view/study/study_bookmarks_view.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../test_helpers.dart';
 import '../../test_provider_scope.dart';
 
 final _bookmarks = jsonEncode([
@@ -55,7 +56,7 @@ void main() {
     );
     await tester.pumpWidget(app);
 
-    expect(find.text('Bookmarked studies'), findsOneWidget);
+    expect(findSectionHeader('Bookmarked studies'), findsOneWidget);
     expect(find.textContaining('No bookmarked studies yet.'), findsOneWidget);
     expect(find.text('Browse studies →'), findsOneWidget);
   });
@@ -88,7 +89,7 @@ void main() {
     );
     await tester.pumpWidget(app);
 
-    expect(find.text('Bookmarked studies'), findsOneWidget);
+    expect(findSectionHeader('Bookmarked studies'), findsOneWidget);
     expect(find.text('Endgame essentials'), findsOneWidget);
     expect(find.text('Caro-Kann repertoire'), findsNothing);
   });

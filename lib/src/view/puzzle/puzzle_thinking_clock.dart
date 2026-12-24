@@ -1,23 +1,22 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
-import 'package:lichess_mobile/src/model/common/id.dart';
 import 'package:lichess_mobile/src/model/game/move_time.dart';
-import 'package:lichess_mobile/src/model/puzzle/puzzle_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The time the user is spending on a puzzle, like the thinking clock of a correspondence game: it
 /// counts while the puzzle is being solved (not while the app is in the background), stops when
 /// it's over, then says how long it took. It starts again with the next puzzle.
 class const PuzzleThinkingClock({
-  required final PuzzleId puzzleId,
+  /// The puzzle timed: a different one starts the clock from zero.
+  required final Object? puzzle,
 
   /// Whether the puzzle is being solved; false once it's over (solved, failed, or the solution
   /// shown).
   required final bool solving,
 
   /// How it went, once over: "Solved in", or "Took" when it was missed.
-  required final PuzzleResult? result,
+  required final bool solved,
   super.key,
 }) extends StatefulWidget {
   @override
@@ -49,7 +48,7 @@ class _PuzzleThinkingClockState() extends State<PuzzleThinkingClock> {
   @override
   void didUpdateWidget(PuzzleThinkingClock old) {
     super.didUpdateWidget(old);
-    if (old.puzzleId != widget.puzzleId) {
+    if (old.puzzle != widget.puzzle) {
       // The next puzzle: from zero.
       _ticker?.cancel();
       _ticker = null;
@@ -115,7 +114,7 @@ class _PuzzleThinkingClockState() extends State<PuzzleThinkingClock> {
         Text(
           widget.solving
               ? 'Thinking $time'
-              : widget.result == PuzzleResult.win
+              : widget.solved
               ? 'Solved in $time'
               : 'Took $time',
           style: style,

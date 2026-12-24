@@ -581,9 +581,9 @@ class const _PuzzleStatus({required final PuzzleContext initialPuzzleContext})
               const Spacer(),
               // The time spent on the puzzle, like a correspondence game's thinking clock.
               PuzzleThinkingClock(
-                puzzleId: puzzleState.puzzle.puzzle.id,
+                puzzle: puzzleState.puzzle.puzzle.id,
                 solving: puzzleState.mode == PuzzleMode.play,
-                result: puzzleState.result,
+                solved: puzzleState.result == PuzzleResult.win,
               ),
             ],
           ),

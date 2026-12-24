@@ -1,48 +1,56 @@
+import 'dart:async';
+
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lichess_mobile/src/model/review/insights.dart';
 import 'package:lichess_mobile/src/model/training/mistake_puzzles.dart';
 import 'package:lichess_mobile/src/model/training/training_cards.dart';
 import 'package:lichess_mobile/src/styles/styles.dart';
-import 'package:lichess_mobile/src/tab_navigation.dart';
 import 'package:lichess_mobile/src/utils/navigation.dart';
-import 'package:lichess_mobile/src/view/training/training_session_screen.dart';
+import 'package:lichess_mobile/src/view/training/puzzle_detail_screen.dart';
 import 'package:lichess_mobile/src/widgets/feedback.dart';
 import 'package:lichess_mobile/src/widgets/list.dart';
 import 'package:lichess_mobile/src/widgets/platform.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Training: the puzzles made from the user's mistakes in their games, and from their books.
-///
-/// (The openings trainer is set aside for now: its repertoires and cards are kept, not shown.)
-class const TrainingScreen({super.key}) extends ConsumerStatefulWidget {
-  static Route<void> buildRoute() => buildScreenRoute(screen: const TrainingScreen());
-
-  @override
-  ConsumerState<TrainingScreen> createState() => _TrainingScreenState();
+/// The phase of the game a puzzle's position is in, from its FEN's move number.
+GamePhase _phaseOf(TrainingCard card) {
+  final fields = card.fen.split(' ');
+  final move = fields.length > 5 ? int.tryParse(fields[5]) ?? 1 : 1;
+  final blackToPlay = fields.length > 1 && fields[1] == 'b';
+  // The ply of the move to find (1-based), as phaseOfPly counts.
+  return phaseOfPly((move - 1) * 2 + (blackToPlay ? 2 : 1));
 }
 
-class _TrainingScreenState() extends ConsumerState<TrainingScreen> {
+/// From your games: the puzzles made from the user's games, by phase of the game, each with its
+/// board and record. At the bottom, a look through the recent games for new ones.
+class const FromYourGamesScreen({super.key}) extends ConsumerStatefulWidget {
+  static Route<void> buildRoute() => buildScreenRoute(screen: const FromYourGamesScreen());
+
+  @override
+  ConsumerState<FromYourGamesScreen> createState() => _FromYourGamesScreenState();
+}
+
+class _FromYourGamesScreenState() extends ConsumerState<FromYourGamesScreen> {
+  /// The phase shown; null for all.
+  GamePhase? _phase;
   bool _scanning = false;
 
-  void _refresh() {
-    ref.invalidate(trainingSummaryProvider);
-    ref.invalidate(mistakeGamesProvider);
-    ref.invalidate(bookPuzzleSourcesProvider);
+  @override
+  void initState() {
+    super.initState();
+    // New mistakes from the recent games, once a session.
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_scan(quietly: true)));
   }
 
-  /// Opens [route]; a board screen ([board]) hides the tab bar.
-  Future<void> _open(Route<void> route, {bool board = false}) async {
-    final navigator = Navigator.of(context);
-    await (board ? navigator.pushHidingTabBar(route) : navigator.push(route));
-    _refresh();
-  }
-
-  Future<void> _scan() async {
+  Future<void> _scan({bool quietly = false}) async {
     setState(() => _scanning = true);
-    final found = await ref.read(mistakePuzzleServiceProvider).scanRecentGames(now: true);
+    final found = await ref.read(mistakePuzzleServiceProvider).scanRecentGames(now: !quietly);
     if (!mounted) return;
     setState(() => _scanning = false);
-    _refresh();
+    ref.invalidate(yourPuzzlesProvider);
+    ref.invalidate(trainingSummaryProvider);
+    if (quietly && found == 0) return;
     showSnackBar(
       context,
       found == 0
@@ -54,133 +62,73 @@ class _TrainingScreenState() extends ConsumerState<TrainingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final summary = ref.watch(trainingSummaryProvider).value;
-    final games = ref.watch(mistakeGamesProvider).value ?? const IListConst<MistakeGame>([]);
-    final books =
-        ref.watch(bookPuzzleSourcesProvider).value ?? const IListConst<BookPuzzleSource>([]);
-    final bookDue = summary?.books ?? 0;
+    final all = ref.watch(allPuzzleCardsProvider).value ?? const IListConst<TrainingCard>([]);
+    final cards = all.where((card) => card.kind == TrainingKind.mistake).toList();
+    final shown = _phase == null ? cards : cards.where((c) => _phaseOf(c) == _phase).toList();
     final scheme = ColorScheme.of(context);
-    final mistakes = summary?.mistakes ?? 0;
+    final now = DateTime.now();
     return PlatformScaffold(
-      appBar: const PlatformAppBar(title: Text('Your mistakes')),
+      appBar: const PlatformAppBar(centerTitle: true, title: Text('From your games')),
       body: ListView(
         children: [
-          ListSection(
-            header: const Text('Mistakes from your games'),
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      games.isEmpty
-                          ? 'Your mistakes and blunders with one clear answer become puzzles: '
-                                'from the games you analyse, and from your recent rapid and '
-                                'slower games.'
-                          : '${summary?.mistakeCards ?? 0} puzzles from ${games.length} '
-                                '${games.length == 1 ? 'game' : 'games'}'
-                                '${mistakes > 0 ? ' · $mistakes to review' : ''}',
-                      style: TextStyle(color: scheme.onSurfaceVariant),
-                    ),
-                    const SizedBox(height: 12.0),
-                    if (mistakes > 0) ...[
-                      FilledButton.icon(
-                        icon: const Icon(Icons.extension_outlined),
-                        label: Text('Train mistakes ($mistakes)'),
-                        onPressed: () => _open(
-                          TrainingSessionScreen.buildRoute(
-                            kind: TrainingKind.mistake,
-                            title: 'Your mistakes',
-                          ),
-                          board: true,
-                        ),
-                      ),
-                      const SizedBox(height: 8.0),
-                    ],
-                    OutlinedButton.icon(
-                      icon: _scanning
-                          ? const SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.search),
-                      label: Text(
-                        _scanning ? 'Looking through your games…' : 'Look for mistakes now',
-                      ),
-                      onPressed: _scanning ? null : _scan,
-                    ),
-                  ],
-                ),
+          if (cards.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: SegmentedButton<GamePhase?>(
+                key: const ValueKey('from-games-phase'),
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(value: null, label: Text('All')),
+                  ButtonSegment(value: GamePhase.opening, label: Text('Opening')),
+                  ButtonSegment(value: GamePhase.middlegame, label: Text('Middle')),
+                  ButtonSegment(value: GamePhase.endgame, label: Text('Endgame')),
+                ],
+                selected: {_phase},
+                onSelectionChanged: (values) => setState(() => _phase = values.first),
               ),
-              for (final game in games)
-                ListTile(
-                  leading: const Icon(Icons.extension_outlined),
-                  title: Text(game.title),
-                  subtitle: Text(
-                    '${game.puzzles} ${game.puzzles == 1 ? 'puzzle' : 'puzzles'}'
-                    '${game.due > 0 ? ' · ${game.due} to review' : ''}',
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _open(
-                    TrainingSessionScreen.buildRoute(
-                      kind: TrainingKind.mistake,
-                      sourceId: game.gameId,
-                      title: game.title,
-                    ),
-                    board: true,
-                  ),
-                ),
-            ],
-          ),
-          if (books.isNotEmpty)
+            ),
+          if (cards.isEmpty)
+            Padding(
+              padding: Styles.bodyPadding,
+              child: Text(
+                'Your mistakes and blunders with one clear answer become puzzles: from the games '
+                'you analyse, and from your recent rapid and slower games.',
+                style: TextStyle(color: scheme.onSurfaceVariant),
+              ),
+            )
+          else if (shown.isEmpty)
+            Padding(
+              padding: Styles.bodyPadding,
+              child: Text('No puzzles here.', style: TextStyle(color: scheme.onSurfaceVariant)),
+            )
+          else
             ListSection(
-              header: const Text('From your books'),
+              hasLeading: true,
               children: [
-                if (bookDue > 0)
-                  Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: FilledButton.icon(
-                      key: const ValueKey('train-books'),
-                      icon: const Icon(Icons.menu_book_outlined),
-                      label: Text('Train book puzzles ($bookDue)'),
-                      onPressed: () => _open(
-                        TrainingSessionScreen.buildRoute(
-                          kind: TrainingKind.book,
-                          title: 'From your books',
-                        ),
-                        board: true,
-                      ),
-                    ),
-                  ),
-                for (final book in books)
-                  ListTile(
-                    leading: const Icon(Icons.menu_book_outlined),
-                    title: Text(book.title),
-                    subtitle: Text(
-                      '${book.puzzles} ${book.puzzles == 1 ? 'puzzle' : 'puzzles'}'
-                      '${book.due > 0 ? ' · ${book.due} to review' : ''}',
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => _open(
-                      TrainingSessionScreen.buildRoute(
-                        kind: TrainingKind.book,
-                        sourceId: book.bookId,
-                        title: book.title,
-                      ),
-                      board: true,
-                    ),
-                  ),
+                for (final card in shown)
+                  PuzzleCardTile(card, now: now, key: ValueKey('from-games-${card.id}')),
               ],
             ),
-          Padding(
-            padding: Styles.bodyPadding,
-            child: Text(
-              'A card answered right comes back in a day, then 3 days, then later and later; '
-              'one answered wrong comes back soon. New cards come in at most '
-              '$kNewCardsPerDay a day.',
-              style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
-            ),
+          ListSection(
+            hasLeading: true,
+            children: [
+              ListTile(
+                key: const ValueKey('from-games-scan'),
+                leading: _scanning
+                    ? const SizedBox.square(
+                        dimension: 24,
+                        child: Padding(
+                          padding: EdgeInsets.all(3),
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    : const Icon(Icons.search),
+                title: Text(_scanning ? 'Looking through your games…' : 'Look for mistakes now'),
+                subtitle: const Text('In your recent rapid and slower games'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: _scanning ? null : () => unawaited(_scan()),
+              ),
+            ],
           ),
         ],
       ),

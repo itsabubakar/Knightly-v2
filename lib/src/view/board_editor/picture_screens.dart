@@ -17,6 +17,7 @@ import 'package:lichess_mobile/src/model/common/eval.dart';
 import 'package:lichess_mobile/src/model/common/id.dart';
 import 'package:lichess_mobile/src/model/settings/board_preferences.dart';
 import 'package:lichess_mobile/src/model/training/training_cards.dart';
+import 'package:lichess_mobile/src/service/shared_pgn_service.dart' show sharedPosition;
 import 'package:lichess_mobile/src/styles/knightly_theme.dart';
 import 'package:lichess_mobile/src/styles/styles.dart';
 import 'package:lichess_mobile/src/tab_navigation.dart';
@@ -83,7 +84,13 @@ Future<void> showPositionSheet(
               title: 'Make it a puzzle',
               subtitle: const Text('Comes back until you know it'),
               onTap: () {
-                final route = NewPuzzleScreen.buildRoute(fen: fen, source: source, answer: answer);
+                final route = NewPuzzleScreen.buildRoute(
+                  fen: fen,
+                  source: source,
+                  setup: setup,
+                  answer: answer,
+                  line: line,
+                );
                 replacing ? navigator.pushReplacement(route) : navigator.push(route);
               },
             ),
@@ -181,14 +188,23 @@ Future<void> showFromPictureSheet(BuildContext context) {
   }
 
   Future<void> paste() async {
-    final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text?.trim() ?? '';
-    final fen = _fenIn(text);
+    final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+    // A FEN, or a PGN with one (a Chess Tempo problem copied), read as when shared.
+    final shared = sharedPosition(text);
     if (!navigator.mounted) return;
-    if (fen == null) {
-      showSnackBar(navigator.context, 'Nothing to paste: copy a FEN first.');
+    if (shared == null) {
+      showSnackBar(navigator.context, 'Nothing to paste: copy a FEN or a PGN with a FEN first.');
       return;
     }
-    await navigator.pushHidingTabBar(NewPuzzleScreen.buildRoute(fen: fen));
+    await navigator.pushHidingTabBar(
+      NewPuzzleScreen.buildRoute(
+        fen: shared.position.fen,
+        source: shared.source,
+        setup: shared.setup,
+        answer: shared.answer,
+        line: shared.line,
+      ),
+    );
   }
 
   return showAdaptiveBottomSheet<void>(
@@ -232,16 +248,6 @@ Future<void> showFromPictureSheet(BuildContext context) {
       );
     },
   );
-}
-
-/// The FEN in [text], if it is one of a legal position.
-String? _fenIn(String text) {
-  if (text.isEmpty) return null;
-  try {
-    return Chess.fromSetup(Setup.parseFen(text)).fen;
-  } catch (_) {
-    return null;
-  }
 }
 
 /// Opens [pictures] (shared into the app, or picked): one is read and checked on its own screen,

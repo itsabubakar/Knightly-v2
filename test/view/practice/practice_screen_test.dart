@@ -99,8 +99,8 @@ void main() {
     await tester.pumpWidget(app);
     await tester.pumpAndSettle();
 
-    expect(find.text('Openings'), findsOneWidget);
-    expect(find.text('Checkmates'), findsOneWidget);
+    expect(findSectionHeader('Openings'), findsOneWidget);
+    expect(findSectionHeader('Checkmates'), findsOneWidget);
     expect(find.text('0 / 2'), findsOneWidget);
     expect(find.text('0 / 1'), findsOneWidget);
     expect(find.text('How a game starts'), findsOneWidget);
@@ -124,7 +124,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.byType(PracticeChapterScreen), findsNothing);
-    expect(find.text('Openings'), findsOneWidget);
+    expect(findSectionHeader('Openings'), findsOneWidget);
   });
 
   testWidgets('a study in progress can be resumed from the top of the list', (tester) async {

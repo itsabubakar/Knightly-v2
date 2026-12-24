@@ -313,8 +313,8 @@ Future<TrainingQueue> readTrainingQueue(
   return (due: due.map(_cardFromRow).toIList(), fresh: fresh.map(_cardFromRow).toIList());
 }
 
-/// All the cards of [kind] (all kinds when null), or those with the [ids] given, in the order they
-/// were made.
+/// All the cards of [kind] (all kinds when null) in the order they were made, or those with the
+/// [ids] given, in that order.
 Future<IList<TrainingCard>> readTrainingCards(
   Database db,
   UserId userId, {
@@ -333,7 +333,11 @@ Future<IList<TrainingCard>> readTrainingCards(
     whereArgs: [userId.value, ?kind?.name, ...?idList],
     orderBy: 'createdAt',
   );
-  return rows.map(_cardFromRow).toIList();
+  final cards = rows.map(_cardFromRow);
+  if (idList == null) return cards.toIList();
+  // In the order asked for, e.g. a review's kinds in turn.
+  final order = {for (final (i, id) in idList.indexed) id: i};
+  return (cards.toList()..sort((a, b) => order[a.id]!.compareTo(order[b.id]!))).toIList();
 }
 
 /// The number of cards of [sourceId] (all when null), and how many of them are due now.
@@ -647,22 +651,34 @@ final yourPuzzlesProvider = FutureProvider.autoDispose<YourPuzzles?>((Ref ref) a
   return (byKind: byKind.lock, toReview: toReview.toIList(), imported: imported);
 }, name: 'YourPuzzlesProvider');
 
-/// The puzzles the user made (imported and from books), the latest first. Reloaded with
+/// All the user's puzzles (the cards of [kPuzzleKinds]), the latest first. Reloaded with
 /// [yourPuzzlesProvider], so invalidating that one refreshes this list too.
-final myPuzzleCardsProvider = FutureProvider.autoDispose<IList<TrainingCard>>((Ref ref) async {
+final allPuzzleCardsProvider = FutureProvider.autoDispose<IList<TrainingCard>>((Ref ref) async {
   final authUser = ref.watch(authControllerProvider);
   if (authUser == null) return const IListConst([]);
   await ref.watch(yourPuzzlesProvider.future);
   final db = await ref.watch(knightlyDatabaseProvider.future);
   final cards = await readTrainingCards(db, authUser.user.id);
-  return cards.reversed
+  return cards.reversed.where((card) => kPuzzleKinds.contains(card.kind)).toIList();
+}, name: 'AllPuzzleCardsProvider');
+
+/// The puzzles the user made (imported and from books), the latest first.
+final myPuzzleCardsProvider = FutureProvider.autoDispose<IList<TrainingCard>>((Ref ref) async {
+  final cards = await ref.watch(allPuzzleCardsProvider.future);
+  return cards
       .where((card) => card.kind == TrainingKind.imported || card.kind == TrainingKind.book)
       .toIList();
 }, name: 'MyPuzzleCardsProvider');
 
+/// The user's puzzles missed at least once, the most missed first.
+IList<TrainingCard> missedMost(Iterable<TrainingCard> cards) =>
+    (cards.where((card) => card.lapses > 0).toList()..sort((a, b) => b.lapses.compareTo(a.lapses)))
+        .toIList();
+
 /// Where the puzzle [card] comes from: its source's label ("Chess Tempo"), or its book's title.
 String puzzleSourceLabel(TrainingCard card) => switch (card.kind) {
   TrainingKind.book => card.title.split(kBookPuzzleTitleSeparator).first,
+  TrainingKind.mistake => 'From your game',
   _ => PuzzleSource.values.asNameMap()[card.sourceId]?.label ?? card.sourceId,
 };
 

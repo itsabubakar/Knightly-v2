@@ -4,14 +4,21 @@ import 'dart:ui';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:http/http.dart' as http;
 import 'package:lichess_mobile/l10n/l10n.dart';
+import 'package:lichess_mobile/src/db/knightly_database.dart';
 import 'package:lichess_mobile/src/model/account/ongoing_game.dart';
 import 'package:lichess_mobile/src/model/auth/auth_storage.dart';
+import 'package:lichess_mobile/src/model/common/id.dart';
+import 'package:lichess_mobile/src/model/daily_training/daily_goals.dart';
+import 'package:lichess_mobile/src/model/game/exported_game.dart';
 import 'package:lichess_mobile/src/model/notifications/notifications.dart';
 import 'package:lichess_mobile/src/model/notifications/reminders.dart';
+import 'package:lichess_mobile/src/model/progression/xp_rules.dart';
 import 'package:lichess_mobile/src/network/http.dart';
 import 'package:lichess_mobile/src/service/reminder_service.dart';
 import 'package:logging/logging.dart';
+import 'package:path/path.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:workmanager/workmanager.dart';
 
 final _logger = Logger('BackgroundCheck');
@@ -41,7 +48,8 @@ void knightlyBackgroundDispatcher() {
 }
 
 /// Asks lichess for the games where it's the user's move, the challenges and the puzzle of the
-/// day; tells what's new, and plans the deadline reminders again.
+/// day; tells what's new, and plans the deadline reminders again. Plans the training and streak
+/// reminders again too, with what's done today.
 Future<void> runBackgroundCheck({http.Client? client}) async {
   DartPluginRegistrant.ensureInitialized();
   final storage = SharedPreferencesAsync();
@@ -126,6 +134,7 @@ Future<void> runBackgroundCheck({http.Client? client}) async {
     }
 
     // A new puzzle of the day.
+    String? dailyPuzzleId;
     if (prefs.dailyPuzzle) {
       final response = await httpClient.get(lichessUri('/api/puzzle/daily'), headers: headers);
       if (response.statusCode == 200) {
@@ -133,6 +142,7 @@ Future<void> runBackgroundCheck({http.Client? client}) async {
             (jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>)['puzzle']
                 as Map<String, dynamic>;
         final id = puzzle['id'] as String;
+        dailyPuzzleId = id;
         final last = await storage.getString(_kSeenDailyPuzzleKey);
         if (last != null && last != id) {
           await scheduler.show(
@@ -147,7 +157,116 @@ Future<void> runBackgroundCheck({http.Client? client}) async {
         await storage.setString(_kSeenDailyPuzzleKey, id);
       }
     }
+
+    if (prefs.training || prefs.streak) {
+      try {
+        await _planDailyReminders(
+          scheduler,
+          prefs,
+          storage,
+          httpClient,
+          headers,
+          authUser.user.id,
+          dailyPuzzleId: dailyPuzzleId,
+        );
+      } catch (e, st) {
+        _logger.warning('Could not plan the daily reminders', e, st);
+      }
+    }
   } finally {
     if (client == null) httpClient.close();
+  }
+}
+
+/// Plans today's and tomorrow's training and streak reminders again, with what's done today: in
+/// Knightly (its database) and on lichess (the games and puzzles not synced yet, played on
+/// lichess.org or in another app). Today's don't come for a training done, or a day that counts.
+Future<void> _planDailyReminders(
+  ReminderScheduler scheduler,
+  ReminderPrefs prefs,
+  SharedPreferencesAsync storage,
+  http.Client httpClient,
+  Map<String, String> headers,
+  UserId userId, {
+  required String? dailyPuzzleId,
+}) async {
+  final now = DateTime.now();
+  final since = DateTime(now.year, now.month, now.day).millisecondsSinceEpoch.toString();
+  final goals = parseStoredDailyGoals(await storage.getString(dailyGoalsStorageKey(userId)));
+  Iterable<Map<String, dynamic>> ndjson(http.Response response) => const LineSplitter()
+      .convert(utf8.decode(response.bodyBytes))
+      .where((line) => line.trim().isNotEmpty)
+      .map((line) => jsonDecode(line) as Map<String, dynamic>);
+  final ndjsonHeaders = {...headers, 'Accept': 'application/x-ndjson'};
+
+  final gameIds = <String>{};
+  if (goals.play) {
+    final response = await httpClient.get(
+      lichessUri('/api/games/user/${userId.value}', {'since': since, 'max': '50'}),
+      headers: ndjsonHeaders,
+    );
+    if (response.statusCode == 200) {
+      for (final json in ndjson(response)) {
+        final game = LightExportedGame.fromServerJson(json);
+        if (isPlayedGame(game.status)) gameIds.add(game.id.value);
+      }
+    }
+  }
+
+  final solved = <String>{};
+  var puzzleId = dailyPuzzleId;
+  if (goals.puzzle) {
+    if (puzzleId == null) {
+      final response = await httpClient.get(lichessUri('/api/puzzle/daily'), headers: headers);
+      if (response.statusCode == 200) {
+        puzzleId =
+            ((jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>)['puzzle']
+                    as Map<String, dynamic>)['id']
+                as String;
+      }
+    }
+    final response = await httpClient.get(
+      lichessUri('/api/puzzle/activity', {'since': since, 'max': '50'}),
+      headers: ndjsonHeaders,
+    );
+    if (response.statusCode == 200) {
+      for (final json in ndjson(response)) {
+        if (json['win'] == true) {
+          if ((json['puzzle'] as Map<String, dynamic>?)?['id'] case final String id) solved.add(id);
+        }
+      }
+    }
+  }
+
+  // A connection of its own: the app may have the database open, and closing a shared one here
+  // would close it there.
+  final db = await openKnightlyDatabase(
+    databaseFactory,
+    join(await getDatabasesPath(), kKnightlyDatabaseName),
+    singleInstance: false,
+  );
+  try {
+    final today = await readTodayTraining(
+      db,
+      userId,
+      goals,
+      now: now,
+      lichessGameIds: gameIds,
+      lichessSolvedPuzzles: solved,
+      dailyPuzzleId: puzzleId,
+    );
+    await scheduler.replace(
+      {ReminderKind.training, ReminderKind.streak},
+      planDailyReminders(
+        prefs,
+        now,
+        trainingDone: today.trainingDone,
+        currentStreak: streakFromSnapshot(await storage.getString(kStreakSnapshotKey), now),
+        todayCounts: today.todayCounts,
+        days: kDailyRemindersDaysChecked,
+      ),
+    );
+  } finally {
+    await db.close();
   }
 }

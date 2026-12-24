@@ -418,7 +418,7 @@ void main() {
 
         // In standard mode, only general settings (blindfold mode) are shown
         expect(find.text('Blindfold'), findsOneWidget);
-        expect(find.text('Practice settings'), findsNothing);
+        expect(findSectionHeader('Practice settings'), findsNothing);
         expect(find.text('Hide best move'), findsNothing);
       },
     );
@@ -437,7 +437,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // In practice mode, practice settings appear before general settings (blindfold mode)
-        expect(find.text('Practice settings'), findsOneWidget);
+        expect(findSectionHeader('Practice settings'), findsOneWidget);
         expect(find.text('Blindfold'), findsOneWidget);
       },
     );

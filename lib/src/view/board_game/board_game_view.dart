@@ -923,8 +923,8 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
           autoQueenPromotion: autoQueen == AutoQueen.always,
           autoQueenPromotionOnPremove:
               autoQueen == AutoQueen.always || autoQueen == AutoQueen.premove,
-          // No premoves in correspondence, as on lichess.
-          enablePremoves: game.isCorrespondence ? false : null,
+          // Premoves as set, correspondence too (lichess turns them off there): played when the
+          // opponent's move comes in with the game open.
           // No piece animation in bullet, as on lichess: there's no time to watch it.
           animationDuration: game.speed == 'bullet' || game.speed == 'ultraBullet'
               ? Duration.zero

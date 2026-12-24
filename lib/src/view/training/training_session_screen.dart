@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:chessground/chessground.dart';
+import 'package:clock/clock.dart';
 import 'package:dartchess/dartchess.dart';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +11,7 @@ import 'package:lichess_mobile/src/model/analysis/analysis_controller.dart';
 import 'package:lichess_mobile/src/model/auth/auth_controller.dart';
 import 'package:lichess_mobile/src/model/common/id.dart';
 import 'package:lichess_mobile/src/model/game/game_board_params.dart';
+import 'package:lichess_mobile/src/model/game/move_time.dart';
 import 'package:lichess_mobile/src/model/local_analysis/move_comments.dart';
 import 'package:lichess_mobile/src/model/review/insights.dart';
 import 'package:lichess_mobile/src/model/training/repertoire.dart';
@@ -19,9 +21,9 @@ import 'package:lichess_mobile/src/styles/knightly_theme.dart';
 import 'package:lichess_mobile/src/styles/styles.dart';
 import 'package:lichess_mobile/src/utils/navigation.dart';
 import 'package:lichess_mobile/src/view/analysis/analysis_screen.dart';
+import 'package:lichess_mobile/src/view/puzzle/puzzle_thinking_clock.dart';
 import 'package:lichess_mobile/src/view/training/repertoire_screen.dart' show positionAfterPath;
 import 'package:lichess_mobile/src/widgets/adaptive_bottom_sheet.dart';
-import 'package:lichess_mobile/src/widgets/bottom_bar.dart';
 import 'package:lichess_mobile/src/widgets/buttons.dart';
 import 'package:lichess_mobile/src/widgets/game_layout.dart';
 import 'package:lichess_mobile/src/widgets/platform.dart';
@@ -143,6 +145,9 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
   /// The cards that became learnt with this session's right answer.
   int _learnt = 0;
 
+  /// The cards due by the end of tomorrow, once the session is done: "Tomorrow: 9 due."
+  int? _dueTomorrow;
+
   /// The cards reviewed and right the first time, by kind.
   final _byKind = <TrainingKind, _KindCount>{};
 
@@ -177,10 +182,40 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
   /// Whether the user missed a move of the card this time: solving it then is right after a miss.
   bool _missed = false;
 
+  /// How many cards were put on the board: the thinking clock starts from zero with each, even
+  /// when a card comes back right after itself.
+  int _shown = 0;
+
+  /// The time spent in the session before [_since]: the total shown at the end.
+  Duration _spent = Duration.zero;
+
+  /// Since when the session's time counts; null when it doesn't (loading, over, in the
+  /// background).
+  DateTime? _since;
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onPause: _stopTime, onResume: _startTime);
     unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  /// Counts the session's time from now, while there are cards to review.
+  void _startTime() {
+    if (_queue != null && !_over && _since == null) _since = clock.now();
+  }
+
+  /// Stops counting the session's time: over, or in the background.
+  void _stopTime() {
+    if (_since case final since?) _spent += clock.now().difference(since);
+    _since = null;
   }
 
   Future<void> _load() async {
@@ -193,6 +228,8 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
     if (widget.cardIds case final ids?) {
       final cards = await readTrainingCards(db, userId, ids: ids);
       if (mounted) setState(() => _queue = cards.toList());
+      _startTime();
+      _playSetup();
       return;
     }
     final queue = await readTrainingQueue(
@@ -203,6 +240,7 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
       sourceId: widget.sourceId,
     );
     if (mounted) setState(() => _queue = [...queue.due, ...queue.fresh]);
+    _startTime();
     _playSetup();
   }
 
@@ -324,6 +362,19 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
   /// Whether the session is over: the queue cleared, or ended early.
   bool get _over => _queue != null && (_endedEarly || _card == null);
 
+  Future<void> _countTomorrow() async {
+    final userId = ref.read(authControllerProvider)?.user.id;
+    if (userId == null) return;
+    final db = await ref.read(knightlyDatabaseProvider.future);
+    final now = DateTime.now();
+    final tomorrow = await readTrainingQueue(
+      db,
+      userId,
+      now: DateTime(now.year, now.month, now.day + 2),
+    );
+    if (mounted) setState(() => _dueTomorrow = tomorrow.due.length + tomorrow.fresh.length);
+  }
+
   void _refreshSummaries() {
     ref.invalidate(trainingSummaryProvider);
     ref.invalidate(repertoiresProvider);
@@ -353,7 +404,8 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
                   'End the review?',
                   style: TextStyle(fontFamily: Mono.serif, fontSize: 22, color: scheme.onSurface),
                 ),
-                const SizedBox(height: 10),
+                // The prototype's ink rule under a sheet's title.
+                Divider(height: 21, thickness: 1, color: scheme.onSurface),
                 Text.rich(
                   TextSpan(
                     text: '${_done.length} done, $_right right first time.',
@@ -407,6 +459,7 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
       },
     );
     if (end != true || !mounted) return;
+    _stopTime();
     setState(() => _endedEarly = true);
     _refreshSummaries();
   }
@@ -420,10 +473,12 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
       _endedEarly = false;
       _resetCard();
     });
+    _startTime();
     _playSetup();
   }
 
   void _resetCard() {
+    _shown++;
     _answer = _Answer.waiting;
     _played = null;
     _solutionShown = false;
@@ -457,6 +512,18 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
     );
   }
 
+  /// Where [card] comes from, under its title: "Chess Tempo · 21 Dec", "From your game vs X, move
+  /// 23", "My White · opening"; "· new" before its first review.
+  String _sourceLine(TrainingCard card) {
+    final from = switch (card.kind) {
+      TrainingKind.opening => '${card.title} · opening',
+      // "vs X, move 10": "From your game vs X · move 10 · mistake".
+      TrainingKind.mistake => 'From your game ${card.title.replaceAll(', ', ' · ')} · mistake',
+      TrainingKind.book || TrainingKind.imported => card.title,
+    };
+    return card.firstReviewedAt == null ? '$from · new' : from;
+  }
+
   /// Whether [move] is [uci] in [position]: castling given as the king onto the rook, or two
   /// squares, is the same move.
   bool _sameMove(Position position, Move move, String uci) {
@@ -474,7 +541,11 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
       if (requeue) queue.add(card);
       _resetCard();
     });
-    if (queue.isEmpty) _refreshSummaries();
+    if (queue.isEmpty) {
+      _stopTime();
+      _refreshSummaries();
+      unawaited(_countTomorrow());
+    }
     _playSetup();
   }
 
@@ -502,6 +573,9 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
     final over = _over;
     final stillDue = over ? _stillDue.length : 0;
     final early = over && stillDue > 0;
+    // The card on the board, and how many there are: "Review · 2 of 14".
+    final current = card == null || _done.contains(card.id) ? _done.length : _done.length + 1;
+    final total = {..._done, ...?queue?.map((card) => card.id)}.length;
     return PopScope(
       // Once a card was reviewed, leaving mid-session asks first.
       canPop: queue == null || over || _done.isEmpty,
@@ -510,26 +584,43 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
       },
       child: PlatformScaffold(
         appBar: PlatformAppBar(
-          leading: over && _done.isNotEmpty
-              ? IconButton(
+          // The progress segments are right below: no line between.
+          borderless: true,
+          // ✕ closes: during the session it asks first, as End does.
+          leading: over && _done.isEmpty
+              ? null
+              : IconButton(
                   key: const ValueKey('training-close'),
                   icon: const Icon(Icons.close),
-                  onPressed: () => Navigator.of(context).pop(),
-                )
-              : null,
+                  onPressed: over
+                      ? () => Navigator.of(context).pop()
+                      : () => unawaited(_confirmEnd()),
+                ),
+          centerTitle: true,
+          // Small caps in the sans (not the app bar's serif): "REVIEW · 2 OF 14".
+          titleTextStyle: TextStyle(
+            fontFamily: TextTheme.of(context).bodyMedium?.fontFamily,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1.4,
+            color: scheme.onSurfaceVariant,
+          ),
           title: over
               ? const SizedBox.shrink()
               : Text(
-                  queue == null || card == null
-                      ? widget.title
-                      : '${widget.title} · ${queue.length} left',
+                  (queue == null || card == null ? widget.title : 'Review · $current of $total')
+                      .toUpperCase(),
+                  key: const ValueKey('training-progress'),
                 ),
           actions: [
-            if (!over && _done.isNotEmpty)
+            if (!over)
               TextButton(
                 key: const ValueKey('training-end'),
                 onPressed: () => unawaited(_confirmEnd()),
-                child: const Text('End'),
+                child: const Text(
+                  'END',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.4),
+                ),
               ),
           ],
         ),
@@ -568,46 +659,83 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
                     key: const ValueKey('training-end-title'),
                     style: const TextStyle(fontFamily: Mono.serif, fontSize: 34),
                   ),
-                  const SizedBox(height: 18),
-                  Row(
-                    children: [
-                      for (final (value, label) in [
-                        (_done.length, _done.length == 1 ? 'puzzle' : 'puzzles'),
-                        (_right, 'right first time'),
-                        if (early) (stillDue, 'still due') else (_learnt, 'newly learnt'),
-                      ])
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '$value',
-                                style: const TextStyle(fontFamily: Mono.serif, fontSize: 21),
+                  const SizedBox(height: 14),
+                  // The numbers, between an ink rule and a hairline, a hairline between them.
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border(
+                        top: BorderSide(color: scheme.onSurface),
+                        bottom: BorderSide(color: scheme.outlineVariant),
+                      ),
+                    ),
+                    child: IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final (i, (value, label)) in [
+                            (_done.length, _done.length == 1 ? 'puzzle' : 'puzzles'),
+                            (_right, 'right first time'),
+                            if (early) (stillDue, 'still due') else (_learnt, 'newly learnt'),
+                            (formatMoveTime(_spent), 'time spent'),
+                          ].indexed)
+                            Expanded(
+                              child: Container(
+                                padding: EdgeInsets.fromLTRB(i == 0 ? 0 : 12, 12, 8, 12),
+                                decoration: i == 0
+                                    ? null
+                                    : BoxDecoration(
+                                        border: Border(
+                                          left: BorderSide(color: scheme.outlineVariant),
+                                        ),
+                                      ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '$value',
+                                      style: const TextStyle(fontFamily: Mono.serif, fontSize: 21),
+                                    ),
+                                    Text(
+                                      label,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                              Text(
-                                label,
-                                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-                  Text(
-                    'By kind',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: scheme.onSurfaceVariant,
+                            ),
+                        ],
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 28),
+                  // A section: an ink rule and a small-caps label.
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border(top: BorderSide(color: scheme.onSurface)),
+                    ),
+                    child: const Padding(
+                      padding: EdgeInsets.only(top: 12.0, bottom: 4.0),
+                      child: Text(
+                        'BY KIND',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.6,
+                        ),
+                      ),
+                    ),
+                  ),
                   for (final kind in TrainingKind.values)
                     if (_byKind[kind] case final count?)
-                      Padding(
+                      Container(
                         key: ValueKey('training-kind-${kind.name}'),
-                        padding: const EdgeInsets.symmetric(vertical: 8.0),
+                        padding: const EdgeInsets.symmetric(vertical: 10.0),
+                        decoration: BoxDecoration(
+                          border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
+                        ),
                         child: Row(
                           children: [
                             Expanded(
@@ -641,6 +769,7 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
                   Text(
                     [
                       if (early) 'The $stillDue left are in Due today, whenever you have a moment.',
+                      if (!early && _dueTomorrow != null) 'Tomorrow: $_dueTomorrow due.',
                       '+${_right * kTrainingCardXp} XP',
                     ].join(' '),
                     style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
@@ -715,122 +844,107 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
                     }
                     final canBack = (viewPly ?? card.path.length) > 0;
                     final canForward = viewPly != null;
-                    return GameLayout(
+                    final toPlay = now.turn == Side.white ? 'White to play' : 'Black to play';
+                    final played = _played;
+                    final (String title, String subtitle) = switch (_answer) {
+                      _ when viewPly != null => (
+                        'Going through the game',
+                        'Come back to the end to play.',
+                      ),
+                      _Answer.correct || _Answer.corrected => (
+                        _answer == _Answer.corrected ? 'Right, after a miss' : 'Solved',
+                        _failed.contains(card.id)
+                            ? 'Comes back later today'
+                            : switch (_schedule) {
+                                final schedule? when _learntAfter(schedule) =>
+                                  'Learnt: it stops coming back',
+                                final schedule? => _nextReviewText(schedule),
+                                null => '',
+                              },
+                      ),
+                      _Answer.wrong => (
+                        played == null || !now.isLegal(played)
+                            ? 'Not this one'
+                            : '${_san(now, played.uci)}: not this one',
+                        _solutionShown ? 'Play the move shown.' : 'Try another move.',
+                      ),
+                      _Answer.waiting when settingUp => (toPlay, "The opponent's move…"),
+                      _Answer.waiting when _solutionShown => (toPlay, 'Play the move shown.'),
+                      _Answer.waiting when _progress.isNotEmpty => (
+                        'Right. Find the next move.',
+                        _sourceLine(card),
+                      ),
+                      _Answer.waiting => (toPlay, _sourceLine(card)),
+                    };
+                    final solutionText =
+                        played != null &&
+                            played.uci != card.answer &&
+                            card.alsoRight.contains(played.uci)
+                        ? 'Best: ${_san(position, card.answer)} · '
+                              '${_san(position, played.uci)} is nearly as strong'
+                        : pathSan(solution, from: position);
+                    final layout = GameLayout(
                       key: ValueKey(card.id),
+                      // The title is above the layout: the board right below it, the rest below
+                      // the board. The screen insets it all, as the design.
+                      topTableFlex: 0,
+                      tableSidePadding: 0.0,
                       orientation: mySide,
                       boardParams: board,
                       // The solution, once asked for after a wrong move.
                       shapes:
-                          _answer == _Answer.wrong &&
-                              _solutionShown &&
-                              viewPly == null &&
-                              answer is NormalMove
+                          _solutionShown && !_answered && viewPly == null && answer is NormalMove
                           ? ISet({Arrow(color: Mono.good, orig: answer.from, dest: answer.to)})
                           : null,
-                      topTable: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                      bottomTable: Padding(
+                        padding: const EdgeInsets.only(top: 10.0),
                         child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: 4.0,
                           children: [
-                            Text(
-                              switch (card.kind) {
-                                TrainingKind.opening => 'Opening',
-                                TrainingKind.mistake => 'Your mistake',
-                                TrainingKind.book => 'From your book',
-                                TrainingKind.imported => 'Imported',
-                              },
-                              style: TextStyle(
-                                color: scheme.primary,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 12,
+                            // The whole line once solved, unless the mistake's evaluations show it.
+                            if (_answered &&
+                                viewPly == null &&
+                                (card.kind != TrainingKind.mistake || card.bestEval == null))
+                              Text(
+                                solutionText,
+                                key: const ValueKey('training-solution'),
+                                textAlign: TextAlign.start,
+                                style: const TextStyle(fontFamily: Mono.mono, fontSize: 14),
                               ),
-                            ),
-                            Text(card.title, style: Styles.sectionTitle),
-                            if (card.path.isNotEmpty)
+                            // The moves that led to a position (not a game's: "You played…" says
+                            // enough), while it's being solved.
+                            if (!_answered &&
+                                viewPly == null &&
+                                card.path.isNotEmpty &&
+                                card.kind != TrainingKind.mistake)
                               Text(
                                 pathSan(card.path),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(color: scheme.onSurfaceVariant),
+                                textAlign: TextAlign.start,
+                                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
                               ),
-                          ],
-                        ),
-                      ),
-                      bottomTable: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            if (_answered && viewPly == null) ...[
-                              Text(
-                                _answer == _Answer.corrected ? 'Right, after a miss' : 'Solved',
-                                key: const ValueKey('training-solved'),
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontFamily: Mono.serif,
-                                  fontSize: 22,
-                                  color: Mono.good,
+                            if (_answer == _Answer.waiting &&
+                                !settingUp &&
+                                !_solutionShown &&
+                                _progress.isEmpty &&
+                                viewPly == null)
+                              if (switch (card.kind) {
+                                    TrainingKind.opening =>
+                                      'Your move: what does your repertoire play?',
+                                    // "You played…" below asks it.
+                                    TrainingKind.mistake => null,
+                                    TrainingKind.book ||
+                                    TrainingKind.imported => 'Find the best move.',
+                                  }
+                                  case final prompt?)
+                                Text(
+                                  prompt,
+                                  textAlign: TextAlign.start,
+                                  style: const TextStyle(fontWeight: FontWeight.w700),
                                 ),
-                              ),
-                              Text(
-                                _failed.contains(card.id)
-                                    ? 'Comes back later today'
-                                    : switch (_schedule) {
-                                        final schedule? when _learntAfter(schedule) =>
-                                          'Learnt: it stops coming back',
-                                        final schedule? => _nextReviewText(schedule),
-                                        null => '',
-                                      },
-                                key: const ValueKey('training-next-review'),
-                                textAlign: TextAlign.center,
-                                style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
-                              ),
-                              // The solution, unless the mistake's evaluations show it.
-                              if (card.kind != TrainingKind.mistake || card.bestEval == null)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 6.0),
-                                  child: Text(
-                                    _played != null &&
-                                            _played!.uci != card.answer &&
-                                            card.alsoRight.contains(_played!.uci)
-                                        ? 'Best: ${_san(position, card.answer)} · '
-                                              '${_san(position, _played!.uci)} is nearly as strong'
-                                        : 'Solution: ${card.line.isEmpty ? _san(position, card.answer) : pathSan(solution, from: position)}',
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(fontFamily: Mono.mono, fontSize: 14),
-                                  ),
-                                ),
-                            ] else
-                              Text(
-                                viewPly != null
-                                    ? 'Going through the game: come back to the end to play.'
-                                    : switch (_answer) {
-                                        _Answer.waiting when settingUp => "The opponent's move…",
-                                        _Answer.waiting when _progress.isNotEmpty =>
-                                          'Right. Find the next move.',
-                                        _Answer.waiting => switch (card.kind) {
-                                          TrainingKind.opening =>
-                                            'Your move: what does your repertoire play?',
-                                          TrainingKind.mistake =>
-                                            'Find the move you missed in your game.',
-                                          TrainingKind.book ||
-                                          TrainingKind.imported => 'Find the best move.',
-                                        },
-                                        _Answer.wrong when _solutionShown => 'Play the move shown.',
-                                        _Answer.wrong => 'Not this one. Try again.',
-                                        _Answer.correct || _Answer.corrected => '',
-                                      },
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  color: viewPly != null
-                                      ? scheme.onSurfaceVariant
-                                      : _answer == _Answer.wrong
-                                      ? Mono.bad
-                                      : null,
-                                ),
-                              ),
                             // A mistake: what the game's move lost, and what the right one gets.
                             if (card.kind == TrainingKind.mistake && viewPly == null)
                               _MistakeEvals(card: card, position: position, showBest: _answered),
@@ -854,69 +968,172 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
                                     padding: const EdgeInsets.only(top: 10.0),
                                     child: Text(
                                       'Your note: "$note"',
-                                      textAlign: TextAlign.center,
+                                      textAlign: TextAlign.start,
                                       style: const TextStyle(fontFamily: Mono.serif, fontSize: 15),
                                     ),
                                   ),
                           ],
                         ),
                       ),
-                      userActionsBar: BottomBar(
-                        cupertinoGlass: true,
-                        children: [
-                          if (_answered) ...[
-                            BottomBarButton(
-                              key: const ValueKey('training-analyse'),
-                              label: 'Analyse',
-                              showLabel: true,
-                              icon: Icons.biotech_outlined,
-                              onTap: () => _analyse(card),
-                            ),
-                            BottomBarButton(
-                              key: const ValueKey('training-next'),
-                              label: 'Next',
-                              showLabel: true,
-                              highlighted: true,
-                              icon: Icons.arrow_forward,
-                              onTap: () => _next(requeue: _answer == _Answer.corrected),
-                            ),
-                          ] else ...[
-                            if (_answer == _Answer.wrong && !_solutionShown)
-                              BottomBarButton(
-                                key: const ValueKey('training-show-solution'),
-                                label: 'Show solution',
-                                showLabel: true,
-                                icon: Icons.lightbulb_outline,
-                                onTap: () => setState(() => _solutionShown = true),
+                      userActionsBar: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8.0),
+                        child: Row(
+                          children: [
+                            // Through the moves that led to a game's position; held down, faster.
+                            if (card.path.isNotEmpty) ...[
+                              RepeatButton(
+                                onLongPress: canBack ? () => _step(card, -1) : null,
+                                child: SemanticIconButton(
+                                  icon: const Icon(Icons.chevron_left),
+                                  semanticsLabel: 'Previous move',
+                                  onPressed: canBack ? () => _step(card, -1) : null,
+                                ),
                               ),
-                            BottomBarButton(
-                              label: 'Skip',
-                              showLabel: true,
-                              icon: Icons.skip_next,
-                              onTap: () => _next(requeue: true),
-                            ),
+                              RepeatButton(
+                                onLongPress: canForward ? () => _step(card, 1) : null,
+                                child: SemanticIconButton(
+                                  icon: const Icon(Icons.chevron_right),
+                                  semanticsLabel: 'Next move',
+                                  onPressed: canForward ? () => _step(card, 1) : null,
+                                ),
+                              ),
+                              const SizedBox(width: 4.0),
+                            ],
+                            if (_answered) ...[
+                              Expanded(
+                                child: OutlinedButton(
+                                  key: const ValueKey('training-analyse'),
+                                  onPressed: () => _analyse(card),
+                                  child: const Text('Analyse'),
+                                ),
+                              ),
+                              const SizedBox(width: 8.0),
+                              Expanded(
+                                child: FilledButton(
+                                  key: const ValueKey('training-next'),
+                                  onPressed: () => _next(requeue: _answer == _Answer.corrected),
+                                  child: const Text('Next'),
+                                ),
+                              ),
+                            ] else ...[
+                              TextButton(
+                                key: const ValueKey('training-skip'),
+                                onPressed: () => _next(requeue: true),
+                                child: const Text('Skip'),
+                              ),
+                              const SizedBox(width: 4.0),
+                              if (_answer == _Answer.wrong) ...[
+                                Expanded(
+                                  child: OutlinedButton(
+                                    key: const ValueKey('training-show-solution'),
+                                    // On one line beside Skip and the move buttons.
+                                    style: OutlinedButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                                    ),
+                                    onPressed: _solutionShown
+                                        ? null
+                                        : () => setState(() => _solutionShown = true),
+                                    // Smaller rather than cut off, on a narrow phone.
+                                    child: const FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text('Show solution', maxLines: 1, softWrap: false),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8.0),
+                                Expanded(
+                                  child: FilledButton(
+                                    key: const ValueKey('training-try-again'),
+                                    style: FilledButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                                    ),
+                                    onPressed: () => setState(() {
+                                      _answer = _Answer.waiting;
+                                      _played = null;
+                                    }),
+                                    child: const FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text('Try again', maxLines: 1, softWrap: false),
+                                    ),
+                                  ),
+                                ),
+                              ] else
+                                const Spacer(),
+                            ],
                           ],
-                          // Held down, they go through the moves.
-                          RepeatButton(
-                            onLongPress: canBack ? () => _step(card, -1) : null,
-                            child: BottomBarButton(
-                              label: 'Previous move',
-                              icon: Icons.chevron_left,
-                              showTooltip: false,
-                              onTap: canBack ? () => _step(card, -1) : null,
-                            ),
-                          ),
-                          RepeatButton(
-                            onLongPress: canForward ? () => _step(card, 1) : null,
-                            child: BottomBarButton(
-                              label: 'Next move',
-                              icon: Icons.chevron_right,
-                              showTooltip: false,
-                              onTap: canForward ? () => _step(card, 1) : null,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
+                    );
+                    return Column(
+                      children: [
+                        // The progress through the session, a segment a puzzle.
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16.0, 0.0, 16.0, 8.0),
+                          child: Row(
+                            spacing: total > 20 ? 1.0 : 3.0,
+                            children: [
+                              for (var i = 0; i < total; i++)
+                                Expanded(
+                                  child: Container(
+                                    height: 3.0,
+                                    color: i < current ? scheme.primary : scheme.outlineVariant,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16.0, 4.0, 16.0, 10.0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                spacing: 8.0,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      title,
+                                      key: ValueKey(
+                                        _answered ? 'training-solved' : 'training-title',
+                                      ),
+                                      style: TextStyle(
+                                        fontFamily: Mono.serif,
+                                        fontSize: 21,
+                                        color: _answered
+                                            ? Mono.good
+                                            : _answer == _Answer.wrong
+                                            ? Mono.bad
+                                            : scheme.onSurface,
+                                      ),
+                                    ),
+                                  ),
+                                  // The time spent on the card, as in puzzles.
+                                  PuzzleThinkingClock(
+                                    puzzle: _shown,
+                                    solving: !_answered,
+                                    solved: _answer == _Answer.correct,
+                                  ),
+                                ],
+                              ),
+                              Text(
+                                subtitle,
+                                key: ValueKey(
+                                  _answered ? 'training-next-review' : 'training-subtitle',
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                            child: layout,
+                          ),
+                        ),
+                      ],
                     );
                   },
                 ),
@@ -926,8 +1143,8 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
   }
 }
 
-/// The evaluations of a mistake: the move played in the game and what it lost, then (once found)
-/// the best move and what it gets.
+/// A mistake's move played in the game; once answered, what it lost, the best move and what it
+/// gets.
 class const _MistakeEvals({
   required final TrainingCard card,
 
@@ -942,12 +1159,22 @@ class const _MistakeEvals({
     final best = card.bestEval;
     final side = card.orientation;
     final scheme = ColorScheme.of(context);
-    if (before == null || played == null || card.played == null) return const SizedBox.shrink();
+    if (card.played == null) return const SizedBox.shrink();
+    // Until answered, only the move played: the evaluations would give it away (a mate in one...).
+    if (!showBest) {
+      return Text(
+        'You played ${_san(position, card.played!)} in the game',
+        key: const ValueKey('training-you-played'),
+        style: TextStyle(color: scheme.onSurfaceVariant),
+      );
+    }
+    if (before == null || played == null) return const SizedBox.shrink();
     final loss = _evalGain(before, played, side);
     final gain = best != null ? _evalGain(played, best, side) : null;
     return Padding(
-      padding: const EdgeInsets.only(top: 8.0),
+      padding: const EdgeInsets.only(top: 4.0),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text.rich(
             TextSpan(
@@ -968,9 +1195,9 @@ class const _MistakeEvals({
                   ),
               ],
             ),
-            textAlign: TextAlign.center,
+            textAlign: TextAlign.start,
           ),
-          if (showBest && best != null)
+          if (best != null)
             Text.rich(
               TextSpan(
                 children: [
@@ -989,7 +1216,7 @@ class const _MistakeEvals({
                     ),
                 ],
               ),
-              textAlign: TextAlign.center,
+              textAlign: TextAlign.start,
             ),
         ],
       ),

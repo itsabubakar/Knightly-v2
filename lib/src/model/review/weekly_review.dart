@@ -710,10 +710,16 @@ Future<void> _finishWeeklyReview(
       'createdAt': now,
     }, conflictAlgorithm: ConflictAlgorithm.ignore);
   });
-  await progression.recalculate();
+  // Saved: the review shows as done at once, and the XP follow. A failure to count them doesn't
+  // undo the review (the next recount gives them).
   ref.invalidate(weeklyReviewProvider);
   ref.invalidate(currentFocusProvider);
   ref.invalidate(pastReviewsProvider);
+  try {
+    await progression.recalculate();
+  } catch (e, st) {
+    _logger.warning('Could not count the XP of the weekly review', e, st);
+  }
 }
 
 const _kWeeklyNoticeDismissedKey = 'knightly.weeklyReviewNoticeDismissed';

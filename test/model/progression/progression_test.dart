@@ -223,6 +223,47 @@ void main() {
       expect(refreshed.celebrations, isEmpty);
     });
 
+    test('awards quietly the new achievements a player was already past', () async {
+      Future<ProgressionState?> progressionOf({required bool hadAchievements}) async {
+        final container = await progressionContainer(startedAt: DateTime(2023));
+        final db = await container.read(knightlyDatabaseProvider.future);
+        // A game reviewed: past "First Look", added with the second batch.
+        await db.insert('xp_event', {
+          'id': 'review:game1',
+          'userId': 'testuser',
+          'source': 'review',
+          'xp': 0,
+          'createdAt': DateTime(2023).millisecondsSinceEpoch,
+        });
+        if (hadAchievements) {
+          // "First Move" earned and celebrated with the first batch.
+          await db.insert('achievement', {
+            'id': 'first_move',
+            'userId': 'testuser',
+            'earnedAt': DateTime(2023).millisecondsSinceEpoch,
+            'seen': 1,
+          });
+        }
+        return await container.read(progressionProvider.future);
+      }
+
+      final existing = (await progressionOf(hadAchievements: true))!;
+      final firstLook = existing.achievements.firstWhere((a) => a.achievement.id == 'first_look');
+      expect(firstLook.earnedAt, isNotNull);
+      expect(existing.celebrations, isEmpty);
+      // The games, puzzles and 2 streak days (the games', the review's) only: neither "First Move"
+      // (already earned) nor "First Look" (quiet) gives XP.
+      expect(existing.totalXp, 26);
+
+      // A new player earns it like any other.
+      final newPlayer = (await progressionOf(hadAchievements: false))!;
+      expect(newPlayer.celebrations.map((c) => (c as AchievementEarned).achievement.id), [
+        'first_move',
+        'first_look',
+      ]);
+      expect(newPlayer.totalXp, 26 + 10 + 15);
+    });
+
     test('gives a freeze per level-up, holding at most 3', () async {
       final container = await progressionContainer(startedAt: DateTime(2030));
       final db = await container.read(knightlyDatabaseProvider.future);

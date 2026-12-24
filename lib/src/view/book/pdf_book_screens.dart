@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:dartchess/dartchess.dart';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lichess_mobile/src/model/board_scan/board_scan.dart' show placementToFen;
 import 'package:lichess_mobile/src/model/book/library.dart';
@@ -13,6 +14,8 @@ import 'package:lichess_mobile/src/styles/styles.dart';
 import 'package:lichess_mobile/src/utils/navigation.dart';
 import 'package:lichess_mobile/src/view/board_editor/board_editor_screen.dart';
 import 'package:lichess_mobile/src/view/book/book_board_panel.dart';
+import 'package:lichess_mobile/src/view/book/book_reader_widgets.dart';
+import 'package:lichess_mobile/src/view/study_tracker/session_clock.dart';
 import 'package:lichess_mobile/src/widgets/adaptive_bottom_sheet.dart';
 import 'package:lichess_mobile/src/widgets/board_thumbnail.dart';
 import 'package:lichess_mobile/src/widgets/buttons.dart';
@@ -172,6 +175,7 @@ class _PdfDiagramsScreenState() extends ConsumerState<PdfDiagramsScreen> {
   Widget build(BuildContext context) {
     final diagrams =
         ref.watch(bookDiagramsProvider(widget.bookId)).value ?? const IListConst<PdfDiagram>([]);
+    final lastDiagram = ref.watch(bookLastDiagramProvider(widget.bookId)).value;
     final puzzleIds =
         ref.watch(bookPuzzleIdsProvider(widget.bookId)).value ?? const ISetConst<String>({});
     bool isPuzzle(PdfDiagram d) => puzzleIds.contains(bookPuzzleId(widget.bookId, diagramFen(d)));
@@ -261,6 +265,12 @@ class _PdfDiagramsScreenState() extends ConsumerState<PdfDiagramsScreen> {
                                   ),
                                 if (puzzle)
                                   Icon(Icons.check_circle, size: 14, color: scheme.primary),
+                                // The last diagram, marked by the user.
+                                if (lastDiagram == pdfDiagramMark(d.page, d.index))
+                                  const Padding(
+                                    padding: EdgeInsets.only(left: 2),
+                                    child: LastDiagramDot(),
+                                  ),
                                 Text(
                                   ' p ${d.page + 1}',
                                   style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
@@ -487,6 +497,9 @@ class const PdfDiagramScreen({
 
   /// Called with each diagram shown, to show it on the page behind.
   required final ValueChanged<PdfDiagram> onShown,
+
+  /// The time reading the book, counted by the reader's clock below: shown here too.
+  final ValueListenable<Duration>? readingTime,
   super.key,
 }) extends ConsumerStatefulWidget {
   static Route<void> buildRoute({
@@ -494,12 +507,14 @@ class const PdfDiagramScreen({
     required String bookTitle,
     required PdfDiagram diagram,
     required ValueChanged<PdfDiagram> onShown,
+    ValueListenable<Duration>? readingTime,
   }) => buildScreenRoute(
     screen: PdfDiagramScreen(
       bookId: bookId,
       bookTitle: bookTitle,
       diagram: diagram,
       onShown: onShown,
+      readingTime: readingTime,
     ),
   );
 
@@ -514,12 +529,39 @@ class _PdfDiagramScreenState() extends ConsumerState<PdfDiagramScreen> {
   /// The side the board is seen from, once flipped; else the side to play.
   Side? _orientation;
 
+  /// Whether the book is being closed from here: the diagram then stays the one open, to open
+  /// again with the book.
+  bool _closingBook = false;
+
+  late final BookLibrary _library;
+
+  @override
+  void initState() {
+    super.initState();
+    _library = ref.read(bookLibraryProvider);
+    _keepOpen(widget.diagram);
+  }
+
+  /// Keeps [diagram] as the one open in the book.
+  void _keepOpen(PdfDiagram diagram) => unawaited(
+    _library.setOpenDiagram(widget.bookId, pdfDiagramMark(diagram.page, diagram.index)),
+  );
+
   void _show(PdfDiagram diagram) {
     setState(() {
       _at = (page: diagram.page, index: diagram.index);
       _orientation = null;
     });
+    _keepOpen(diagram);
     widget.onShown(diagram);
+  }
+
+  /// Closes the book from the diagram: it opens on it next time.
+  void _closeBook() {
+    _closingBook = true;
+    Navigator.of(context)
+      ..pop()
+      ..pop();
   }
 
   /// Fixes [diagram]'s position in the board editor: the position used is kept, its squares checked.
@@ -550,6 +592,7 @@ class _PdfDiagramScreenState() extends ConsumerState<PdfDiagramScreen> {
         ref.watch(bookDiagramsProvider(widget.bookId)).value ?? const IListConst<PdfDiagram>([]);
     final figurines = ref.watch(bookReaderSettingsProvider.select((s) => s.figurines));
     final library = ref.read(bookLibraryProvider);
+    final lastDiagram = ref.watch(bookLastDiagramProvider(widget.bookId)).value;
     final at = diagrams.indexWhere((d) => d.page == _at.page && d.index == _at.index);
     final diagram = at < 0 ? widget.diagram : diagrams[at];
     final orientation = _orientation ?? diagram.toPlay ?? diagram.orientation;
@@ -575,120 +618,146 @@ class _PdfDiagramScreenState() extends ConsumerState<PdfDiagramScreen> {
                 : 'Read from the page · sure of every square',
           );
     final scheme = ColorScheme.of(context);
-    return PlatformScaffold(
-      appBar: PlatformAppBar(
-        leading: SemanticIconButton(
-          key: const ValueKey('diagram-close'),
-          icon: const Icon(Icons.close),
-          semanticsLabel: 'Back to the page',
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text('Diagram ${diagram.index + 1} · p ${diagram.page + 1}'),
-        actions: [
-          SemanticIconButton(
-            key: const ValueKey('diagram-flip'),
-            icon: const Icon(Icons.swap_vert),
-            semanticsLabel: 'Flip the board',
-            onPressed: () => setState(() => _orientation = orientation.opposite),
+    return PopScope(
+      // Back to the page: no diagram open any more.
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop && !_closingBook) unawaited(_library.setOpenDiagram(widget.bookId, null));
+      },
+      child: PlatformScaffold(
+        appBar: PlatformAppBar(
+          leading: SemanticIconButton(
+            key: const ValueKey('diagram-close'),
+            icon: const Icon(Icons.close),
+            semanticsLabel: 'Back to the page',
+            onPressed: () => Navigator.of(context).pop(),
           ),
-        ],
-      ),
-      body: SafeArea(
-        top: false,
-        child: BookBoardPanel(
-          fullScreen: true,
-          bookId: widget.bookId,
-          fen: diagramFen(diagram),
-          // A puzzle needs the side to play.
-          bookTitle: diagram.toPlay != null ? widget.bookTitle : null,
-          place: 'p. ${diagram.page + 1}',
-          marked: {for (final name in diagram.unsure) ?Square.parse(name)}.toISet(),
-          status: status,
-          check: toCheck
-              ? Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        'TO PLAY',
-                        style: TextStyle(
-                          fontSize: 11,
-                          letterSpacing: 1.2,
-                          fontWeight: FontWeight.w700,
-                          color: scheme.onSurfaceVariant,
+          title: Text('Diagram ${diagram.index + 1} · p ${diagram.page + 1}'),
+          actions: [
+            SemanticIconButton(
+              key: const ValueKey('diagram-close-book'),
+              icon: const Icon(Icons.logout_outlined),
+              semanticsLabel: 'Close the book here',
+              onPressed: _closeBook,
+            ),
+            LastDiagramButton(
+              marked: lastDiagram == pdfDiagramMark(diagram.page, diagram.index),
+              onPressed: () => unawaited(
+                library.toggleLastDiagram(
+                  widget.bookId,
+                  pdfDiagramMark(diagram.page, diagram.index),
+                ),
+              ),
+            ),
+            SemanticIconButton(
+              key: const ValueKey('diagram-flip'),
+              icon: const Icon(Icons.swap_vert),
+              semanticsLabel: 'Flip the board',
+              onPressed: () => setState(() => _orientation = orientation.opposite),
+            ),
+          ],
+        ),
+        body: SafeArea(
+          top: false,
+          child: BookBoardPanel(
+            fullScreen: true,
+            bookId: widget.bookId,
+            fen: diagramFen(diagram),
+            // A puzzle needs the side to play.
+            bookTitle: diagram.toPlay != null ? widget.bookTitle : null,
+            place: 'p. ${diagram.page + 1}',
+            marked: {for (final name in diagram.unsure) ?Square.parse(name)}.toISet(),
+            status: status,
+            check: toCheck
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'TO PLAY',
+                          style: TextStyle(
+                            fontSize: 11,
+                            letterSpacing: 1.2,
+                            fontWeight: FontWeight.w700,
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 6),
-                      SegmentedButton<Side>(
-                        key: const ValueKey('diagram-to-play'),
-                        showSelectedIcon: false,
-                        emptySelectionAllowed: true,
-                        segments: const [
-                          ButtonSegment(
-                            value: Side.white,
-                            label: Text('White', key: ValueKey('diagram-to-play-white')),
-                          ),
-                          ButtonSegment(
-                            value: Side.black,
-                            label: Text('Black', key: ValueKey('diagram-to-play-black')),
-                          ),
-                        ],
-                        selected: {?diagram.toPlay},
-                        onSelectionChanged: (sides) {
-                          if (sides.isEmpty) return;
-                          setState(() => _orientation = null);
-                          unawaited(
-                            library.setDiagramToPlay(
-                              widget.bookId,
-                              diagram.page,
-                              diagram.index,
-                              sides.first,
+                        const SizedBox(height: 6),
+                        SegmentedButton<Side>(
+                          key: const ValueKey('diagram-to-play'),
+                          showSelectedIcon: false,
+                          emptySelectionAllowed: true,
+                          segments: const [
+                            ButtonSegment(
+                              value: Side.white,
+                              label: Text('White', key: ValueKey('diagram-to-play-white')),
                             ),
-                          );
-                        },
-                      ),
-                      if (!diagram.sure) ...[
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton(
-                                key: const ValueKey('diagram-edit'),
-                                onPressed: () => unawaited(_fix(diagram, orientation)),
-                                child: const Text('Fix a square'),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: FilledButton(
-                                key: const ValueKey('diagram-right'),
-                                onPressed: diagram.toPlay == null
-                                    ? null
-                                    : () => unawaited(
-                                        library.checkDiagram(
-                                          widget.bookId,
-                                          diagram.page,
-                                          diagram.index,
-                                        ),
-                                      ),
-                                child: const Text("It's right"),
-                              ),
+                            ButtonSegment(
+                              value: Side.black,
+                              label: Text('Black', key: ValueKey('diagram-to-play-black')),
                             ),
                           ],
+                          selected: {?diagram.toPlay},
+                          onSelectionChanged: (sides) {
+                            if (sides.isEmpty) return;
+                            setState(() => _orientation = null);
+                            unawaited(
+                              library.setDiagramToPlay(
+                                widget.bookId,
+                                diagram.page,
+                                diagram.index,
+                                sides.first,
+                              ),
+                            );
+                          },
                         ),
+                        if (!diagram.sure) ...[
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton(
+                                  key: const ValueKey('diagram-edit'),
+                                  onPressed: () => unawaited(_fix(diagram, orientation)),
+                                  child: const Text('Fix a square'),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: FilledButton(
+                                  key: const ValueKey('diagram-right'),
+                                  onPressed: diagram.toPlay == null
+                                      ? null
+                                      : () => unawaited(
+                                          library.checkDiagram(
+                                            widget.bookId,
+                                            diagram.page,
+                                            diagram.index,
+                                          ),
+                                        ),
+                                  child: const Text("It's right"),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
-                    ],
-                  ),
-                )
-              : null,
-          onFix: () => unawaited(_fix(diagram, orientation)),
-          orientation: orientation,
-          figurines: figurines,
-          onClose: () => Navigator.of(context).pop(),
-          onFlip: () => setState(() => _orientation = orientation.opposite),
-          onPrevious: at > 0 ? () => _show(diagrams[at - 1]) : null,
-          onNext: at >= 0 && at < diagrams.length - 1 ? () => _show(diagrams[at + 1]) : null,
+                    ),
+                  )
+                : null,
+            onFix: () => unawaited(_fix(diagram, orientation)),
+            orientation: orientation,
+            figurines: figurines,
+            onClose: () => Navigator.of(context).pop(),
+            onFlip: () => setState(() => _orientation = orientation.opposite),
+            onPrevious: at > 0 ? () => _show(diagrams[at - 1]) : null,
+            onNext: at >= 0 && at < diagrams.length - 1 ? () => _show(diagrams[at + 1]) : null,
+            // The time reading the book, as on its page.
+            clock: switch (widget.readingTime) {
+              final time? => SessionTime(time: time),
+              null => null,
+            },
+          ),
         ),
       ),
     );

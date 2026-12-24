@@ -107,7 +107,7 @@ void main() {
     // wait for connectivity and storage
     await tester.pumpAndSettle(const Duration(milliseconds: 100));
 
-    expect(find.text('Puzzle Themes'), findsOneWidget);
+    expect(findSectionHeader('Puzzle Themes'), findsOneWidget);
     expect(find.text('Puzzle Streak'), findsOneWidget);
     expect(find.text('123'), findsOneWidget); // saved streak score
     expect(find.text('Puzzle Storm'), findsOneWidget);
@@ -139,7 +139,7 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 100));
 
     expect(find.byType(CircularProgressIndicator), findsNothing);
-    expect(find.text('Puzzle Themes'), findsOneWidget);
+    expect(findSectionHeader('Puzzle Themes'), findsOneWidget);
     expect(find.text('Puzzle Streak'), findsOneWidget);
     expect(find.text('Puzzle Storm'), findsOneWidget);
 
@@ -177,7 +177,13 @@ void main() {
     await tester.scrollUntilVisible(find.byType(DailyPuzzle), 200);
 
     expect(find.byType(DailyPuzzle), findsOneWidget);
-    expect(find.widgetWithText(DailyPuzzle, 'Puzzle of the day'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(DailyPuzzle),
+        matching: findSectionHeader('Puzzle of the day'),
+      ),
+      findsOneWidget,
+    );
     expect(find.widgetWithText(DailyPuzzle, 'Played 93,270 times'), findsOneWidget);
     expect(find.widgetWithText(DailyPuzzle, 'Black to play'), findsOneWidget);
   });

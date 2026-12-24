@@ -179,10 +179,12 @@ class _WeeklyReviewScreenState() extends ConsumerState<WeeklyReviewScreen> {
           );
     } catch (e) {
       // Not silently: the button would do nothing.
-      if (mounted) showSnackBar(context, 'Could not save your review: $e', type: .error);
-    } finally {
-      if (mounted) setState(() => _finishing = false);
+      if (!mounted) return;
+      showSnackBar(context, 'Could not save your review: $e', type: .error);
+      setState(() => _finishing = false);
     }
+    // Saved: the button stays on "Saving…" until the week, reloaded (its games from lichess),
+    // shows it done.
   }
 
   /// Goes to [step]; the first time on Redo, its positions open right away.
@@ -243,7 +245,7 @@ class _WeeklyReviewScreenState() extends ConsumerState<WeeklyReviewScreen> {
     ref.watch(autoTagNotesProvider);
     ref.watch(reviewedGamesProvider);
     final steps = switch (data) {
-      AsyncData(value: final value?) => _steps(value),
+      AsyncValue(value: final value?) => _steps(value),
       _ => _Step.values.toList(),
     };
     final index = steps.indexOf(_step).clamp(0, steps.length - 1);
@@ -278,9 +280,10 @@ class _WeeklyReviewScreenState() extends ConsumerState<WeeklyReviewScreen> {
               ),
           ],
         ),
+        // While it reloads (after Finish), the week stays on screen rather than a spinner.
         body: switch (data) {
-          AsyncData(value: final value?) when value.done != null => _Done(data: value),
-          AsyncData(value: final value?) => _body(context, value, steps),
+          AsyncValue(value: final value?) when value.done != null => _Done(data: value),
+          AsyncValue(value: final value?) => _body(context, value, steps),
           AsyncData() => const Center(child: Text('Sign in for your weekly review.')),
           AsyncError() => const Center(child: Text('Could not load your week.')),
           _ => const Center(child: CircularProgressIndicator.adaptive()),
@@ -1031,7 +1034,7 @@ class _WeeklyReviewScreenState() extends ConsumerState<WeeklyReviewScreen> {
         const SizedBox(height: 20.0),
         BlockButton(
           key: const ValueKey('weekly-finish'),
-          label: 'Finish review · +$kWeeklyReviewXp XP',
+          label: _finishing ? 'Saving…' : 'Finish review · +$kWeeklyReviewXp XP',
           onPressed: _finishing ? null : () => _finish(data),
         ),
       ],

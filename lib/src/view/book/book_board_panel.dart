@@ -219,6 +219,9 @@ class const BookBoardPanel({
 
   /// Fixes the position (a diagram read from a page), for a full screen board.
   final VoidCallback? onFix,
+
+  /// Next to the engine button of a full screen board: the time reading the book.
+  final Widget? clock,
   super.key,
 }) extends ConsumerStatefulWidget {
   @override
@@ -676,6 +679,7 @@ class _BookBoardPanelState() extends ConsumerState<BookBoardPanel> {
                   onPressed: widget.onNext,
                 ),
                 const Spacer(),
+                ?widget.clock,
                 engine,
               ],
             ),

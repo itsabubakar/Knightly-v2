@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lichess_mobile/src/model/progression/xp_rules.dart';
 import 'package:lichess_mobile/src/model/study_tracker/study_tracker.dart';
@@ -25,6 +26,9 @@ class const SessionClock({
   /// The most the session counts: a screen that can stay open untouched (a book, with the screen
   /// kept on) doesn't count all night.
   final Duration? limit,
+
+  /// Given the time counted, every second: for a screen above to show it ([SessionTime]).
+  final ValueNotifier<Duration>? time,
   super.key,
 }) extends ConsumerStatefulWidget {
   @override
@@ -58,6 +62,7 @@ class _SessionClockState() extends ConsumerState<SessionClock> {
     _sessions = ref.read(studySessionsProvider.notifier);
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted && _since != null) setState(() {});
+      widget.time?.value = _elapsed;
     });
     _lifecycle = AppLifecycleListener(
       onHide: () {
@@ -87,6 +92,23 @@ class _SessionClockState() extends ConsumerState<SessionClock> {
   }
 
   @override
+  Widget build(BuildContext context) => _ClockFace(_elapsed);
+}
+
+/// The time of a [SessionClock] on a screen below, shown on this one (a book's diagram opened above
+/// its page): the same clock, without counting twice.
+class const SessionTime({required final ValueListenable<Duration> time, super.key})
+    extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<Duration>(
+    valueListenable: time,
+    builder: (context, elapsed, _) => _ClockFace(elapsed),
+  );
+}
+
+/// A session's time, with a timer icon.
+class const _ClockFace(final Duration elapsed) extends StatelessWidget {
+  @override
   Widget build(BuildContext context) {
     final color = ColorScheme.of(context).onSurfaceVariant;
     return Semantics(
@@ -97,7 +119,7 @@ class _SessionClockState() extends ConsumerState<SessionClock> {
           Icon(Icons.timer_outlined, size: 16, color: color),
           const SizedBox(width: 4.0),
           Text(
-            formatSessionTime(_elapsed),
+            formatSessionTime(elapsed),
             style: TextStyle(
               color: color,
               fontWeight: FontWeight.w600,

@@ -55,6 +55,9 @@ class _BookReaderScreenState() extends ConsumerState<BookReaderScreen> {
   /// The first block of the text on screen.
   late int _visibleBlock = widget.position;
 
+  /// The diagram last tapped (its block), for the footer's dot that marks the last diagram.
+  int? _diagramBlock;
+
   /// The block last saved as where the reader is.
   late int _savedBlock = widget.position;
   Timer? _saveTimer;
@@ -72,6 +75,18 @@ class _BookReaderScreenState() extends ConsumerState<BookReaderScreen> {
     ref.listenManual(bookReaderSettingsProvider.select((s) => s.keepScreenOn), (_, on) {
       _keepingScreenOn = on;
       unawaited(on ? WakelockPlus.enable() : WakelockPlus.disable());
+    }, fireImmediately: true);
+    // The board left open when the book was closed, opened again once the book is there.
+    ref.listenManual(openedBookProvider(widget.bookId), (previous, opened) {
+      final book = opened.value;
+      if (previous?.value != null || book == null) return;
+      unawaited(() async {
+        final open = await _library.openDiagram(widget.bookId);
+        final move = open != null && open.startsWith('move:')
+            ? int.tryParse(open.substring('move:'.length))
+            : null;
+        if (move != null && move < book.text.moves.length && mounted) _showMove(book.text, move);
+      }());
     }, fireImmediately: true);
     // Back where the reader was: said once the book is there.
     if (widget.position > 0) {
@@ -117,6 +132,8 @@ class _BookReaderScreenState() extends ConsumerState<BookReaderScreen> {
   void _showMove(BookText text, int index) {
     final block = text.moves[index].block;
     setState(() => _move = index);
+    // The board open when the book is closed opens again with it.
+    unawaited(_library.setOpenDiagram(widget.bookId, 'move:$index'));
     final onScreen = _positions.itemPositions.value.any(
       (p) => p.index == block && p.itemLeadingEdge >= 0 && p.itemTrailingEdge <= 1,
     );
@@ -287,6 +304,7 @@ class _BookReaderScreenState() extends ConsumerState<BookReaderScreen> {
     final scheme = ColorScheme.of(context);
     final page = bookPageColors(settings.page);
     final bookmarked = bookmarks?.contains(_visibleBlock) ?? false;
+    final lastDiagram = ref.watch(bookLastDiagramProvider(widget.bookId)).value;
     return PlatformScaffold(
       appBar: PlatformAppBar(
         title: Text(title ?? 'Book', maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -323,7 +341,10 @@ class _BookReaderScreenState() extends ConsumerState<BookReaderScreen> {
                 bookTitle: title ?? 'Book',
                 orientation: _orientation,
                 figurines: settings.figurines,
-                onClose: () => setState(() => _move = null),
+                onClose: () {
+                  setState(() => _move = null);
+                  unawaited(_library.setOpenDiagram(widget.bookId, null));
+                },
                 onFlip: () => setState(() => _orientation = _orientation.opposite),
                 onPrevious: move > 0 ? () => _showMove(book.text, move - 1) : null,
                 onNext: move < book.text.moves.length - 1
@@ -363,7 +384,10 @@ class _BookReaderScreenState() extends ConsumerState<BookReaderScreen> {
                           children: [
                             GestureDetector(
                               key: ValueKey('book-diagram-$index'),
-                              onTap: diagram == null ? null : () => _showMove(book.text, diagram),
+                              onTap: () {
+                                setState(() => _diagramBlock = index);
+                                if (diagram != null) _showMove(book.text, diagram);
+                              },
                               child: Stack(
                                 clipBehavior: Clip.none,
                                 children: [
@@ -371,6 +395,8 @@ class _BookReaderScreenState() extends ConsumerState<BookReaderScreen> {
                                     Image.memory(bytes, width: width, fit: BoxFit.contain)
                                   else
                                     SizedBox(width: width, height: width),
+                                  if (lastDiagram == '$index')
+                                    const Positioned(top: -7, left: -7, child: LastDiagramDot()),
                                   if (diagram != null)
                                     Positioned(
                                       top: -8,
@@ -470,6 +496,25 @@ class _BookReaderScreenState() extends ConsumerState<BookReaderScreen> {
               clock: const SessionClock(
                 category: Discipline.strategy,
                 limit: kMaxStopwatchDuration,
+              ),
+              lastDiagram: Builder(
+                builder: (context) {
+                  // The diagram to mark: the one last tapped if it's on screen, else the first on
+                  // screen.
+                  final onScreen = [
+                    for (final p in _positions.itemPositions.value)
+                      if (p.itemTrailingEdge > 0 && p.itemLeadingEdge < 1) p.index,
+                  ]..sort();
+                  final toMark = onScreen.contains(_diagramBlock)
+                      ? _diagramBlock
+                      : onScreen.where((i) => book.book.blocks[i].image != null).firstOrNull;
+                  return LastDiagramButton(
+                    marked: toMark != null && lastDiagram == '$toMark',
+                    onPressed: toMark == null
+                        ? null
+                        : () => unawaited(_library.toggleLastDiagram(widget.bookId, '$toMark')),
+                  );
+                },
               ),
             ),
           ],

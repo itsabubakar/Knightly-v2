@@ -11,6 +11,7 @@ import 'package:lichess_mobile/src/tab_navigation.dart';
 import 'package:lichess_mobile/src/utils/navigation.dart';
 import 'package:lichess_mobile/src/view/training/new_puzzle_screen.dart';
 import 'package:lichess_mobile/src/view/training/training_session_screen.dart';
+import 'package:lichess_mobile/src/widgets/adaptive_bottom_sheet.dart';
 import 'package:lichess_mobile/src/widgets/board_thumbnail.dart';
 import 'package:lichess_mobile/src/widgets/buttons.dart';
 import 'package:lichess_mobile/src/widgets/list.dart';
@@ -48,6 +49,151 @@ String puzzleRecordLine(TrainingCard card, DateTime now) {
   ].join(' · ');
 }
 
+/// Reloads what shows [card]'s puzzles: the lists and counts, and its book's puzzles.
+void invalidatePuzzles(WidgetRef ref, TrainingCard card) {
+  ref.invalidate(yourPuzzlesProvider);
+  ref.invalidate(trainingSummaryProvider);
+  ref.invalidate(bookPuzzleSourcesProvider);
+  if (card.kind == TrainingKind.book) ref.invalidate(bookPuzzleIdsProvider(card.sourceId));
+}
+
+/// Opens [card] on the board, to solve it now, outside the schedule.
+Future<void> practisePuzzle(BuildContext context, WidgetRef ref, TrainingCard card) async {
+  await Navigator.of(context).pushHidingTabBar(
+    TrainingSessionScreen.buildRoute(cardIds: IList([card.id]), title: card.title),
+  );
+  invalidatePuzzles(ref, card);
+}
+
+/// Edits the imported puzzle [card]: its solution and source, the rest kept unless changed.
+Future<void> editPuzzle(BuildContext context, WidgetRef ref, TrainingCard card) async {
+  await Navigator.of(context).push(
+    NewPuzzleScreen.buildRoute(
+      fen: card.fen,
+      source: PuzzleSource.values.asNameMap()[card.sourceId],
+      // Kept as it is unless another solution is picked.
+      setup: card.setup,
+      answer: Move.parse(card.answer),
+      line: card.line,
+    ),
+  );
+  invalidatePuzzles(ref, card);
+}
+
+/// Asks whether to delete [card], and deletes it; whether it was deleted.
+Future<bool> deletePuzzle(BuildContext context, WidgetRef ref, TrainingCard card) async {
+  final confirmed = await showAdaptiveDialog<bool>(
+    context: context,
+    builder: (context) => PlatformAlertDialog(
+      title: const Text('Delete this puzzle?'),
+      content: const Text('It and its record are removed. This can’t be undone.'),
+      actions: [
+        PlatformDialogAction(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        PlatformDialogAction(
+          key: const ValueKey('puzzle-delete-confirm'),
+          cupertinoIsDestructiveAction: true,
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('Delete'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) return false;
+  final authUser = ref.read(authControllerProvider);
+  if (authUser == null) return false;
+  final db = await ref.read(knightlyDatabaseProvider.future);
+  await deleteTrainingCards(db, authUser.user.id, [card.id]);
+  invalidatePuzzles(ref, card);
+  return true;
+}
+
+/// What to do with [card], held down in a list: practise it, open it, edit it (an imported one) or
+/// delete it.
+Future<void> showPuzzleActions(BuildContext context, WidgetRef ref, TrainingCard card) {
+  final navigator = Navigator.of(context);
+  final now = DateTime.now();
+  return showAdaptiveBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    showDragHandle: true,
+    builder: (sheetContext) {
+      final scheme = ColorScheme.of(sheetContext);
+      void then(Future<void> Function() action) {
+        Navigator.of(sheetContext).pop();
+        unawaited(action());
+      }
+
+      return SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ListTile(
+              leading: BoardThumbnail(size: 56, orientation: card.orientation, fen: card.fen),
+              title: Text(
+                card.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Styles.bold,
+              ),
+              subtitle: Text(puzzleRecordLine(card, now)),
+            ),
+            const Divider(height: 1),
+            ListTile(
+              key: const ValueKey('puzzle-actions-practise'),
+              leading: const Icon(Icons.play_arrow_outlined),
+              title: const Text('Practise it'),
+              onTap: () => then(() => practisePuzzle(navigator.context, ref, card)),
+            ),
+            ListTile(
+              key: const ValueKey('puzzle-actions-open'),
+              leading: const Icon(Icons.visibility_outlined),
+              title: const Text('Open'),
+              subtitle: const Text('Its record, and the solution if you ask'),
+              onTap: () => then(() => navigator.push(PuzzleDetailScreen.buildRoute(card.id))),
+            ),
+            if (card.kind == TrainingKind.imported)
+              ListTile(
+                key: const ValueKey('puzzle-actions-edit'),
+                leading: const Icon(Icons.edit_outlined),
+                title: const Text('Edit'),
+                subtitle: const Text('Its solution and where it comes from'),
+                onTap: () => then(() => editPuzzle(navigator.context, ref, card)),
+              ),
+            ListTile(
+              key: const ValueKey('puzzle-actions-delete'),
+              leading: Icon(Icons.delete_outline, color: scheme.error),
+              title: Text('Delete', style: TextStyle(color: scheme.error)),
+              onTap: () => then(() => deletePuzzle(navigator.context, ref, card)),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+/// One of the user's puzzles in a list: its board, title and record. Tapped, it opens; held down,
+/// its actions (practise, open, edit, delete).
+class const PuzzleCardTile(final TrainingCard card, {required final DateTime now, super.key})
+    extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ListTile(
+      leading: BoardThumbnail(size: 48, orientation: card.orientation, fen: card.fen),
+      title: Text(card.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(puzzleRecordLine(card, now)),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => Navigator.of(context).push(PuzzleDetailScreen.buildRoute(card.id)),
+      onLongPress: () => unawaited(showPuzzleActions(context, ref, card)),
+    );
+  }
+}
+
 /// One of the user's puzzles: its position, where it comes from, its record and its solution
 /// (hidden until asked for), to practise it, edit it (an imported one) or delete it.
 class const PuzzleDetailScreen(final String cardId, {super.key}) extends ConsumerStatefulWidget {
@@ -61,45 +207,13 @@ class const PuzzleDetailScreen(final String cardId, {super.key}) extends Consume
 class _PuzzleDetailScreenState() extends ConsumerState<PuzzleDetailScreen> {
   bool _revealed = false;
 
-  void _invalidate(TrainingCard card) {
-    ref.invalidate(yourPuzzlesProvider);
-    ref.invalidate(trainingSummaryProvider);
-    ref.invalidate(bookPuzzleSourcesProvider);
-    if (card.kind == TrainingKind.book) ref.invalidate(bookPuzzleIdsProvider(card.sourceId));
-  }
-
   Future<void> _delete(TrainingCard card) async {
-    final confirmed = await showAdaptiveDialog<bool>(
-      context: context,
-      builder: (context) => PlatformAlertDialog(
-        title: const Text('Delete this puzzle?'),
-        content: const Text('It and its record are removed. This can’t be undone.'),
-        actions: [
-          PlatformDialogAction(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          PlatformDialogAction(
-            key: const ValueKey('puzzle-delete-confirm'),
-            cupertinoIsDestructiveAction: true,
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    final authUser = ref.read(authControllerProvider);
-    if (authUser == null) return;
-    final db = await ref.read(knightlyDatabaseProvider.future);
-    await deleteTrainingCards(db, authUser.user.id, [card.id]);
-    _invalidate(card);
-    if (mounted) Navigator.of(context).pop();
+    if (await deletePuzzle(context, ref, card) && mounted) Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
-    final cards = ref.watch(myPuzzleCardsProvider);
+    final cards = ref.watch(allPuzzleCardsProvider);
     final card = cards.value?.where((c) => c.id == widget.cardId).firstOrNull;
     final scheme = ColorScheme.of(context);
     final now = DateTime.now();
@@ -126,19 +240,7 @@ class _PuzzleDetailScreenState() extends ConsumerState<PuzzleDetailScreen> {
               key: const ValueKey('puzzle-detail-edit'),
               icon: const Icon(Icons.edit_outlined),
               semanticsLabel: 'Edit',
-              onPressed: () async {
-                await Navigator.of(context).push(
-                  NewPuzzleScreen.buildRoute(
-                    fen: card.fen,
-                    source: PuzzleSource.values.asNameMap()[card.sourceId],
-                    // Kept as it is unless another solution is picked.
-                    setup: card.setup,
-                    answer: Move.parse(card.answer),
-                    line: card.line,
-                  ),
-                );
-                _invalidate(card);
-              },
+              onPressed: () => unawaited(editPuzzle(context, ref, card)),
             ),
           if (card != null)
             SemanticIconButton(
@@ -211,12 +313,7 @@ class _PuzzleDetailScreenState() extends ConsumerState<PuzzleDetailScreen> {
               padding: Styles.bodyPadding,
               child: FilledButton(
                 key: const ValueKey('puzzle-detail-practise'),
-                onPressed: () async {
-                  await Navigator.of(context).pushHidingTabBar(
-                    TrainingSessionScreen.buildRoute(cardIds: IList([card.id]), title: card.title),
-                  );
-                  _invalidate(card);
-                },
+                onPressed: () => unawaited(practisePuzzle(context, ref, card)),
                 child: const Text('Practise it'),
               ),
             ),

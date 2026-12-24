@@ -1,8 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:dartchess/dartchess.dart'
-    show Chess, Move, PgnChildNode, PgnGame, PgnNodeData, Position, Setup;
+import 'package:dartchess/dartchess.dart' show Chess, Move, PgnGame, Position, Setup;
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -35,7 +34,6 @@ typedef SharedPosition = ({
 /// the [SharedPosition.line]. Chess Tempo's FEN is the position before the opponent's last move: its
 /// first move is the opponent's, the [SharedPosition.setup], and the puzzle starts after it. Null
 /// for anything else (a game).
-@visibleForTesting
 SharedPosition? sharedPosition(String text) {
   Position? positionOf(String fen) {
     try {
@@ -70,18 +68,15 @@ SharedPosition? sharedPosition(String text) {
         : site.contains('chess.com')
         ? PuzzleSource.chessCom
         : null;
-    // The moves, as UCI, played through from the start. Chess Tempo gives the whole solution as a
-    // variation of the main line's move (1.Kf6 Rg3 (1...Rg3 2.f4 h4 ...)): of the branches with
-    // the main line's move, the longest is followed.
+    // The main line's moves, as UCI, played through from the start. They are the whole problem:
+    // Chess Tempo adds its engine's continuation after the solution as a variation that repeats
+    // the last move (2.Bxa5 (2.Bxa5 Rxe3 3.Rc3 ...)), which isn't part of it.
     var position = start;
     final moves = <String>[];
     var children = game.moves.children;
     while (children.isNotEmpty) {
-      final san = children.first.data.san;
-      final node = children
-          .where((child) => child.data.san == san)
-          .reduce((a, b) => _depth(b) > _depth(a) ? b : a);
-      final move = position.parseSan(san);
+      final node = children.first;
+      final move = position.parseSan(node.data.san);
       // Moves that aren't legal here: a game, not a problem.
       if (move == null) return null;
       moves.add(move.uci);
@@ -102,17 +97,6 @@ SharedPosition? sharedPosition(String text) {
   } catch (_) {
     return null;
   }
-}
-
-/// The number of moves along [node]'s main line, [node] included.
-int _depth(PgnChildNode<PgnNodeData> node) {
-  var depth = 1;
-  var children = node.children;
-  while (children.isNotEmpty) {
-    depth++;
-    children = children.first.children;
-  }
-  return depth;
 }
 
 final sharedPgnServiceProvider = Provider<SharedPgnService>((ref) {
@@ -166,11 +150,18 @@ class SharedPgnService(final Ref ref) {
   void _handlePgn(String pgnText) {
     final context = ref.read(currentNavigatorKeyProvider).currentContext;
     if (context == null || !context.mounted) return;
-    // Knightly: one position (a FEN, or a problem with no moves) gets the position sheet.
+    // Knightly: one position (a FEN, or a problem and its solution) gets the position sheet.
     final shared = sharedPosition(pgnText);
     if (shared != null) {
       unawaited(
-        showPositionSheet(context, shared.position, source: shared.source, answer: shared.answer),
+        showPositionSheet(
+          context,
+          shared.position,
+          source: shared.source,
+          setup: shared.setup,
+          answer: shared.answer,
+          line: shared.line,
+        ),
       );
       return;
     }

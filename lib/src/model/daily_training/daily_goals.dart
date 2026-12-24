@@ -225,11 +225,18 @@ class DailyGoalsPreferences()
   );
 }
 
+/// The storage key of the goals of [userId].
+String dailyGoalsStorageKey(UserId userId) =>
+    '${PrefCategory.dailyGoals.storageKey}.${userId.value}';
+
 /// The goals of [userId] as stored, for the code that runs without a ref (the progression).
-DailyGoals readStoredDailyGoals(UserId userId) {
-  final stored = LichessBinding.instance.sharedPreferences.getString(
-    '${PrefCategory.dailyGoals.storageKey}.${userId.value}',
-  );
+DailyGoals readStoredDailyGoals(UserId userId) => parseStoredDailyGoals(
+  LichessBinding.instance.sharedPreferences.getString(dailyGoalsStorageKey(userId)),
+);
+
+/// The goals saved as [stored] (null: the defaults), for the background check, which reads the
+/// storage itself.
+DailyGoals parseStoredDailyGoals(String? stored) {
   if (stored == null) return DailyGoals.defaults;
   try {
     return DailyGoals.fromJson(jsonDecode(stored) as Map<String, dynamic>);
@@ -386,4 +393,57 @@ Future<Map<Day, DailyCounts>> readDailyCounts(
     }
   }
   return counts;
+}
+
+/// Where today's training stands, for its reminders: whether all the tasks on are done, and
+/// whether today counts in the streak.
+///
+/// Adds to what Knightly has recorded the lichess activity it hasn't synced yet: the games finished
+/// today ([lichessGameIds]) and the puzzles solved today ([lichessSolvedPuzzles]), which solve the
+/// task if one is today's puzzle of the day ([dailyPuzzleId], or the one noted for today).
+Future<({bool trainingDone, bool todayCounts})> readTodayTraining(
+  Database db,
+  UserId userId,
+  DailyGoals goals, {
+  required DateTime now,
+  Set<String> lichessGameIds = const {},
+  Set<String> lichessSolvedPuzzles = const {},
+  String? dailyPuzzleId,
+}) async {
+  final today = Day.of(now);
+  final start = DateTime(now.year, now.month, now.day);
+  final recordedGames = {
+    for (final row in await db.query(
+      'game_record',
+      columns: ['id'],
+      where: 'userId = ? AND finishedAt >= ?',
+      whereArgs: [userId.value, start.millisecondsSinceEpoch],
+    ))
+      row['id']! as String,
+  };
+  final unsyncedGames = lichessGameIds.difference(recordedGames).length;
+  final puzzleId =
+      dailyPuzzleId ??
+      (await db.query(
+            'kv',
+            columns: ['value'],
+            where: 'key = ?',
+            whereArgs: [_dailyPuzzleKey(today)],
+          )).firstOrNull?['value']
+          as String?;
+  final puzzleSolved = puzzleId != null && lichessSolvedPuzzles.contains(puzzleId);
+  DailyCounts withLichess(DailyCounts counts) =>
+      counts.copyWith(games: counts.games + unsyncedGames, puzzle: counts.puzzle || puzzleSolved);
+  final counts = withLichess(
+    (await readDailyCounts(db, userId, since: start))[today] ?? const DailyCounts(),
+  );
+  // The streak counts a training session (openings, mistakes) as a game.
+  final streakCounts = withLichess(
+    (await readDailyCounts(db, userId, since: start, trainingAsGame: true))[today] ??
+        const DailyCounts(),
+  );
+  return (
+    trainingDone: goals.tasksDone(counts) >= goals.tasksOn.length,
+    todayCounts: goals.keepsStreak(streakCounts),
+  );
 }

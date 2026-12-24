@@ -98,6 +98,11 @@ Future<void> meetsTapTargetGuideline(WidgetTester tester) async {
   }
 }
 
+/// Finds the section header [text] (a [ListSectionHeader]'s title), whatever its case: Knightly
+/// writes the headers in capitals on Android, as they are on iOS elsewhere.
+Finder findSectionHeader(String text) =>
+    find.textContaining(RegExp('^${RegExp.escape(text)}\$', caseSensitive: false));
+
 /// Finds either an interactive [Chessboard] or a [StaticChessboard].
 Finder _anyBoard() => find.byWidgetPredicate((w) => w is Chessboard || w is StaticChessboard);
 

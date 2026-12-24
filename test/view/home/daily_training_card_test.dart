@@ -8,6 +8,7 @@ import 'package:lichess_mobile/src/view/home/daily_training_card.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../model/auth/fake_auth_storage.dart';
+import '../../test_helpers.dart';
 import '../../test_provider_scope.dart';
 
 Future<void> _settleDb(WidgetTester tester) async {
@@ -42,9 +43,9 @@ void main() {
     container.invalidate(dailyTrainingProvider);
     await _settleDb(tester);
 
-    expect(find.text("Today's training"), findsOneWidget);
+    expect(findSectionHeader("Today's training"), findsOneWidget);
     expect(find.text('1/4 done'), findsOneWidget);
-    expect(find.text('Puzzle of the day'), findsOneWidget);
+    expect(findSectionHeader('Puzzle of the day'), findsOneWidget);
     expect(find.text('Play a game'), findsOneWidget);
     expect(find.text('Review a game'), findsOneWidget);
     expect(find.text('Study for 20 minutes'), findsOneWidget);

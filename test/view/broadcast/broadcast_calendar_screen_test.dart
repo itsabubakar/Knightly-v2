@@ -153,8 +153,8 @@ void main() {
       await tester.pumpWidget(app);
       await tester.pump();
 
-      expect(find.text(DateFormat.yMMMMd().format(DateTime(2026, 10, 1))), findsOneWidget);
-      expect(find.text('To be announced'), findsOneWidget);
+      expect(findSectionHeader(DateFormat.yMMMMd().format(DateTime(2026, 10, 1))), findsOneWidget);
+      expect(findSectionHeader('To be announced'), findsOneWidget);
     });
 
     testWidgets('Shows live marker only for ongoing rounds', variant: kPlatformVariant, (

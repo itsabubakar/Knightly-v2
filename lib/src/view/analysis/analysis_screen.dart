@@ -45,6 +45,7 @@ import 'package:lichess_mobile/src/view/game/game_common_widgets.dart';
 import 'package:lichess_mobile/src/view/review/tag_move_sheet.dart';
 import 'package:lichess_mobile/src/view/study/add_pgn_to_study_screen.dart';
 import 'package:lichess_mobile/src/view/study_tracker/session_clock.dart';
+import 'package:lichess_mobile/src/view/training/new_puzzle_screen.dart';
 import 'package:lichess_mobile/src/view/user/user_or_profile_screen.dart';
 import 'package:lichess_mobile/src/widgets/adaptive_action_sheet.dart';
 import 'package:lichess_mobile/src/widgets/adaptive_choice_picker.dart';
@@ -852,6 +853,15 @@ class const _BottomBar({
               analysisState.pov,
             ),
           ),
+          // Knightly: the position on the board becomes one of the user's puzzles.
+          if (authUser != null && analysisState.variant == Variant.standard)
+            BottomSheetAction(
+              leading: const Icon(Icons.extension_outlined),
+              makeLabel: (context) => const Text('Make a puzzle'),
+              onPressed: () =>
+                  Navigator.of(context)
+                      .push(NewPuzzleScreen.buildRoute(fen: analysisState.currentPosition.fen)),
+            ),
           BottomSheetAction(
             leading: const Icon(Icons.play_arrow_outlined),
             makeLabel: (context) => Text(context.l10n.continueFromHere),

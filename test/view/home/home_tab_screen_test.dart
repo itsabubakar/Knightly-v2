@@ -151,11 +151,11 @@ void main() {
       expect(find.text('About Lichess...'), findsNothing);
       // Below the greeting and the widgets before it.
       await tester.scrollUntilVisible(
-        find.text('Recent games'),
+        findSectionHeader('Recent games'),
         300.0,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('Recent games'), findsOneWidget);
+      expect(findSectionHeader('Recent games'), findsOneWidget);
       // The games, under the header.
       await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
       await tester.pumpAndSettle();
@@ -195,11 +195,11 @@ void main() {
       expect(find.text('About Lichess...'), findsNothing);
       // Recent games is the last widget of Home.
       await tester.scrollUntilVisible(
-        find.text('Recent games'),
+        findSectionHeader('Recent games'),
         300.0,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('Recent games'), findsOneWidget);
+      expect(findSectionHeader('Recent games'), findsOneWidget);
       expect(find.byType(GameListTile), findsNWidgets(3));
       expect(find.text('MightyNanook'), findsOneWidget);
     });
@@ -233,7 +233,7 @@ void main() {
 
       expect(nbOngoingGamesRequests, 1);
       expect(find.text('About Lichess...'), findsNothing);
-      expect(find.text('Recent games'), findsNothing);
+      expect(findSectionHeader('Recent games'), findsNothing);
       // Below today's widgets and the quick pairing.
       await tester.scrollUntilVisible(
         find.text('1 game in play'),
@@ -313,11 +313,11 @@ void main() {
       expect(find.text('About Lichess...'), findsNothing);
       // Below the greeting and the widgets before it.
       await tester.scrollUntilVisible(
-        find.text('Recent games'),
+        findSectionHeader('Recent games'),
         300.0,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('Recent games'), findsOneWidget);
+      expect(findSectionHeader('Recent games'), findsOneWidget);
       // The games, under the header.
       await tester.drag(find.byType(Scrollable).first, const Offset(0, -300));
       await tester.pumpAndSettle();
@@ -346,13 +346,13 @@ void main() {
       expect(find.text('About Lichess...'), findsNothing);
       // Below the daily training card: scrolled to.
       await tester.scrollUntilVisible(
-        find.text('Recent games'),
+        findSectionHeader('Recent games'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.drag(find.byType(Scrollable).first, const Offset(0, -400));
       await tester.pumpAndSettle();
-      expect(find.text('Recent games'), findsOneWidget);
+      expect(findSectionHeader('Recent games'), findsOneWidget);
       expect(find.byType(GameListTile), findsNWidgets(3));
     });
 
@@ -456,11 +456,15 @@ void main() {
               matching: find.byType(Scrollable),
             )
             .first;
-        await tester.scrollUntilVisible(find.text('Hidden · 1'), 200.0, scrollable: customizeList);
-        expect(find.text('Hidden · 1'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          findSectionHeader('Hidden · 1'),
+          200.0,
+          scrollable: customizeList,
+        );
+        expect(findSectionHeader('Hidden · 1'), findsOneWidget);
         await tester.tap(find.byKey(const ValueKey('switch-recentGames')));
         await tester.pumpAndSettle();
-        expect(find.text('Hidden · 2'), findsOneWidget);
+        expect(findSectionHeader('Hidden · 2'), findsOneWidget);
 
         await tester.scrollUntilVisible(
           find.text('Reset to the default order'),
@@ -469,7 +473,7 @@ void main() {
         );
         await tester.tap(find.text('Reset to the default order'));
         await tester.pumpAndSettle();
-        expect(find.text('Hidden · 1'), findsOneWidget);
+        expect(findSectionHeader('Hidden · 1'), findsOneWidget);
       });
 
       testWidgets('Not shown when > $kColdAppStartsHideCustomizationTipThreshold app starts', (
@@ -526,7 +530,7 @@ void main() {
       // Below the daily training card: scrolled to (Recent games is at the end).
       await tester.drag(find.byType(ListView).first, const Offset(0, -2000));
       await tester.pumpAndSettle();
-      expect(find.text('Recent games'), findsOneWidget);
+      expect(findSectionHeader('Recent games'), findsOneWidget);
       expect(find.byType(GameListTile), findsNWidgets(3));
     });
 

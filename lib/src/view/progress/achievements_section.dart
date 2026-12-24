@@ -10,15 +10,19 @@ import 'package:material_ui/material_ui.dart';
 /// The icon of an achievement [category].
 IconData achievementIcon(AchievementCategory category) => switch (category) {
   .games => LichessIcons.crossed_swords,
+  .wins => Icons.emoji_events,
+  .correspondence => LichessIcons.correspondence,
   .puzzles => Icons.extension_outlined,
-  .levels => Icons.military_tech_outlined,
-  .streak => Icons.local_fire_department,
-  .review => Icons.sell_outlined,
+  .review => Icons.history,
+  .tagging => Icons.sell_outlined,
   .study => Icons.menu_book_outlined,
+  .streak => Icons.local_fire_department,
+  .levels => Icons.military_tech_outlined,
 };
 
-/// The achievements as a grid of badges: earned ones in color, the others with their progress.
-/// On its own screen, under the app bar's "Achievements": no header or card of its own.
+/// The achievements in a section per [AchievementCategory], each a small-caps header with how many
+/// are earned, over a grid of badges: earned ones in color, the others with their progress. On its
+/// own screen, under the app bar's "Achievements": no header or card of its own.
 ///
 /// Shows nothing when signed out.
 class const AchievementsSection({super.key}) extends ConsumerWidget {
@@ -26,14 +30,44 @@ class const AchievementsSection({super.key}) extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final progression = ref.watch(progressionProvider).value;
     if (progression == null) return const SizedBox.shrink();
-    return GridView.count(
-      crossAxisCount: 3,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 8.0,
-      crossAxisSpacing: 8.0,
-      childAspectRatio: 0.82,
-      children: [for (final progress in progression.achievements) AchievementBadge(progress)],
+    final scheme = ColorScheme.of(context);
+    final headerStyle = TextStyle(
+      fontSize: 11.5,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 1.6,
+      color: scheme.onSurfaceVariant,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final category in AchievementCategory.values)
+          if (progression.achievements.where((p) => p.achievement.category == category).toList()
+              case final achievements when achievements.isNotEmpty) ...[
+            Padding(
+              key: ValueKey('achievements-${category.name}'),
+              padding: const EdgeInsets.only(top: 16.0, bottom: 8.0),
+              child: Row(
+                children: [
+                  Expanded(child: Text(category.label.toUpperCase(), style: headerStyle)),
+                  Text(
+                    '${achievements.where((p) => p.earnedAt != null).length} of '
+                    '${achievements.length}',
+                    style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+            GridView.count(
+              crossAxisCount: 3,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 8.0,
+              crossAxisSpacing: 8.0,
+              childAspectRatio: 0.82,
+              children: [for (final progress in achievements) AchievementBadge(progress)],
+            ),
+          ],
+      ],
     );
   }
 }

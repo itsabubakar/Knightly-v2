@@ -102,6 +102,25 @@ final bookBookmarksProvider = FutureProvider.autoDispose.family<IList<int>, Stri
   return [for (final row in rows) row['block']! as int].toIList();
 }, name: 'BookBookmarksProvider');
 
+/// The diagram the user marked as their last in the book [id] (one per book), null when none: in a
+/// PDF book "page:index" (0-based, see [pdfDiagramMark]), in an EPUB book its block.
+final bookLastDiagramProvider = FutureProvider.autoDispose.family<String?, String>((
+  Ref ref,
+  String id,
+) async {
+  final db = await ref.watch(knightlyDatabaseProvider.future);
+  final rows = await db.query('kv', where: 'key = ?', whereArgs: [_lastDiagramKey(id)]);
+  return rows.firstOrNull?['value'] as String?;
+}, name: 'BookLastDiagramProvider');
+
+String _lastDiagramKey(String bookId) => 'bookLastDiagram:$bookId';
+
+String _openDiagramKey(String bookId) => 'bookOpenDiagram:$bookId';
+
+/// The mark of the diagram [index] of the page [page] of a PDF book, for
+/// [BookLibrary.toggleLastDiagram].
+String pdfDiagramMark(int page, int index) => '$page:$index';
+
 /// The diagrams found so far in the PDF book [id], in page order.
 final bookDiagramsProvider = FutureProvider.autoDispose.family<IList<PdfDiagram>, String>((
   Ref ref,
@@ -277,7 +296,7 @@ class BookLibrary(final Ref _ref) {
     }
   }
 
-  /// Removes the book [id]: its row, bookmarks and files.
+  /// Removes the book [id]: its row, bookmarks, last and open diagrams, and files.
   Future<void> remove(String id) async {
     final db = await _ref.read(knightlyDatabaseProvider.future);
     await db.delete('book', where: 'id = ?', whereArgs: [id]);
@@ -285,6 +304,11 @@ class BookLibrary(final Ref _ref) {
     await db.delete('book_diagram', where: 'bookId = ?', whereArgs: [id]);
     await db.delete('book_scanned_page', where: 'bookId = ?', whereArgs: [id]);
     await db.delete('book_note', where: 'bookId = ?', whereArgs: [id]);
+    await db.delete(
+      'kv',
+      where: 'key IN (?, ?)',
+      whereArgs: [_lastDiagramKey(id), _openDiagramKey(id)],
+    );
     for (final file in [fileOf(id, format: 'epub'), fileOf(id, format: 'pdf'), coverOf(id)]) {
       if (await file.exists()) await file.delete();
     }
@@ -414,6 +438,42 @@ class BookLibrary(final Ref _ref) {
     final db = await _ref.read(knightlyDatabaseProvider.future);
     await db.update('book', {'title': title.trim()}, where: 'id = ?', whereArgs: [id]);
     _ref.invalidate(libraryProvider);
+  }
+
+  /// Marks [mark] as the last diagram of the book [id] (in place of the one marked before), or
+  /// removes the mark if it was on it.
+  Future<void> toggleLastDiagram(String id, String mark) async {
+    final db = await _ref.read(knightlyDatabaseProvider.future);
+    final key = _lastDiagramKey(id);
+    final removed = await db.delete('kv', where: 'key = ? AND value = ?', whereArgs: [key, mark]);
+    if (removed == 0) {
+      await db.insert('kv', {
+        'key': key,
+        'value': mark,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    }
+    _ref.invalidate(bookLastDiagramProvider(id));
+  }
+
+  /// The diagram of the PDF book [id] left open ([pdfDiagramMark]) when the book was closed, to
+  /// open again with the book; null when none.
+  Future<String?> openDiagram(String id) async {
+    final db = await _ref.read(knightlyDatabaseProvider.future);
+    final rows = await db.query('kv', where: 'key = ?', whereArgs: [_openDiagramKey(id)]);
+    return rows.firstOrNull?['value'] as String?;
+  }
+
+  /// Keeps [mark] as the diagram open in the book [id], or none when null (back to the page).
+  Future<void> setOpenDiagram(String id, String? mark) async {
+    final db = await _ref.read(knightlyDatabaseProvider.future);
+    if (mark == null) {
+      await db.delete('kv', where: 'key = ?', whereArgs: [_openDiagramKey(id)]);
+    } else {
+      await db.insert('kv', {
+        'key': _openDiagramKey(id),
+        'value': mark,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    }
   }
 
   /// Adds a bookmark at the block [block] of the book [id], or removes it if there is one.

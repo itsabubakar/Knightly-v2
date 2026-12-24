@@ -1,12 +1,14 @@
 import 'package:dartchess/dartchess.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lichess_mobile/src/db/knightly_database.dart';
 import 'package:lichess_mobile/src/model/training/training_cards.dart';
+import 'package:lichess_mobile/src/service/shared_pgn_service.dart';
+import 'package:lichess_mobile/src/view/board_editor/picture_screens.dart';
 import 'package:lichess_mobile/src/view/training/new_puzzle_screen.dart';
 import 'package:lichess_mobile/src/view/training/puzzle_detail_screen.dart';
 import 'package:lichess_mobile/src/view/training/your_puzzles_screen.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../model/auth/fake_auth_storage.dart';
 import '../../test_helpers.dart';
@@ -28,9 +30,11 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('your-puzzles-add')));
     await tester.pumpAndSettle();
-    expect(find.text('From a screenshot or a photo'), findsOneWidget);
-    expect(find.text('Set up a position'), findsOneWidget);
-    expect(find.text('From a book'), findsOneWidget);
+    // As on the Train tab: a screenshot, a book, a position in analysis, or one set up.
+    expect(find.byKey(const ValueKey('add-puzzle-screenshot')), findsOneWidget);
+    expect(find.byKey(const ValueKey('add-puzzle-book')), findsOneWidget);
+    expect(find.byKey(const ValueKey('add-puzzle-position')), findsOneWidget);
+    expect(find.byKey(const ValueKey('add-puzzle-set-up')), findsOneWidget);
   });
 
   testWidgets('a new puzzle, its answer played: saved as imported, then counted', (tester) async {
@@ -77,6 +81,69 @@ void main() {
     final puzzles = (await tester.runAsync(() => container.read(yourPuzzlesProvider.future)))!;
     expect(puzzles.byKind[TrainingKind.imported]?.total, 1);
     expect(puzzles.toReview, hasLength(1));
+  });
+
+  testWidgets("a Chess Tempo problem shared: saved with the opponent's move and the main line", (
+    tester,
+  ) async {
+    const text = '''
+[Event "CT Problem"]
+[Site "Chesstempo.com"]
+[White "player"]
+[Black "125891"]
+[SetUp "1"]
+[FEN "2R5/6pk/4pn2/q6p/8/3rPPP1/1B2Q2P/5K2 b - - 0 0"]
+
+1...Rd2 1.Bc3 Rxe2 2.Bxa5 ( 2.Bxa5 {[%eval 22,18]} Rxe3 3.Rc3 Rxc3 4.Bxc3 Kg6 5.Ke2 Kf5 6.Bxf6 Kxf6 7.Kd3 Ke5 8.Kc4 g5 9.Kc5 Kf5 10.Kd6 h4 ) *
+''';
+    final app = await makeTestProviderScopeApp(
+      tester,
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () {
+            final shared = sharedPosition(text)!;
+            showPositionSheet(
+              context,
+              shared.position,
+              source: shared.source,
+              setup: shared.setup,
+              answer: shared.answer,
+              line: shared.line,
+            );
+          },
+          child: const Text('Share'),
+        ),
+      ),
+      authUser: fakeAuthUser,
+    );
+    await tester.pumpWidget(app);
+    await tester.tap(find.text('Share'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('picture-make-puzzle')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text("Chess Tempo's"), findsOneWidget);
+    // Lets the engine's search (started on opening) run out.
+    await tester.pump(const Duration(seconds: 10));
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('new-puzzle-save')),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.byKey(const ValueKey('new-puzzle-save')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('puzzle-saved-title')), findsOneWidget);
+
+    final container = ProviderScope.containerOf(tester.element(find.byType(Navigator).first));
+    final card = (await tester.runAsync(() async {
+      final db = await container.read(knightlyDatabaseProvider.future);
+      return await readTrainingCards(db, fakeAuthUser.user.id, kind: TrainingKind.imported);
+    }))!.single;
+    expect(card.setup?.move, 'd3d2');
+    expect(card.answer, 'b2c3');
+    expect(card.orientation, Side.white);
+    // Rxe2, then the user's Bxa5: the variation after it (to 10.Kd6 h4) is left out.
+    expect(card.line.toList(), ['d2e2', 'c3a5']);
   });
 
   /// Lets the database's work (real time) and the providers' reloads (frames) take turns until
@@ -182,6 +249,76 @@ void main() {
     expect(row('imported:other'), findsOneWidget);
     expect(row('book:b1:x'), findsNothing);
     expect(find.byKey(const ValueKey('imported-practise')), findsOneWidget);
+  });
+
+  testWidgets('held down: a sheet to practise, open, edit or delete it', (tester) async {
+    await openImported(tester);
+    // A book's puzzle: no edit.
+    await tester.longPress(row('book:b1:x'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('puzzle-actions-practise')), findsOneWidget);
+    expect(find.byKey(const ValueKey('puzzle-actions-open')), findsOneWidget);
+    expect(find.byKey(const ValueKey('puzzle-actions-edit')), findsNothing);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    await tester.longPress(row('imported:other'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('puzzle-actions-edit')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('puzzle-actions-delete')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('puzzle-delete-confirm')));
+    await settle(tester);
+    expect(row('imported:other'), findsNothing);
+    expect(row('imported:tempo'), findsOneWidget);
+  });
+
+  testWidgets('review: which kinds and how many, then the session', (tester) async {
+    final app = await makeTestProviderScopeApp(
+      tester,
+      home: const YourPuzzlesScreen(),
+      authUser: fakeAuthUser,
+    );
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(tester.element(find.byType(Navigator).first));
+    await tester.runAsync(() async {
+      final db = await container.read(knightlyDatabaseProvider.future);
+      for (final (id, kind) in [
+        ('mistake:g:1', TrainingKind.mistake),
+        ('imported:1', TrainingKind.imported),
+        ('imported:2', TrainingKind.imported),
+      ]) {
+        await saveTrainingCard(
+          db,
+          userId: fakeAuthUser.user.id,
+          id: id,
+          kind: kind,
+          sourceId: 'x',
+          fen: _fen,
+          answer: 'a1a8',
+          path: const [],
+          orientation: Side.white,
+          title: id,
+        );
+      }
+    });
+    container.invalidate(yourPuzzlesProvider);
+    await settle(tester);
+
+    await tester.tap(find.byKey(const ValueKey('your-puzzles-review')));
+    await tester.pumpAndSettle();
+    expect(find.text('From your games · 1'), findsOneWidget);
+    expect(find.text('Imported · 2'), findsOneWidget);
+    expect(find.text('All 3'), findsOneWidget);
+
+    // Only the imported ones.
+    await tester.tap(find.byKey(const ValueKey('review-kind-From your games')));
+    await tester.pumpAndSettle();
+    expect(find.text('All 2'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('review-start')));
+    await settle(tester);
+    expect(find.text('REVIEW · 1 OF 2'), findsOneWidget);
   });
 
   testWidgets('a puzzle opened: solution hidden until asked for, then deleted', (tester) async {

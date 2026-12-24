@@ -243,6 +243,9 @@ class const BookReaderFooter({
   required final VoidCallback onBookmark,
   final Widget? action,
   final Widget? clock,
+
+  /// After the clock: marks a diagram as the last one (a [LastDiagramButton]).
+  final Widget? lastDiagram,
   final Color? background,
   final Color? foreground,
   super.key,
@@ -270,6 +273,7 @@ class const BookReaderFooter({
               ),
               ?action,
               if (clock != null) Padding(padding: const EdgeInsets.only(left: 8), child: clock),
+              ?lastDiagram,
               SemanticIconButton(
                 key: const ValueKey('book-bookmark'),
                 icon: Icon(
@@ -282,6 +286,47 @@ class const BookReaderFooter({
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Marks a diagram as the user's last in the book, or removes the mark: a dot, filled when the
+/// diagram it marks is the marked one. Disabled ([onPressed] null) without a diagram to mark.
+class const LastDiagramButton({
+  required final bool marked,
+  required final VoidCallback? onPressed,
+  final Color? color,
+  super.key,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return SemanticIconButton(
+      key: const ValueKey('book-last-diagram'),
+      icon: Icon(
+        marked ? Icons.circle : Icons.circle_outlined,
+        size: 18,
+        color: marked ? ColorScheme.of(context).primary : color,
+      ),
+      semanticsLabel: marked ? 'Remove the last diagram mark' : 'Mark as your last diagram',
+      onPressed: onPressed,
+    );
+  }
+}
+
+/// The dot on the diagram marked as the user's last in the book: on the page, and in All diagrams.
+class const LastDiagramDot({super.key}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final scheme = ColorScheme.of(context);
+    return Container(
+      key: const ValueKey('book-last-diagram-dot'),
+      width: 14,
+      height: 14,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: scheme.primary,
+        border: Border.all(color: scheme.surface, width: 2),
       ),
     );
   }

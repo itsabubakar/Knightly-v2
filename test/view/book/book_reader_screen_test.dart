@@ -1,6 +1,6 @@
 import 'package:dartchess/dartchess.dart';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lichess_mobile/src/db/knightly_database.dart';
@@ -9,6 +9,7 @@ import 'package:lichess_mobile/src/model/book/epub_reader.dart';
 import 'package:lichess_mobile/src/model/book/library.dart';
 import 'package:lichess_mobile/src/model/training/training_cards.dart';
 import 'package:lichess_mobile/src/view/book/book_reader_screen.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../model/auth/fake_auth_storage.dart';
 import '../../test_helpers.dart';
@@ -68,6 +69,46 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('book-board-close')));
     await tester.pump();
     expect(find.byKey(const ValueKey('book-board')), findsNothing);
+  });
+
+  testWidgets('the board left open when the book is closed opens again with it', (tester) async {
+    // The reader keeps the screen on: no plugin in tests.
+    tester.binding.defaultBinaryMessenger.setMockMessageHandler(
+      'dev.flutter.pigeon.wakelock_plus_platform_interface.WakelockPlusApi.toggle',
+      (_) async => const StandardMessageCodec().encodeMessage(<Object?>[null]),
+    );
+    final app = await makeTestProviderScopeApp(
+      tester,
+      home: const BookReaderScreen(bookId: 'b1'),
+      overrides: {openedBookProvider: openedBookProvider.overrideWith((ref, id) => _opened())},
+    );
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(tester.element(find.byType(BookReaderScreen)));
+    final library = container.read(bookLibraryProvider);
+    Future<String?> open() => tester.runAsync<String?>(() => library.openDiagram('b1'));
+
+    final nf3 = _opened().text.moves.indexWhere((m) => m.line.length == 3);
+    await tester.tap(find.byKey(ValueKey('book-move-$nf3')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump();
+    expect(await open(), 'move:$nf3');
+
+    // Closed: none.
+    await tester.tap(find.byKey(const ValueKey('book-board-close')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump();
+    expect(await open(), isNull);
+
+    // Left open, then the book opened again: on the board.
+    await tester.runAsync(() => library.setOpenDiagram('b1', 'move:$nf3'));
+    Navigator.of(tester.element(find.byType(BookReaderScreen)))
+        .push(MaterialPageRoute<void>(builder: (_) => const BookReaderScreen(bookId: 'b1')));
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('book-board')), findsOneWidget);
+    expect(_label(tester), '2. ♘f3');
   });
 
   testWidgets('your own moves from the book position, then back to the book', (tester) async {

@@ -222,13 +222,42 @@ ThemeData applyMonoComponentThemes(ThemeData theme) {
       ),
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
     ),
+    // A selected chip is ink filled, its label and checkmark in the background color.
     chipTheme: theme.chipTheme.copyWith(
       backgroundColor: scheme.surface,
-      selectedColor: scheme.primaryContainer,
-      side: BorderSide(color: scheme.outline),
+      selectedColor: text,
+      checkmarkColor: scheme.surface,
+      labelStyle: TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w500,
+        color: WidgetStateColor.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? scheme.surface : text,
+        ),
+      ),
+      side: WidgetStateBorderSide.resolveWith(
+        (states) =>
+            BorderSide(color: states.contains(WidgetState.selected) ? text : scheme.outline),
+      ),
       shape: const StadiumBorder(),
       elevation: 0,
       pressElevation: 0,
+    ),
+    // The selected segment is ink filled too, in an ink outline.
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        shape: buttonShape,
+        textStyle: buttonText,
+        side: WidgetStatePropertyAll(BorderSide(color: text)),
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? text : null,
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? scheme.surface : text,
+        ),
+        iconColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? scheme.surface : text,
+        ),
+      ),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: scheme.surface,

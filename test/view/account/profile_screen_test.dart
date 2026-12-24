@@ -82,7 +82,10 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    final header = find.widgetWithText(ListSectionHeader, '13 bookmarks');
+    final header = find.descendant(
+      of: find.byType(ListSectionHeader),
+      matching: findSectionHeader('13 bookmarks'),
+    );
     await tester.scrollUntilVisible(
       header.hitTestable(),
       300,

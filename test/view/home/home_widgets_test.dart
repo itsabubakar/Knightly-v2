@@ -16,6 +16,7 @@ import 'package:lichess_mobile/src/view/play/ongoing_games_screen.dart';
 import 'package:lichess_mobile/src/view/play/quick_game_matrix.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../test_helpers.dart';
 import '../../test_provider_scope.dart';
 
 /// The Home widgets of the Minimal Mono redesign.
@@ -113,7 +114,7 @@ void main() {
     );
     await tester.pumpWidget(app);
 
-    expect(find.text('Friends online'), findsOneWidget);
+    expect(findSectionHeader('Friends online'), findsOneWidget);
     expect(find.text('1 of 2'), findsOneWidget);
     // Playing first.
     expect(

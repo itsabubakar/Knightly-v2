@@ -296,8 +296,29 @@ class ProgressionNotifier() extends AsyncNotifier<ProgressionState?> {
 /// Awards the achievements newly reached, with their XP and freezes, and a freeze per level-up.
 ///
 /// Repeats while an award reaches more: achievement XP can reach a level, which is an achievement.
+///
+/// The achievements added since the player's last check ([Achievement.since] above the
+/// [kAchievementsVersion] they had) that they're already past are earned quietly: no celebration,
+/// XP or freeze.
 Future<void> _awardRewards(Database db, UserId userId, DateTime startedAt) async {
   var rewards = await _readRewards(db, userId);
+  final versionRows = await db.query(
+    'kv',
+    where: 'key = ?',
+    whereArgs: [_achievementsVersionKey(userId)],
+  );
+  // Without a version, a player who has earned achievements has had the first batch only.
+  final version = versionRows.isNotEmpty
+      ? int.parse(versionRows.first['value']! as String)
+      : (await _earnedAchievements(db, userId)).isNotEmpty
+      ? 1
+      : kAchievementsVersion;
+  if (versionRows.isEmpty || version != kAchievementsVersion) {
+    await db.insert('kv', {
+      'key': _achievementsVersionKey(userId),
+      'value': '$kAchievementsVersion',
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
   for (var round = 0; round < 5; round++) {
     final metrics = await _readMetrics(db, userId, startedAt);
     final earned = await _earnedAchievements(db, userId);
@@ -310,12 +331,14 @@ Future<void> _awardRewards(Database db, UserId userId, DateTime startedAt) async
     final batch = db.batch();
     final now = DateTime.now();
     for (final achievement in reached) {
+      final quiet = round == 0 && achievement.since > version;
       batch.insert('achievement', {
         'id': achievement.id,
         'userId': userId.value,
         'earnedAt': now.millisecondsSinceEpoch,
-        'seen': 0,
+        'seen': quiet ? 1 : 0,
       }, conflictAlgorithm: ConflictAlgorithm.ignore);
+      if (quiet) continue;
       if (achievement.xp > 0) {
         _addEvent(
           batch,
@@ -391,6 +414,8 @@ typedef _Rewards = ({int freezes, int rewardedLevel, int celebratedLevel});
 String _syncStateKey(UserId userId) => 'progression:$userId';
 
 String _rewardsKey(UserId userId) => 'rewards:$userId';
+
+String _achievementsVersionKey(UserId userId) => 'achievementsVersion:$userId';
 
 /// The sync state of [userId]'s progression, which starts now if it hadn't yet.
 Future<_SyncState> _readSyncState(Database db, UserId userId) async {

@@ -113,6 +113,34 @@ void main() {
       // No streak: nothing.
       expect(streak(days: 0, counts: false), isEmpty);
     });
+
+    test('with the background check, only today and tomorrow', () {
+      final planned = planDailyReminders(
+        const ReminderPrefs(streak: false),
+        now,
+        trainingDone: false,
+        currentStreak: 0,
+        todayCounts: false,
+        days: kDailyRemindersDaysChecked,
+      );
+      expect(planned.map((r) => r.at), [DateTime(2026, 11, 26, 19), DateTime(2026, 11, 27, 19)]);
+    });
+
+    test('the streak the app saved, as the background check reads it later', () {
+      String saved(DateTime day, {required bool counts, int freezes = 0}) =>
+          streakSnapshot(current: 12, todayCounts: counts, freezes: freezes, now: day);
+      final yesterday = DateTime(2026, 11, 25, 22);
+
+      expect(streakFromSnapshot(saved(now, counts: false), now), 12);
+      // Yesterday counted: still going.
+      expect(streakFromSnapshot(saved(yesterday, counts: true), now), 12);
+      // Yesterday didn't count: gone, unless a freeze covers it.
+      expect(streakFromSnapshot(saved(yesterday, counts: false), now), 0);
+      expect(streakFromSnapshot(saved(yesterday, counts: false, freezes: 1), now), 12);
+      // Older: not known.
+      expect(streakFromSnapshot(saved(DateTime(2026, 11, 20), counts: true), now), 0);
+      expect(streakFromSnapshot(null, now), 0);
+    });
   });
 
   test('the settings are saved and read back', () {

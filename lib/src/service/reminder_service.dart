@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lichess_mobile/l10n/l10n.dart';
+import 'package:lichess_mobile/src/binding/binding.dart';
 import 'package:lichess_mobile/src/localizations.dart';
 import 'package:lichess_mobile/src/model/account/ongoing_game.dart';
 import 'package:lichess_mobile/src/model/account/ongoing_games_notifier.dart';
@@ -124,6 +125,10 @@ final reminderServiceProvider = Provider<ReminderService>((Ref ref) {
 class ReminderService(final Ref _ref) {
   final List<ProviderSubscription<Object?>> _subscriptions = [];
   StreamSubscription<ParsedLocalNotification>? _tapSubscription;
+  AppLifecycleListener? _lifecycle;
+
+  /// When the progression was last synced on coming back to the app.
+  DateTime? _syncedOnResumeAt;
 
   /// The kind of Knightly reminder [notification] is; null for any other notification.
   static ReminderKind? tappedKindOf(LocalNotification notification) =>
@@ -162,6 +167,7 @@ class ReminderService(final Ref _ref) {
       unawaited(_openTapped(notification));
     });
     unawaited(_openFromLaunch());
+    _lifecycle = AppLifecycleListener(onResume: () => unawaited(_onResume()));
   }
 
   void dispose() {
@@ -169,7 +175,31 @@ class ReminderService(final Ref _ref) {
       subscription.close();
     }
     _tapSubscription?.cancel();
+    _lifecycle?.dispose();
   }
+
+  /// Back in the app: syncs what was played elsewhere (lichess.org, another app), so that today's
+  /// training is counted again and its reminders planned with it; at most every 5 minutes.
+  Future<void> _onResume() async {
+    unawaited(_planDaily());
+    if (_ref.read(authControllerProvider) == null) return;
+    final now = DateTime.now();
+    if (_syncedOnResumeAt case final at? when now.difference(at) < const Duration(minutes: 5)) {
+      return;
+    }
+    _syncedOnResumeAt = now;
+    try {
+      await _ref.read(progressionProvider.notifier).refresh();
+    } catch (e) {
+      _logger.fine('Could not sync the progression on resume: $e');
+    }
+  }
+
+  /// Whether the background check runs: it plans the reminders again while the app is closed.
+  bool _backgroundCheckOn(ReminderPrefs prefs) =>
+      _ref.read(authControllerProvider) != null &&
+      prefs.backgroundCheck &&
+      (prefs.deadlines || prefs.dailyPuzzle || prefs.training || prefs.streak);
 
   /// Opens the weekly review if the app was opened by tapping its reminder.
   Future<void> _openFromLaunch() async {
@@ -235,6 +265,9 @@ class ReminderService(final Ref _ref) {
                 trainingDone: tasks != null && tasks.every((task) => task.isDone),
                 currentStreak: progression?.currentStreak ?? 0,
                 todayCounts: progression?.playedToday ?? false,
+                // With the background check, only today and tomorrow: it plans them again with
+                // what's done, while reminders planned for a week would come whatever is done.
+                days: _backgroundCheckOn(prefs) ? kDailyRemindersDaysChecked : kDailyRemindersDays,
               ),
               ...planWeeklyReminders(prefs, now),
               if (_ref.read(currentFocusProvider).value case final focus?)
@@ -244,6 +277,18 @@ class ReminderService(final Ref _ref) {
                   now: now,
                 ),
             ].toIList();
+      if (progression != null) {
+        // For the background check, whose streak reminders say how many days.
+        await LichessBinding.instance.sharedPreferences.setString(
+          kStreakSnapshotKey,
+          streakSnapshot(
+            current: progression.currentStreak,
+            todayCounts: progression.playedToday,
+            freezes: progression.streakFreezes,
+            now: now,
+          ),
+        );
+      }
       await _scheduler.replace({
         ReminderKind.training,
         ReminderKind.streak,
@@ -257,11 +302,7 @@ class ReminderService(final Ref _ref) {
 
   Future<void> _updateBackgroundCheck() async {
     try {
-      final prefs = _ref.read(reminderPrefsProvider);
-      final on =
-          _ref.read(authControllerProvider) != null &&
-          prefs.backgroundCheck &&
-          (prefs.deadlines || prefs.dailyPuzzle);
+      final on = _backgroundCheckOn(_ref.read(reminderPrefsProvider));
       await Workmanager().initialize(knightlyBackgroundDispatcher);
       if (on) {
         await Workmanager().registerPeriodicTask(

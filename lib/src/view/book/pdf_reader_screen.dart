@@ -84,6 +84,9 @@ class _PdfReaderScreenState() extends ConsumerState<PdfReaderScreen> {
   bool _keepingScreenOn = false;
   bool _disposed = false;
 
+  /// The time reading, from the footer's clock: shown on a diagram opened above.
+  final _readingTime = ValueNotifier(Duration.zero);
+
   @override
   void initState() {
     super.initState();
@@ -96,12 +99,23 @@ class _PdfReaderScreenState() extends ConsumerState<PdfReaderScreen> {
       _keepingScreenOn = on;
       unawaited(on ? WakelockPlus.enable() : WakelockPlus.disable());
     }, fireImmediately: true);
+    unawaited(_reopenDiagram());
+  }
+
+  /// Opens again the diagram left open when the book was closed.
+  Future<void> _reopenDiagram() async {
+    final mark = await _library.openDiagram(widget.bookId);
+    if (mark == null || !mounted) return;
+    final diagrams = await ref.read(bookDiagramsProvider(widget.bookId).future);
+    final diagram = diagrams.where((d) => pdfDiagramMark(d.page, d.index) == mark).firstOrNull;
+    if (diagram != null && mounted) _openDiagramScreen(diagram);
   }
 
   @override
   void dispose() {
     _disposed = true;
     _saveTimer?.cancel();
+    _readingTime.dispose();
     if (_keepingScreenOn) unawaited(WakelockPlus.disable());
     if (_page != _savedPage) unawaited(_library.savePosition(widget.bookId, _page));
     super.dispose();
@@ -188,6 +202,11 @@ class _PdfReaderScreenState() extends ConsumerState<PdfReaderScreen> {
       _showMove(move);
       return;
     }
+    _openDiagramScreen(diagram);
+  }
+
+  /// Opens [diagram] on a screen of its own.
+  void _openDiagramScreen(PdfDiagram diagram) {
     setState(() {
       _move = null;
       _diagram = (page: diagram.page, index: diagram.index);
@@ -203,6 +222,7 @@ class _PdfReaderScreenState() extends ConsumerState<PdfReaderScreen> {
         bookId: widget.bookId,
         bookTitle: title ?? 'Book',
         diagram: diagram,
+        readingTime: _readingTime,
         // The diagram shown, outlined and brought on screen on the page behind.
         onShown: (shown) {
           if (!mounted) return;
@@ -487,6 +507,10 @@ class _PdfReaderScreenState() extends ConsumerState<PdfReaderScreen> {
         : diagrams.indexWhere((d) => d.page == _diagram!.page && d.index == _diagram!.index);
     final diagram = diagramIndex < 0 ? null : diagrams[diagramIndex];
     final pageDiagrams = (diagramsByPage[_page] ?? const <PdfDiagram>[]).toIList();
+    // The diagram marked as the last one, and the one the footer's dot marks: the diagram opened
+    // if it's on the page, else the page's first.
+    final lastDiagram = ref.watch(bookLastDiagramProvider(widget.bookId)).value;
+    final toMark = diagram != null && diagram.page == _page ? diagram : pageDiagrams.firstOrNull;
     return PlatformScaffold(
       appBar: PlatformAppBar(
         title: Text(title ?? 'Book', maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -585,6 +609,8 @@ class _PdfReaderScreenState() extends ConsumerState<PdfReaderScreen> {
                                 ),
                               ),
                             ),
+                            if (lastDiagram == pdfDiagramMark(d.page, d.index))
+                              const Positioned(top: -7, left: -7, child: LastDiagramDot()),
                             if (!d.sure)
                               Positioned(
                                 top: -9,
@@ -660,7 +686,22 @@ class _PdfReaderScreenState() extends ConsumerState<PdfReaderScreen> {
             bookmarked: bookmarked,
             onBookmark: () => unawaited(_library.toggleBookmark(widget.bookId, _page)),
             // Reading counts as study time, as a study does.
-            clock: const SessionClock(category: Discipline.strategy, limit: kMaxStopwatchDuration),
+            clock: SessionClock(
+              category: Discipline.strategy,
+              limit: kMaxStopwatchDuration,
+              time: _readingTime,
+            ),
+            lastDiagram: LastDiagramButton(
+              marked: toMark != null && lastDiagram == pdfDiagramMark(toMark.page, toMark.index),
+              onPressed: toMark == null
+                  ? null
+                  : () => unawaited(
+                      _library.toggleLastDiagram(
+                        widget.bookId,
+                        pdfDiagramMark(toMark.page, toMark.index),
+                      ),
+                    ),
+            ),
             action: pageDiagrams.isEmpty
                 ? null
                 : TextButton(

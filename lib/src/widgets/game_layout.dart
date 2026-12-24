@@ -58,6 +58,7 @@ class GameLayout extends ConsumerStatefulWidget {
     this.bottomTableUpsideDown = false,
     this.topTableFlex = 1,
     this.bottomTableFlex = 1,
+    this.tableSidePadding = 12.0,
     this.shapes,
     this.moves,
     this.currentMoveIndex = 0,
@@ -91,6 +92,7 @@ class GameLayout extends ConsumerStatefulWidget {
       bottomTableUpsideDown = false,
       topTableFlex = 1,
       bottomTableFlex = 1,
+      tableSidePadding = 12.0,
       shapes = null,
       currentMoveIndex = 0,
       onSelectMove = null,
@@ -147,6 +149,10 @@ class GameLayout extends ConsumerStatefulWidget {
 
   /// Flex factor for the bottom table in portrait mode (default: 1).
   final int bottomTableFlex;
+
+  /// The space on each side of the tables in portrait mode on a phone (default: 12), e.g. 0 when
+  /// the screen insets the whole layout.
+  final double tableSidePadding;
 
   /// Optional list of moves that will be displayed on top of the board.
   final List<String>? moves;
@@ -552,7 +558,7 @@ class _GameLayoutState() extends ConsumerState<GameLayout> {
                 flex: widget.topTableFlex,
                 child: Padding(
                   padding: EdgeInsets.symmetric(
-                    horizontal: isTablet ? kTabletBoardTableSidePadding : 12.0,
+                    horizontal: isTablet ? kTabletBoardTableSidePadding : widget.tableSidePadding,
                   ),
                   child: topTable(boardSize: effectiveBoardSize),
                 ),
@@ -577,7 +583,7 @@ class _GameLayoutState() extends ConsumerState<GameLayout> {
                 flex: widget.bottomTableFlex,
                 child: Padding(
                   padding: EdgeInsets.symmetric(
-                    horizontal: isTablet ? kTabletBoardTableSidePadding : 12.0,
+                    horizontal: isTablet ? kTabletBoardTableSidePadding : widget.tableSidePadding,
                   ),
                   child: bottomTable(boardSize: effectiveBoardSize, bounded: true),
                 ),

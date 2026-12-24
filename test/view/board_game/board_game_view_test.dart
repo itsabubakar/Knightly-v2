@@ -647,7 +647,7 @@ void main() {
     await closeGame(tester);
   });
 
-  testWidgets('no premoves in correspondence', (tester) async {
+  testWidgets('a premove in correspondence too', (tester) async {
     await openGame(
       tester,
       gameFull: gameFullJson(
@@ -658,7 +658,15 @@ void main() {
       ),
     );
     final layout = tester.widget<GameLayout>(find.byType(GameLayout));
-    expect(layout.boardSettingsOverrides?.enablePremoves, isFalse);
+    expect(layout.boardSettingsOverrides?.enablePremoves, isNull);
+
+    await playMove(tester, 'g1', 'f3');
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(api.posts, isEmpty);
+    api.gameLines.add(gameStateJson(moves: 'e2e4 e7e5'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(api.posts.map((p) => p.$1), contains('/api/board/game/abcdefgh/move/g1f3'));
     await closeGame(tester);
   });
 

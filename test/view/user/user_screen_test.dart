@@ -85,14 +85,14 @@ void main() {
       await tester.tap(find.text('Rating history and stats'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
-        find.text('Activity').hitTestable(),
+        findSectionHeader('Activity').hitTestable(),
         300,
         // The stats screen's list (the rating cards scroll sideways).
         scrollable: find
             .byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down)
             .last,
       );
-      expect(find.text('Activity'), findsOneWidget);
+      expect(findSectionHeader('Activity'), findsOneWidget);
     }, variant: kPlatformVariant);
 
     Future<void> pumpWithRatings(WidgetTester tester, ShowRatings showRatings) async {

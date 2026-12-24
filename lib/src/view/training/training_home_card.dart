@@ -74,7 +74,7 @@ class _TrainingHomeCardState() extends ConsumerState<TrainingHomeCard> {
                 child: const Text('Train'),
               )
             : const Icon(Icons.chevron_right),
-        onTap: () => _open(TrainingScreen.buildRoute()),
+        onTap: () => _open(FromYourGamesScreen.buildRoute()),
       ),
     );
   }

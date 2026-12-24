@@ -225,11 +225,52 @@ String formatReminderTime(DateTime time, {required DateTime from}) {
   };
 }
 
-/// How many days ahead the daily reminders are planned: they're planned again each time the app
-/// runs, and must still come when it isn't opened for a few days.
+/// How many days ahead the daily reminders are planned without the background check: they're
+/// planned again each time the app runs, and must still come when it isn't opened for a few days.
 const kDailyRemindersDays = 7;
 
-/// The daily training and streak reminders of the next [kDailyRemindersDays] days, from [now].
+/// How many days ahead with the background check, which plans them again about every 30 minutes
+/// with what's done today: a reminder planned days ago never comes for a training since done.
+const kDailyRemindersDaysChecked = 2;
+
+/// Storage key of the streak as the app last knew it ([streakSnapshot]), for the background check.
+const kStreakSnapshotKey = 'knightly.bg.streak';
+
+/// The streak at [now], as the app saves it for the background check: [current] days, whether
+/// today counts already ([todayCounts]), the [freezes] held.
+String streakSnapshot({
+  required int current,
+  required bool todayCounts,
+  required int freezes,
+  required DateTime now,
+}) => jsonEncode({
+  'day': DateFormat('yyyy-MM-dd').format(now),
+  'current': current,
+  'counts': todayCounts,
+  'freezes': freezes,
+});
+
+/// The streak at [now] from a [snapshot] the app saved: as it was that same day; the day after,
+/// still going if that day counted or a freeze covers it; later, not known (0, and no reminder
+/// says a number of days that may be wrong).
+int streakFromSnapshot(String? snapshot, DateTime now) {
+  if (snapshot == null) return 0;
+  try {
+    final json = jsonDecode(snapshot) as Map<String, dynamic>;
+    String dayKey(int daysAgo) =>
+        DateFormat('yyyy-MM-dd').format(DateTime(now.year, now.month, now.day - daysAgo));
+    final current = json['current'] as int;
+    if (json['day'] == dayKey(0)) return current;
+    if (json['day'] == dayKey(1) && (json['counts'] == true || (json['freezes'] as int) > 0)) {
+      return current;
+    }
+    return 0;
+  } catch (_) {
+    return 0;
+  }
+}
+
+/// The daily training and streak reminders of the next [days] days, from [now].
 ///
 /// Today's only if they're still needed: the training isn't done ([trainingDone]), and the streak
 /// ([currentStreak] days) doesn't count today yet ([todayCounts]).
@@ -239,13 +280,14 @@ IList<PlannedReminder> planDailyReminders(
   required bool trainingDone,
   required int currentStreak,
   required bool todayCounts,
+  int days = kDailyRemindersDays,
 }) {
   DateTime atDay(int day, ({int hour, int minute}) time) =>
       DateTime(now.year, now.month, now.day + day, time.hour, time.minute);
   String dayKey(DateTime at) => DateFormat('yyyy-MM-dd').format(at);
   return [
     if (prefs.training)
-      for (var day = 0; day < kDailyRemindersDays; day++)
+      for (var day = 0; day < days; day++)
         if (atDay(day, prefs.trainingTime) case final at
             when at.isAfter(now) && (day > 0 || !trainingDone))
           (
@@ -257,7 +299,7 @@ IList<PlannedReminder> planDailyReminders(
             fullId: null,
           ),
     if (prefs.streak)
-      for (var day = 0; day < kDailyRemindersDays; day++)
+      for (var day = 0; day < days; day++)
         if (atDay(day, prefs.streakTime) case final at
             when at.isAfter(now) &&
                 (day > 0

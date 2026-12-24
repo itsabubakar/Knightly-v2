@@ -55,7 +55,7 @@ void main() {
       expect(shared.line.toList(), ['g8h7', 'b1b8']);
     });
 
-    test('Chess Tempo: the whole solution in a variation of the main line', () {
+    test("Chess Tempo: the main line is the problem, the variation after it isn't", () {
       const text = '''
 [Result "*"]
 [Event "CT Problem"]
@@ -74,21 +74,11 @@ void main() {
       expect(shared!.setup?.move, 'e5f6');
       expect(shared.position.turn.name, 'black');
       expect(shared.answer?.uci, 'g5g3');
-      expect(shared.line.toList(), [
-        'f3f4',
-        'h5h4',
-        'e7d7',
-        'h4h3',
-        'd7d8',
-        'g8h7',
-        'd8d7',
-        'h7h6',
-        'd7d8',
-        'h6h7',
-      ]);
+      // The variation (2.f4 h4 ...) is Chess Tempo's continuation, not the problem.
+      expect(shared.line.toList(), isEmpty);
     });
 
-    test('Chess Tempo: the solution in a variation of a later main line move', () {
+    test('Chess Tempo: two moves to find, a reply between them', () {
       const text = '''
 [Result "*"]
 [Event "CT Problem"]
@@ -104,10 +94,8 @@ void main() {
       expect(shared, isNotNull);
       expect(shared!.setup?.move, 'b2a3');
       expect(shared.answer?.uci, 'e7a3');
-      // 2.Bxf5 exf5, then the variation to 9...Qa1+: the user's move last.
-      expect(shared.line.length, 16);
-      expect(shared.line.first, 'd3f5');
-      expect(shared.line.last, 'f6a1');
+      // 2.Bxf5, then the user's exf5; the variation after it is left out.
+      expect(shared.line.toList(), ['d3f5', 'e6f5']);
     });
 
     test('moves not legal from the FEN: not a problem', () {

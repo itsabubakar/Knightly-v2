@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 import 'package:lichess_mobile/src/db/knightly_database.dart';
+import 'package:lichess_mobile/src/model/progression/progression.dart';
 import 'package:lichess_mobile/src/model/review/weekly_plan.dart';
 import 'package:lichess_mobile/src/network/http.dart';
 import 'package:lichess_mobile/src/view/review/weekly_review_screen.dart';
@@ -34,6 +35,11 @@ void main() {
     );
     await tester.pumpWidget(app);
     await _settle(tester);
+    // The progression loaded, as in the app: finishing recounts it.
+    final scope = ProviderScope.containerOf(tester.element(find.text('Your week.')));
+    final sub = scope.listen(progressionProvider, (_, _) {});
+    await _settle(tester);
+    expect(sub.read().value, isNotNull);
 
     expect(find.text('Your week.'), findsOne);
     // Nothing to tag or redo in an empty week: those steps are left out.

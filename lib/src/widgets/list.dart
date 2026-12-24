@@ -270,17 +270,21 @@ class const ListSectionHeader({
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
+              // Knightly: small caps, as the design's section headers.
               Expanded(
                 child: DefaultTextStyle.merge(
                   style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.4,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.6,
                     color: scheme.onSurface,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  child: title,
+                  child: switch (title) {
+                    Text(:final data?, :final key) => Text(data.toUpperCase(), key: key),
+                    _ => title,
+                  },
                 ),
               ),
               if (onTap != null)
@@ -302,7 +306,7 @@ class const ListSectionHeader({
                 )
               else if (trailing != null)
                 DefaultTextStyle.merge(
-                  style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
+                  style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12.5),
                   child: trailing!,
                 ),
             ],

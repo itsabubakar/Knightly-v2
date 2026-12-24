@@ -174,7 +174,7 @@ void main() {
         await tester.tap(find.text('End run'));
         await tester.pumpAndSettle();
 
-        expect(find.text('1 puzzles solved'), findsOneWidget);
+        expect(findSectionHeader('1 puzzles solved'), findsOneWidget);
         expect(find.byType(PuzzleHistoryPreview), findsOneWidget);
         final rating = find.descendant(
           of: find.byType(PuzzleHistoryPreview),

@@ -27,8 +27,6 @@ import 'package:lichess_mobile/src/utils/l10n_context.dart';
 import 'package:lichess_mobile/src/utils/screen.dart';
 import 'package:lichess_mobile/src/utils/string.dart';
 import 'package:lichess_mobile/src/view/account/account_menu.dart';
-import 'package:lichess_mobile/src/view/board_editor/picture_screens.dart';
-import 'package:lichess_mobile/src/view/book/books_screen.dart';
 import 'package:lichess_mobile/src/view/learn/learn_menu.dart';
 import 'package:lichess_mobile/src/view/puzzle/dashboard_screen.dart';
 import 'package:lichess_mobile/src/view/puzzle/puzzle_history_screen.dart';
@@ -36,6 +34,8 @@ import 'package:lichess_mobile/src/view/puzzle/puzzle_screen.dart';
 import 'package:lichess_mobile/src/view/puzzle/puzzle_themes_screen.dart';
 import 'package:lichess_mobile/src/view/puzzle/storm_screen.dart';
 import 'package:lichess_mobile/src/view/puzzle/streak_screen.dart';
+import 'package:lichess_mobile/src/view/training/training_screen.dart';
+import 'package:lichess_mobile/src/view/training/training_session_screen.dart';
 import 'package:lichess_mobile/src/view/training/your_puzzles_screen.dart';
 import 'package:lichess_mobile/src/widgets/board_preview.dart';
 import 'package:lichess_mobile/src/widgets/feedback.dart';
@@ -274,6 +274,9 @@ class const _PuzzleMenuListTile({
 
   /// The best score, shown on the right (Streak and Storm).
   final String? best,
+
+  /// Shown on the right instead of [best] or the chevron, e.g. a Start button.
+  final Widget? trailing,
   final VoidCallback? onTap,
   final bool enabled = true,
   super.key,
@@ -286,21 +289,27 @@ class const _PuzzleMenuListTile({
       leading: Icon(icon, color: scheme.primary),
       title: Text(title, style: Styles.mainListTileTitle),
       subtitle: Text(subtitle, maxLines: 3),
-      trailing: best != null
-          ? Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  best!,
-                  style: TextStyle(fontFamily: Mono.serif, fontSize: 17, color: scheme.onSurface),
-                ),
-                Text('best', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
-              ],
-            )
-          : Theme.of(context).platform == TargetPlatform.iOS
-          ? const CupertinoListTileChevron()
-          : null,
+      trailing:
+          trailing ??
+          (best != null
+              ? Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      best!,
+                      style: TextStyle(
+                        fontFamily: Mono.serif,
+                        fontSize: 17,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                    Text('best', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+                  ],
+                )
+              : Theme.of(context).platform == TargetPlatform.iOS
+              ? const CupertinoListTileChevron()
+              : null),
       onTap: onTap,
     );
   }
@@ -316,40 +325,10 @@ class const _PuzzleMenu() extends ConsumerWidget {
         : ref.watch(stormDashboardProvider(authUser.user.id)).value?.highScore.allTime;
 
     final yourPuzzles = authUser == null ? null : ref.watch(yourPuzzlesProvider).value;
-    final puzzleCount = yourPuzzles?.byKind.values.fold(0, (n, c) => n + c.total) ?? 0;
-    final puzzleDue = yourPuzzles?.toReview.length ?? 0;
-    return ListSection(
+    final modes = ListSection(
       hasLeading: true,
       header: const Text('Modes'),
       children: [
-        // Knightly: the user's own puzzles (from their games, screenshots, books), and adding one.
-        if (authUser != null)
-          _PuzzleMenuListTile(
-            key: const ValueKey('train-your-puzzles'),
-            icon: Icons.extension_outlined,
-            title: 'Your puzzles',
-            subtitle: puzzleCount == 0
-                ? 'Add your own: a screenshot, a position, a book'
-                : 'From your games, imported · $puzzleCount'
-                      '${puzzleDue > 0 ? ' · $puzzleDue due' : ''}',
-            onTap: () => Navigator.of(context).push(YourPuzzlesScreen.buildRoute()),
-          ),
-        if (authUser != null)
-          _PuzzleMenuListTile(
-            key: const ValueKey('train-add-screenshot'),
-            icon: Icons.upload_outlined,
-            title: 'From a screenshot',
-            subtitle: 'Chess Tempo, Reddit… one or several, or share them to Knightly',
-            onTap: () => unawaited(showFromPictureSheet(context)),
-          ),
-        if (authUser != null)
-          _PuzzleMenuListTile(
-            key: const ValueKey('train-add-book'),
-            icon: Icons.menu_book_outlined,
-            title: 'From a book or PDF',
-            subtitle: 'Open it, tap a diagram',
-            onTap: () => Navigator.of(context).push(BooksScreen.buildRoute()),
-          ),
         _PuzzleMenuListTile(
           enabled: isOnline,
           icon: LichessIcons.streak,
@@ -401,6 +380,94 @@ class const _PuzzleMenu() extends ConsumerWidget {
                 : null,
           ),
         ],
+      ],
+    );
+    if (authUser == null) return modes;
+
+    // Knightly: the user's own puzzles (from their games, screenshots, books), and adding one.
+    final due = yourPuzzles?.toReview ?? const IListConst<TrainingCard>([]);
+    PuzzleCounts countsOf(Iterable<TrainingKind> kinds) {
+      final all = [for (final kind in kinds) ?yourPuzzles?.byKind[kind]];
+      return (
+        total: all.fold(0, (n, c) => n + c.total),
+        due: all.fold(0, (n, c) => n + c.due),
+        learning: all.fold(0, (n, c) => n + c.learning),
+        learnt: all.fold(0, (n, c) => n + c.learnt),
+      );
+    }
+
+    String countsLine(PuzzleCounts counts, String what) =>
+        ['${counts.total}', if (counts.due > 0) '${counts.due} due', what].join(' · ');
+    final games = countsOf([TrainingKind.mistake]);
+    final imported = countsOf([TrainingKind.imported, TrainingKind.book]);
+    final total = countsOf(kPuzzleKinds);
+    Future<void> reviewDue() async {
+      await Navigator.of(context).pushHidingTabBar(
+        TrainingSessionScreen.buildRoute(
+          cardIds: [for (final card in due) card.id].toIList(),
+          title: 'Due today',
+        ),
+      );
+      ref.invalidate(yourPuzzlesProvider);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        modes,
+        ListSection(
+          key: const ValueKey('train-your-puzzles'),
+          hasLeading: true,
+          header: const Text('Your puzzles'),
+          headerTrailing: due.isEmpty ? null : Text('${due.length} due'),
+          children: [
+            _PuzzleMenuListTile(
+              key: const ValueKey('train-due-today'),
+              icon: Icons.replay,
+              title: 'Due today',
+              subtitle: due.isEmpty
+                  ? 'Nothing due right now'
+                  : [
+                      if (games.due > 0) '${games.due} from your games',
+                      if (imported.due > 0) '${imported.due} imported',
+                    ].join(' · '),
+              trailing: due.isEmpty
+                  ? null
+                  : FilledButton(
+                      key: const ValueKey('train-due-start'),
+                      style: FilledButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                      ),
+                      onPressed: () => unawaited(reviewDue()),
+                      child: const Text('Start'),
+                    ),
+              onTap: due.isEmpty ? null : () => unawaited(reviewDue()),
+            ),
+            _PuzzleMenuListTile(
+              key: const ValueKey('train-from-games'),
+              icon: LichessIcons.crossed_swords,
+              title: 'From your games',
+              subtitle: countsLine(games, 'your mistakes'),
+              onTap: () => Navigator.of(context).push(FromYourGamesScreen.buildRoute()),
+            ),
+            _PuzzleMenuListTile(
+              key: const ValueKey('train-imported'),
+              icon: Icons.upload_outlined,
+              title: 'Imported',
+              subtitle: countsLine(imported, 'screenshots and books'),
+              onTap: () => Navigator.of(context).push(ImportedPuzzlesScreen.buildRoute()),
+            ),
+            _PuzzleMenuListTile(
+              key: const ValueKey('train-all-puzzles'),
+              icon: Icons.track_changes,
+              title: 'All your puzzles',
+              subtitle: '${total.total} · missed most, edit, delete',
+              onTap: () => Navigator.of(context).push(YourPuzzlesScreen.buildRoute()),
+            ),
+          ],
+        ),
+        const AddPuzzleSection(),
       ],
     );
   }
