@@ -551,6 +551,18 @@ Future<Map<AchievementMetric, int>> _readMetrics(
       "SELECT COUNT(*) AS n FROM xp_event WHERE userId = ? AND id LIKE 'review:%'",
       userId,
     ),
+    AchievementMetric.puzzlesReviewed: await _count(
+      db,
+      // One XP event per card answered right in a day.
+      "SELECT COUNT(*) AS n FROM xp_event WHERE userId = ? AND id LIKE 'training:%'",
+      userId,
+    ),
+    AchievementMetric.puzzlesLearnt: await _count(
+      db,
+      // As isLearnt in training_cards.dart.
+      'SELECT COUNT(*) AS n FROM training_card WHERE userId = ? AND reps >= 3 AND intervalDays >= 21',
+      userId,
+    ),
     // All the time studied, the analysis board's included.
     AchievementMetric.studyHours: await () async {
       final totals = await _studyTotals(db, userId);

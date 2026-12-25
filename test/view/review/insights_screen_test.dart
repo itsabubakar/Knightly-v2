@@ -7,9 +7,9 @@ import 'package:lichess_mobile/src/model/review/game_review.dart';
 import 'package:lichess_mobile/src/model/review/insights.dart';
 import 'package:lichess_mobile/src/model/training/training_cards.dart';
 import 'package:lichess_mobile/src/network/http.dart';
+import 'package:lichess_mobile/src/view/analysis/analysis_screen.dart';
 import 'package:lichess_mobile/src/view/review/insights_screen.dart';
 import 'package:lichess_mobile/src/view/review/review_card.dart';
-import 'package:lichess_mobile/src/view/review/to_tag_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../model/auth/fake_auth_storage.dart';
@@ -99,27 +99,17 @@ void main() {
     expect(find.text('Missed tactic keeps coming back.'), findsOne);
     expect(find.text('1 move to tag'), findsOne);
 
-    // The flagged move: tagged, it leaves the queue.
+    // The flagged move opens on the analysis board of its game, at the move.
     await tester.tap(find.byKey(const ValueKey('moves-to-tag')));
-    await tester.pumpAndSettle();
-    expect(find.byType(ToTagScreen), findsOne);
-    expect(find.text('You played a3'), findsOne);
-    await tester.ensureVisible(find.byKey(const ValueKey('to-tag-hanging_piece')));
-    await tester.tap(find.byKey(const ValueKey('to-tag-hanging_piece')));
-    await tester.pump();
-    await tester.ensureVisible(find.byKey(const ValueKey('to-tag-save')));
-    await tester.tap(find.byKey(const ValueKey('to-tag-save')));
     await _settle(tester);
-    expect(find.textContaining('Nothing to tag'), findsOne);
+    expect(find.byType(AnalysisScreen), findsOne);
 
-    // Back on the insights: the new pattern is there, and nothing is left to tag.
+    // Back on the insights: the pattern is there.
     await tester.pageBack();
     await _settle(tester);
-    expect(find.text('1 move to tag'), findsNothing);
     await tester.tap(find.text('Patterns'));
     await tester.pumpAndSettle();
     expect(find.text('Missed tactic'), findsOne);
-    expect(find.text('Hanging piece'), findsOne);
   });
 
   testWidgets('the Progress card leads to the reviewed games, in the Games tab', (tester) async {

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_controller.dart';
 import 'package:lichess_mobile/src/model/progression/progression.dart';
+import 'package:lichess_mobile/src/model/review/auto_tag_run.dart';
 import 'package:lichess_mobile/src/model/review/auto_tagging.dart';
 import 'package:lichess_mobile/src/model/review/game_review.dart';
 import 'package:lichess_mobile/src/model/review/game_tags.dart';
@@ -19,10 +20,11 @@ import 'package:lichess_mobile/src/utils/l10n.dart';
 import 'package:lichess_mobile/src/utils/l10n_context.dart';
 import 'package:lichess_mobile/src/utils/navigation.dart';
 import 'package:lichess_mobile/src/view/analysis/analysis_screen.dart';
+import 'package:lichess_mobile/src/view/review/auto_tag_run_screen.dart';
 import 'package:lichess_mobile/src/view/review/pattern_screen.dart';
 import 'package:lichess_mobile/src/view/review/tag_list_screen.dart';
+import 'package:lichess_mobile/src/view/review/tag_queue.dart';
 import 'package:lichess_mobile/src/view/review/tagging_settings_screen.dart';
-import 'package:lichess_mobile/src/view/review/to_tag_screen.dart';
 import 'package:lichess_mobile/src/widgets/platform.dart';
 import 'package:lichess_mobile/src/widgets/platform_tab_bar.dart';
 import 'package:material_ui/material_ui.dart';
@@ -94,6 +96,8 @@ class _InsightsScreenState()
   Widget build(BuildContext context) {
     final range = _range;
     final data = ref.watch(insightsProvider(range));
+    final untagged = ref.watch(untaggedGamesProvider).value?.length ?? 0;
+    final running = ref.watch(autoTagRunProvider.select((run) => run?.isRunning ?? false));
     return PlatformScaffold(
       appBar: PlatformAppBar(
         title: const Text('Game insights'),
@@ -114,6 +118,47 @@ class _InsightsScreenState()
       ),
       body: Column(
         children: [
+          // Games not tagged: Auto-tag them, a one-off run (whoever tags new games).
+          if (untagged > 0 && !running)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16.0, 12.0, 16.0, 0.0),
+              child: Container(
+                key: const ValueKey('insights-untagged'),
+                padding: const EdgeInsets.fromLTRB(14.0, 10.0, 10.0, 10.0),
+                decoration: BoxDecoration(
+                  border: Border.all(color: ColorScheme.of(context).outlineVariant),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.sell_outlined, size: 18.0),
+                    const SizedBox(width: 12.0),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '$untagged ${untagged == 1 ? 'game' : 'games'} not tagged',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          Text(
+                            'Last 30 days',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: ColorScheme.of(context).onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    FilledButton(
+                      key: const ValueKey('insights-auto-tag'),
+                      onPressed: () => showAutoTagRangeSheet(context),
+                      child: const Text('Auto-tag'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16.0, 12.0, 16.0, 4.0),
             child: SizedBox(
@@ -221,7 +266,7 @@ class const _Overview({required final InsightsData data, required final Insights
           const SizedBox(height: 8.0),
           Text(
             [
-              'In ${top.games} of ${data.games.length} reviewed games, ${_change(top.moves, top.previousMoves)} the period before.',
+              'In ${top.games} of ${data.gamesCounted} games, ${_change(top.moves, top.previousMoves)} the period before.',
               if (top.mainPhase case final phase?) 'Mostly in the ${phase.label.toLowerCase()}.',
             ].join(' '),
             style: TextStyle(color: scheme.onSurfaceVariant),
@@ -244,7 +289,7 @@ class const _Overview({required final InsightsData data, required final Insights
               title: Text('$toTag ${toTag == 1 ? 'move' : 'moves'} to tag'),
               subtitle: const Text('The analysis flagged them in your games. What went wrong?'),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(ToTagScreen.buildRoute()),
+              onTap: () => openMovesToTag(context, ref),
             ),
           ),
         ],
@@ -255,6 +300,7 @@ class const _Overview({required final InsightsData data, required final Insights
             PatternRow(
               stat: stat,
               label: tagList.byId(stat.tagId)?.label ?? stat.tagId,
+              gamesCounted: data.gamesCounted,
               isFocus: stat.tagId == focus,
               onTap: () =>
                   Navigator.of(context).push(PatternScreen.buildRoute(stat.tagId, range: range)),
@@ -309,6 +355,9 @@ class const PatternRow({
   required final String label,
   required final VoidCallback onTap,
 
+  /// The games of the period, for "in 6 of 14 games"; not shown when null.
+  final int? gamesCounted,
+
   /// Whether it's the user's focus (from their weekly review).
   final bool isFocus = false,
   super.key,
@@ -334,6 +383,11 @@ class const PatternRow({
                         ? TextStyle(color: scheme.primary, fontWeight: FontWeight.w700)
                         : null,
                   ),
+                  if (gamesCounted case final total?)
+                    Text(
+                      inGamesOf(stat.games, total),
+                      style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 11.5),
+                    ),
                   if (isFocus)
                     Text('Your focus', style: TextStyle(color: scheme.primary, fontSize: 11.0)),
                 ],
@@ -466,7 +520,7 @@ class const _Patterns({required final InsightsData data, required final Insights
           children: [
             Text(
               [
-                '${stat.moves} ${stat.moves == 1 ? 'case' : 'cases'}',
+                '${stat.moves} ${stat.moves == 1 ? 'case' : 'cases'} ${inGamesOf(stat.games, data.gamesCounted)}',
                 '${stat.notes} with notes',
                 if (stat.last case final last?) 'last ${relativeDate(context.l10n, last)}',
               ].join(' · '),
@@ -604,9 +658,9 @@ class const _GameEntry({
   required final String Function(String id) tagLabel,
   required final bool Function(String id) isGood,
   required final String Function(String id) verdictLabel,
-}) extends StatelessWidget {
+}) extends ConsumerWidget {
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ColorScheme.of(context);
     final info = game.info;
     void open(int? ply) => Navigator.of(context).pushHidingTabBar(
@@ -676,8 +730,7 @@ class const _GameEntry({
           ],
           if (toTag > 0)
             InkWell(
-              onTap: () =>
-                  Navigator.of(context).push(ToTagScreen.buildRoute(gameId: info.gameId.value)),
+              onTap: () => openMovesToTag(context, ref, gameId: info.gameId.value),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4.0),
                 child: Text(

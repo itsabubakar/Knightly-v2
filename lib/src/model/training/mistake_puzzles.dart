@@ -238,8 +238,11 @@ class MistakePuzzleService(final Ref ref) {
   /// from the engine's best lines in the position. Any move nearly as good as the best is right.
   ///
   /// Returns the ids of the cards, in the order of [moves]; a move the engine couldn't check is
-  /// left out.
-  Future<List<String>> cardsForMoves(List<({GameId gameId, int ply})> moves) async {
+  /// left out. [onReady] is told each one as soon as it's ready: those made already at once.
+  Future<List<String>> cardsForMoves(
+    List<({GameId gameId, int ply})> moves, {
+    void Function(String id)? onReady,
+  }) async {
     final authUser = ref.read(authControllerProvider);
     if (authUser == null) return const [];
     final userId = authUser.user.id;
@@ -259,6 +262,7 @@ class MistakePuzzleService(final Ref ref) {
       final id = 'mistake:${gameId.value}:$ply';
       if (existing.contains(id)) {
         ids.add(id);
+        onReady?.call(id);
         continue;
       }
       try {
@@ -301,6 +305,7 @@ class MistakePuzzleService(final Ref ref) {
         );
         existing.add(id);
         ids.add(id);
+        onReady?.call(id);
       } catch (e, st) {
         _logger.warning('Could not make a puzzle of $gameId, move $ply', e, st);
       }

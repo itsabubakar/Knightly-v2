@@ -182,4 +182,30 @@ void main() {
     expect(container.read(tagListProvider).any((tag) => tag.id == 'time_trouble'), isTrue);
     expect(container.read(tagListProvider).any((tag) => tag.label == 'Rushed move'), isTrue);
   });
+
+  test('the tags have editable descriptions, the starter ones from the start', () async {
+    final container = await makeContainer();
+    final tagList = container.read(tagListProvider.notifier);
+    expect(kStarterTags.every((tag) => tag.meaning != null), isTrue);
+
+    await tagList.edit('hanging_piece', label: 'Hung a piece', description: 'Mine, again.');
+    await tagList.edit('good_plan', label: 'Good plan', description: '');
+    await tagList.add('Rushed move', TagKind.mistake, description: 'Moved without looking.');
+
+    final tags = container.read(tagListProvider);
+    final hanging = tags.firstWhere((tag) => tag.id == 'hanging_piece');
+    expect((hanging.label, hanging.meaning), ('Hung a piece', 'Mine, again.'));
+    expect(tags.firstWhere((tag) => tag.id == 'good_plan').meaning, isNull);
+    expect(tags.last.meaning, 'Moved without looking.');
+    // Kept as stored, the cleared one too.
+    expect(readStoredTagList(), tags);
+
+    // A tag stored before descriptions existed gets its starter tag's.
+    final old = GameTag.fromJson(const {
+      'id': 'missed_tactic',
+      'label': 'Missed it',
+      'kind': 'mistake',
+    });
+    expect(old.meaning, kStarterTags.firstWhere((tag) => tag.id == 'missed_tactic').meaning);
+  });
 }

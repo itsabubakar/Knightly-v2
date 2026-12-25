@@ -14,6 +14,7 @@ import 'package:lichess_mobile/src/model/game/game_board_params.dart';
 import 'package:lichess_mobile/src/model/game/move_time.dart';
 import 'package:lichess_mobile/src/model/local_analysis/move_comments.dart';
 import 'package:lichess_mobile/src/model/review/insights.dart';
+import 'package:lichess_mobile/src/model/training/mistake_puzzles.dart';
 import 'package:lichess_mobile/src/model/training/repertoire.dart';
 import 'package:lichess_mobile/src/model/training/training_cards.dart';
 import 'package:lichess_mobile/src/service/sound_service.dart';
@@ -61,16 +62,39 @@ class const TrainingSessionScreen({
 
   /// These cards only, due or not (a pattern's cases, the week's mistakes), instead of the queue.
   final IList<String>? cardIds,
+
+  /// These moves of the user's games, as puzzles (a pattern's cases): those made already start at
+  /// once, the others are made while the user solves (see [MistakePuzzleService.cardsForMoves]).
+  final IList<({GameId gameId, int ply})>? moves,
   final String title = 'Training',
+
+  /// What the review is, in the header: "Review · 3 of 12", "Missed tactic · 1 of 11", "Weekly
+  /// review · 4 of 6".
+  final String label = 'Review',
+
+  /// Told each puzzle's first answer: whether it was right, and whether a wrong answer was the
+  /// game's move again (the weekly review counts them).
+  final ValueChanged<({String cardId, bool right, bool sameMove})>? onAnswered,
   super.key,
 }) extends ConsumerStatefulWidget {
   static Route<void> buildRoute({
     TrainingKind? kind,
     String? sourceId,
     IList<String>? cardIds,
+    IList<({GameId gameId, int ply})>? moves,
     String title = 'Training',
+    String label = 'Review',
+    ValueChanged<({String cardId, bool right, bool sameMove})>? onAnswered,
   }) => buildScreenRoute(
-    screen: TrainingSessionScreen(kind: kind, sourceId: sourceId, cardIds: cardIds, title: title),
+    screen: TrainingSessionScreen(
+      kind: kind,
+      sourceId: sourceId,
+      cardIds: cardIds,
+      moves: moves,
+      title: title,
+      label: label,
+      onAnswered: onAnswered,
+    ),
   );
 
   @override
@@ -121,6 +145,12 @@ String _nextReviewText(ReviewSchedule schedule) {
   return '$next · $inARow';
 }
 
+/// "10 minutes ago", "just now".
+String _ago(DateTime time) {
+  final minutes = clock.now().difference(time).inMinutes;
+  return minutes < 1 ? 'just now' : '$minutes ${minutes == 1 ? 'minute' : 'minutes'} ago';
+}
+
 /// Whether a card is learnt after [schedule] (see [isLearnt]).
 bool _learntAfter(ReviewSchedule schedule) => schedule.reps >= 3 && schedule.intervalDays >= 21;
 
@@ -137,6 +167,24 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
 
   /// The cards answered wrong in this session (reviewed again, without a second schedule change).
   final _failed = <String>{};
+
+  /// The cards missed in this session and put back at the end, with when they were missed: they
+  /// come back once, in yellow.
+  final _retried = <String, DateTime>{};
+
+  /// How each retry went: solved (on the retry), or missed again.
+  final _retryResults = <String, bool>{};
+  final _retriedCards = <TrainingCard>[];
+
+  /// The puzzles of the session's [TrainingSessionScreen.moves] still being made.
+  bool _preparing = false;
+
+  /// What the engine says of a wrong move: its evaluation and the opponent's answer, played on the
+  /// board; [_checking] while it looks.
+  MoveOutcome? _outcome;
+  Move? _reply;
+  bool _checking = false;
+  Timer? _replyTimer;
 
   /// The cards reviewed in this session (their first answer counted), right or wrong.
   final _done = <String>{};
@@ -204,6 +252,7 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
   @override
   void dispose() {
     _lifecycle.dispose();
+    _replyTimer?.cancel();
     super.dispose();
   }
 
@@ -225,6 +274,33 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
       return;
     }
     final db = await ref.read(knightlyDatabaseProvider.future);
+    if (widget.moves case final moves?) {
+      // Those made already at once, the others as they're made: no waiting before the first.
+      setState(() {
+        _queue = [];
+        _preparing = true;
+      });
+      _startTime();
+      await ref
+          .read(mistakePuzzleServiceProvider)
+          .cardsForMoves(
+            moves.toList(),
+            onReady: (id) async {
+              final cards = await readTrainingCards(db, userId, ids: IList([id]));
+              if (!mounted || cards.isEmpty || _queue == null) return;
+              final first = _queue!.isEmpty && !_endedEarly;
+              setState(() => _queue!.add(cards.first));
+              if (first) _playSetup();
+            },
+          );
+      if (!mounted) return;
+      setState(() => _preparing = false);
+      if (_queue?.isEmpty ?? false) {
+        _stopTime();
+        _refreshSummaries();
+      }
+      return;
+    }
     if (widget.cardIds case final ids?) {
       final cards = await readTrainingCards(db, userId, ids: ids);
       if (mounted) setState(() => _queue = cards.toList());
@@ -322,6 +398,7 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
           _count(card.kind, right: true);
         }
       });
+      if (first) widget.onAnswered?.call((cardId: card.id, right: true, sameMove: false));
       if (first) {
         final schedule = await ref.read(trainingReviewsProvider).record(card, correct: true);
         if (!mounted || _card?.id != card.id) return;
@@ -338,12 +415,63 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
         _answer = _Answer.wrong;
         _played = move;
         _missed = true;
+        _outcome = null;
+        _reply = null;
+        _checking = position.isLegal(move);
         if (first) _count(card.kind, right: false);
       });
+      if (first) {
+        widget.onAnswered?.call((
+          cardId: card.id,
+          right: false,
+          sameMove: step == 0 && move.uci == card.played,
+        ));
+      }
+      if (position.isLegal(move)) unawaited(_answerWrongMove(card, position, move));
       if (first) {
         await ref.read(trainingReviewsProvider).record(card, correct: false);
       }
     }
+  }
+
+  /// The wrong [move] stays on the board and the opponent answers it with the engine's best move,
+  /// after a beat: why it's wrong, not only that it is.
+  Future<void> _answerWrongMove(TrainingCard card, Position position, Move move) async {
+    final started = clock.now();
+    final shown = _shown;
+    bool current() => mounted && _shown == shown && _answer == _Answer.wrong && _played == move;
+    final outcome = await ref.read(mistakePuzzleServiceProvider).outcomeOf(position.fen, move);
+    if (!current()) return;
+    setState(() {
+      _outcome = outcome;
+      _checking = false;
+    });
+    final reply = outcome?.reply == null ? null : Move.parse(outcome!.reply!);
+    if (reply == null) return;
+    final after = position.play(move);
+    if (!after.isLegal(reply)) return;
+    final wait = _opponentDelay - clock.now().difference(started);
+    _replyTimer?.cancel();
+    _replyTimer = Timer(wait.isNegative ? Duration.zero : wait, () {
+      if (!current()) return;
+      final san = after.makeSan(reply).$2;
+      unawaited(
+        ref.read(soundServiceProvider).play(san.contains('x') ? Sound.capture : Sound.move),
+      );
+      setState(() => _reply = reply);
+    });
+  }
+
+  /// Takes the wrong move (and the answer) back.
+  void _tryAgain() {
+    _replyTimer?.cancel();
+    setState(() {
+      _answer = _Answer.waiting;
+      _played = null;
+      _outcome = null;
+      _reply = null;
+      _checking = false;
+    });
   }
 
   /// Counts a card of [kind] reviewed, [right] the first time or not.
@@ -360,7 +488,7 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
   ];
 
   /// Whether the session is over: the queue cleared, or ended early.
-  bool get _over => _queue != null && (_endedEarly || _card == null);
+  bool get _over => _queue != null && (_endedEarly || (_card == null && !_preparing));
 
   Future<void> _countTomorrow() async {
     final userId = ref.read(authControllerProvider)?.user.id;
@@ -487,10 +615,15 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
     _progress = [];
     _setupPlayed = false;
     _missed = false;
+    _outcome = null;
+    _reply = null;
+    _checking = false;
+    _replyTimer?.cancel();
   }
 
-  /// Opens the card's position on the analysis board, with the solution.
-  void _analyse(TrainingCard card) {
+  /// Opens the card's position on the analysis board, with the solution, and a strip back to the
+  /// review: "Puzzle 3 of 12 · from your review", yellow from a retry.
+  void _analyse(TrainingCard card, {required String from, required bool retry}) {
     // From the position before the opponent's move that sets it up, if any, with the whole line.
     final setup = card.setup;
     final fen = setup?.fen ?? card.fen;
@@ -508,6 +641,7 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
           isComputerAnalysisAllowed: true,
           initialMoveCursor: 1,
         ),
+        fromReview: (label: from, retry: retry),
       ),
     );
   }
@@ -533,15 +667,28 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
     return position.normalizeMove(move) == position.normalizeMove(expected);
   }
 
-  void _next({bool requeue = false}) {
+  /// Whether [card] is back at the end of the review, after a miss.
+  bool _isRetry(TrainingCard card) => _retried.containsKey(card.id);
+
+  /// The next card. A card missed the first time goes back at the end of the review, once: missed
+  /// again, it comes back another day instead of going round in a loop.
+  void _next({bool skip = false}) {
     final queue = _queue;
     if (queue == null || queue.isEmpty) return;
     setState(() {
       final card = queue.removeAt(0);
-      if (requeue) queue.add(card);
+      if (skip) {
+        queue.add(card);
+      } else if (_retried.containsKey(card.id)) {
+        _retryResults[card.id] = !_missed;
+      } else if (_missed) {
+        _retried[card.id] = clock.now();
+        _retriedCards.add(card);
+        queue.add(card);
+      }
       _resetCard();
     });
-    if (queue.isEmpty) {
+    if (queue.isEmpty && !_preparing) {
       _stopTime();
       _refreshSummaries();
       unawaited(_countTomorrow());
@@ -575,7 +722,13 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
     final early = over && stillDue > 0;
     // The card on the board, and how many there are: "Review · 2 of 14".
     final current = card == null || _done.contains(card.id) ? _done.length : _done.length + 1;
-    final total = {..._done, ...?queue?.map((card) => card.id)}.length;
+    // The puzzles planned (those still being made too); the retries come after them.
+    final total = math.max(
+      {..._done, ...?queue?.map((card) => card.id)}.length,
+      widget.moves?.length ?? 0,
+    );
+    final onRetry = card != null && _isRetry(card);
+    final retryNumber = _retryResults.length + 1;
     return PopScope(
       // Once a card was reviewed, leaving mid-session asks first.
       canPop: queue == null || over || _done.isEmpty,
@@ -608,7 +761,11 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
           title: over
               ? const SizedBox.shrink()
               : Text(
-                  (queue == null || card == null ? widget.title : 'Review · $current of $total')
+                  (queue == null || card == null
+                          ? widget.title
+                          : onRetry
+                          ? '${widget.label} · Retry $retryNumber of ${_retried.length}'
+                          : '${widget.label} · $current of $total')
                       .toUpperCase(),
                   key: const ValueKey('training-progress'),
                 ),
@@ -675,7 +832,16 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
                           for (final (i, (value, label)) in [
                             (_done.length, _done.length == 1 ? 'puzzle' : 'puzzles'),
                             (_right, 'right first time'),
-                            if (early) (stillDue, 'still due') else (_learnt, 'newly learnt'),
+                            if (early)
+                              (stillDue, 'still due')
+                            else if (_retried.isNotEmpty)
+                              (
+                                '${_retryResults.values.where((solved) => solved).length}/'
+                                    '${_retried.length}',
+                                'retries',
+                              )
+                            else
+                              (_learnt, 'newly learnt'),
                             (formatMoveTime(_spent), 'time spent'),
                           ].indexed)
                             Expanded(
@@ -710,6 +876,78 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
                       ),
                     ),
                   ),
+                  // The misses brought back at the end, and how each went.
+                  if (_retriedCards.isNotEmpty) ...[
+                    const SizedBox(height: 28),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border(top: BorderSide(color: scheme.onSurface)),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 12.0, bottom: 4.0),
+                        child: Row(
+                          children: [
+                            const Expanded(
+                              child: Text(
+                                'RETRIED',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 1.6,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              'come back tomorrow',
+                              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    for (final retried in _retriedCards)
+                      Container(
+                        key: ValueKey('training-retried-${retried.id}'),
+                        padding: const EdgeInsets.symmetric(vertical: 10.0),
+                        decoration: BoxDecoration(
+                          border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 3.0,
+                              height: 30.0,
+                              color: retryColor(context),
+                              margin: const EdgeInsets.only(right: 12.0),
+                            ),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    retried.title,
+                                    style: const TextStyle(fontWeight: FontWeight.w600),
+                                  ),
+                                  Text(
+                                    switch (_retryResults[retried.id]) {
+                                      true => 'solved on the retry',
+                                      false => 'missed again',
+                                      null => 'not reached',
+                                    },
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: _retryResults[retried.id] == true
+                                          ? retryColor(context)
+                                          : scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
                   const SizedBox(height: 28),
                   // A section: an ink rule and a small-caps label.
                   DecoratedBox(
@@ -791,7 +1029,21 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
                 ],
               )
             : card == null
-            ? const SizedBox.shrink()
+            // The next puzzle is still being made (a pattern's cases).
+            ? Center(
+                key: const ValueKey('training-preparing'),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const CircularProgressIndicator.adaptive(),
+                    const SizedBox(height: 12.0),
+                    Text(
+                      'Checking the best move…',
+                      style: TextStyle(color: scheme.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+              )
             : SafeArea(
                 child: Builder(
                   builder: (context) {
@@ -833,6 +1085,16 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
                         position: now.play(_played!),
                         lastMove: _played,
                       );
+                    } else if (_answer == _Answer.wrong &&
+                        _played != null &&
+                        now.isLegal(_played!)) {
+                      // The wrong move stays on the board, and the opponent's answer once played.
+                      final afterWrong = now.play(_played!);
+                      board = GameBoardParams.readonly(
+                        variant: .standard,
+                        position: _reply != null ? afterWrong.play(_reply!) : afterWrong,
+                        lastMove: _reply ?? _played,
+                      );
                     } else {
                       board = GameBoardParams.interactive(
                         variant: .standard,
@@ -846,15 +1108,22 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
                     final canForward = viewPly != null;
                     final toPlay = now.turn == Side.white ? 'White to play' : 'Black to play';
                     final played = _played;
+                    final retry = _isRetry(card);
                     final (String title, String subtitle) = switch (_answer) {
                       _ when viewPly != null => (
                         'Going through the game',
                         'Come back to the end to play.',
                       ),
+                      // Back at the end after a miss: right on the retry, or missed again.
+                      _Answer.correct when retry => (
+                        'Solved on the retry',
+                        'Comes back tomorrow, to make sure',
+                      ),
+                      _Answer.corrected when retry => ('Missed again', 'Comes back tomorrow'),
                       _Answer.correct || _Answer.corrected => (
                         _answer == _Answer.corrected ? 'Right, after a miss' : 'Solved',
                         _failed.contains(card.id)
-                            ? 'Comes back later today'
+                            ? 'Comes back at the end of this review'
                             : switch (_schedule) {
                                 final schedule? when _learntAfter(schedule) =>
                                   'Learnt: it stops coming back',
@@ -866,13 +1135,29 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
                         played == null || !now.isLegal(played)
                             ? 'Not this one'
                             : '${_san(now, played.uci)}: not this one',
-                        _solutionShown ? 'Play the move shown.' : 'Try another move.',
+                        switch (_outcome) {
+                          _ when _checking => 'Checking…',
+                          (:final eval, :final reply) => [
+                            if (reply != null && now.isLegal(played!))
+                              'They answer ${_san(now.play(played), reply)}',
+                            [
+                              if (_progress.isEmpty && card.beforeEval != null)
+                                'you had ${_evalText(card.beforeEval!, mySide)}',
+                              'now ${_evalText(eval, mySide)}',
+                            ].join(', '),
+                          ].join(' · '),
+                          null => 'Try another move.',
+                        },
                       ),
                       _Answer.waiting when settingUp => (toPlay, "The opponent's move…"),
                       _Answer.waiting when _solutionShown => (toPlay, 'Play the move shown.'),
                       _Answer.waiting when _progress.isNotEmpty => (
                         'Right. Find the next move.',
                         _sourceLine(card),
+                      ),
+                      _Answer.waiting when retry => (
+                        toPlay,
+                        'Missed ${_ago(_retried[card.id]!)} · ${_sourceLine(card)}',
                       ),
                       _Answer.waiting => (toPlay, _sourceLine(card)),
                     };
@@ -1003,7 +1288,13 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
                               Expanded(
                                 child: OutlinedButton(
                                   key: const ValueKey('training-analyse'),
-                                  onPressed: () => _analyse(card),
+                                  onPressed: () => _analyse(
+                                    card,
+                                    from: retry
+                                        ? 'Retry $retryNumber of ${_retried.length}'
+                                        : 'Puzzle $current of $total',
+                                    retry: retry,
+                                  ),
                                   child: const Text('Analyse'),
                                 ),
                               ),
@@ -1011,14 +1302,14 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
                               Expanded(
                                 child: FilledButton(
                                   key: const ValueKey('training-next'),
-                                  onPressed: () => _next(requeue: _answer == _Answer.corrected),
+                                  onPressed: _next,
                                   child: const Text('Next'),
                                 ),
                               ),
                             ] else ...[
                               TextButton(
                                 key: const ValueKey('training-skip'),
-                                onPressed: () => _next(requeue: true),
+                                onPressed: () => _next(skip: true),
                                 child: const Text('Skip'),
                               ),
                               const SizedBox(width: 4.0),
@@ -1032,7 +1323,10 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
                                     ),
                                     onPressed: _solutionShown
                                         ? null
-                                        : () => setState(() => _solutionShown = true),
+                                        : () {
+                                            _tryAgain();
+                                            setState(() => _solutionShown = true);
+                                          },
                                     // Smaller rather than cut off, on a narrow phone.
                                     child: const FittedBox(
                                       fit: BoxFit.scaleDown,
@@ -1047,10 +1341,7 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
                                     style: FilledButton.styleFrom(
                                       padding: const EdgeInsets.symmetric(horizontal: 8.0),
                                     ),
-                                    onPressed: () => setState(() {
-                                      _answer = _Answer.waiting;
-                                      _played = null;
-                                    }),
+                                    onPressed: _tryAgain,
                                     child: const FittedBox(
                                       fit: BoxFit.scaleDown,
                                       child: Text('Try again', maxLines: 1, softWrap: false),
@@ -1069,14 +1360,33 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
                         // The progress through the session, a segment a puzzle.
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16.0, 0.0, 16.0, 8.0),
+                          // Done in blue, the current one in the ink, the rest grey; the misses
+                          // back at the end in yellow.
                           child: Row(
-                            spacing: total > 20 ? 1.0 : 3.0,
+                            key: const ValueKey('training-progress-bar'),
+                            spacing: total + _retried.length > 20 ? 1.0 : 3.0,
                             children: [
                               for (var i = 0; i < total; i++)
                                 Expanded(
                                   child: Container(
                                     height: 3.0,
-                                    color: i < current ? scheme.primary : scheme.outlineVariant,
+                                    color: !onRetry && i == current - 1 && !_answered
+                                        ? scheme.onSurface
+                                        : i < current
+                                        ? scheme.primary
+                                        : scheme.outlineVariant,
+                                  ),
+                                ),
+                              for (var i = 0; i < _retried.length; i++)
+                                Expanded(
+                                  child: Container(
+                                    height: 3.0,
+                                    color: onRetry && i == _retryResults.length && !_answered
+                                        ? scheme.onSurface
+                                        : i < _retryResults.length ||
+                                              (onRetry && i == _retryResults.length)
+                                        ? retryColor(context)
+                                        : retryColor(context).withValues(alpha: 0.4),
                                   ),
                                 ),
                             ],
@@ -1090,6 +1400,29 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
                               Row(
                                 spacing: 8.0,
                                 children: [
+                                  // A miss back at the end.
+                                  if (retry && !_answered)
+                                    Container(
+                                      key: const ValueKey('training-retry-mark'),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6.0,
+                                        vertical: 1.0,
+                                      ),
+                                      decoration: ShapeDecoration(
+                                        shape: StadiumBorder(
+                                          side: BorderSide(color: retryColor(context)),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        'RETRY',
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: 1.2,
+                                          color: retryColor(context),
+                                        ),
+                                      ),
+                                    ),
                                   Expanded(
                                     child: Text(
                                       title,
@@ -1099,11 +1432,14 @@ class _TrainingSessionScreenState() extends ConsumerState<TrainingSessionScreen>
                                       style: TextStyle(
                                         fontFamily: Mono.serif,
                                         fontSize: 21,
-                                        color: _answered
-                                            ? Mono.good
-                                            : _answer == _Answer.wrong
-                                            ? Mono.bad
-                                            : scheme.onSurface,
+                                        color: switch (_answer) {
+                                          // Right, but not the first time.
+                                          _Answer.correct when retry => retryColor(context),
+                                          _Answer.corrected when retry => Mono.bad,
+                                          _Answer.correct || _Answer.corrected => Mono.good,
+                                          _Answer.wrong => Mono.bad,
+                                          _Answer.waiting => scheme.onSurface,
+                                        },
                                       ),
                                     ),
                                   ),

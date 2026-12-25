@@ -7,12 +7,14 @@
 @Tags(['screenshots'])
 library;
 
+import 'package:chessground/chessground.dart';
 import 'package:dartchess/dartchess.dart' hide File;
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
+import 'package:lichess_mobile/src/db/knightly_database.dart';
 import 'package:lichess_mobile/src/model/account/account_preferences.dart';
 import 'package:lichess_mobile/src/model/account/account_repository.dart';
 import 'package:lichess_mobile/src/model/board_api/board_api.dart';
@@ -26,6 +28,7 @@ import 'package:lichess_mobile/src/view/game/game_screen_providers.dart';
 import 'package:lichess_mobile/src/view/review/weekly_review_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../model/auth/fake_auth_storage.dart';
 import '../model/board_api/fake_board_api.dart';
 import '../network/fake_http_client_factory.dart';
 import '../test_helpers.dart';
@@ -50,7 +53,12 @@ void main() {
     await tester.pumpWidget(
       await screenshotApp(
         tester,
-        const WeeklyReviewScreen(),
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.of(context).push(WeeklyReviewScreen.buildRoute()),
+            child: const Text('Open'),
+          ),
+        ),
         // An empty week: no games from lichess.
         overrides: {
           httpClientFactoryProvider: httpClientFactoryProvider.overrideWith(
@@ -59,6 +67,23 @@ void main() {
         },
       ),
     );
+    // Last week's focus, which this week's review keeps.
+    final container = ProviderScope.containerOf(tester.element(find.text('Open')));
+    await tester.runAsync(() async {
+      final db = await container.read(knightlyDatabaseProvider.future);
+      await db.insert('weekly_review', {
+        'weekKey': '2000-01-01',
+        'userId': fakeAuthUser.user.id.value,
+        'focusTag': 'missed_tactic',
+        'rule': 'Checks, captures, threats: every move',
+        'doneAt': DateTime(2000).millisecondsSinceEpoch,
+        'gamesReviewed': 1,
+        'cardsDone': 0,
+        'cardsRight': 0,
+        'tagged': 0,
+      });
+    });
+    await tester.tap(find.text('Open'));
     await settleScreenshot(tester);
     for (var i = 0; i < 8 && find.text('The plan.').evaluate().isEmpty; i++) {
       await tester.tap(find.byKey(const ValueKey('weekly-next')));
@@ -77,7 +102,7 @@ void main() {
     await shoot(tester, '31-weekly-done');
   });
 
-  testWidgets('a correspondence premove', (tester) async {
+  testWidgets('a correspondence premove, saved on the analysis board', (tester) async {
     // The game keeps the screen on: no plugin in tests.
     tester.binding.defaultBinaryMessenger.setMockMessageHandler(
       'dev.flutter.pigeon.wakelock_plus_platform_interface.WakelockPlusApi.toggle',
@@ -110,10 +135,30 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 100));
-    // Black to play: White premoves d2-d4.
-    await playMove(tester, 'd2', 'd4');
-    await tester.pump(const Duration(milliseconds: 100));
+
+    // Black to play: on the analysis board, White plays 3...Nf6 4. d4 and saves it from the move
+    // menu.
+    await tester.tap(find.byKey(const ValueKey('correspondence-analysis')));
+    await settleScreenshot(tester);
+    // The game's board stays under the analysis screen: play on the one on top.
+    final board = tester.getRect(find.byType(Chessboard).hitTestable().last);
+    await playMove(tester, 'g8', 'f6', boardRect: board);
+    await playMove(tester, 'd2', 'd4', boardRect: board);
+    await settleScreenshot(tester);
+    await tester.longPress(find.textContaining('d4').last);
+    await settleScreenshot(tester);
+    expect(find.byKey(const ValueKey('premove-action')), findsOneWidget);
+    expect(find.text('Save as premove'), findsOneWidget);
+    await shoot(tester, '36-corres-premove-menu');
+    await tester.tap(find.text('Save as premove'));
+    await settleScreenshot(tester);
+    await tester.pageBack();
+    await settleScreenshot(tester);
+    // The game: the premove waiting, as the Analysis button's badge says.
+    expect(find.text('1'), findsWidgets);
     await shoot(tester, '34-corres-premove-queued');
+
+    // Black plays 3...Nf6: the premove goes at once.
     api.gameLines.add(
       gameStateJson(
         moves: 'e2e4 e7e5 g1f3 b8c6 f1c4 g8f6',
@@ -121,8 +166,7 @@ void main() {
         btime: const Duration(days: 3).inMilliseconds,
       ),
     );
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.pump(const Duration(milliseconds: 100));
+    await settleScreenshot(tester);
     expect(api.posts.map((p) => p.$1), contains('/api/board/game/abcdefgh/move/d2d4'));
     // The move sent, as lichess's stream then says.
     api.gameLines.add(
@@ -133,7 +177,8 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 100));
-    await shoot(tester, '35-corres-premove-played');
+    expect(find.text('4. d4 played from your premove.'), findsOneWidget);
+    await shoot(tester, '35-corres-premove-played', settle: false);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 3));
   });

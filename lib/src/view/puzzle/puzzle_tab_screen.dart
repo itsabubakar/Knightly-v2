@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:dartchess/dartchess.dart';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
@@ -323,6 +324,9 @@ class const _PuzzleMenu() extends ConsumerWidget {
     final stormBest = authUser == null
         ? null
         : ref.watch(stormDashboardProvider(authUser.user.id)).value?.highScore.allTime;
+    final streakBest = authUser == null
+        ? null
+        : ref.watch(accountProvider).value?.perfs[Perf.streak]?.rating;
 
     final yourPuzzles = authUser == null ? null : ref.watch(yourPuzzlesProvider).value;
     final modes = ListSection(
@@ -333,8 +337,10 @@ class const _PuzzleMenu() extends ConsumerWidget {
           enabled: isOnline,
           icon: LichessIcons.streak,
           title: 'Puzzle Streak',
-          best: switch (ref.watch(savedStreakScoreProvider)) {
-            AsyncData(:final value?) => value.toString(),
+          // The best run on lichess, as Storm's best, or the run going on if higher (it's saved on
+          // the phone until it ends; signed out, it's all there is).
+          best: switch ([?streakBest, ?ref.watch(savedStreakScoreProvider).value]) {
+            final scores when scores.any((score) => score > 0) => '${scores.max}',
             _ => null,
           },
           subtitle:

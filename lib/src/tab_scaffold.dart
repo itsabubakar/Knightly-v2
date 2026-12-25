@@ -7,6 +7,7 @@ import 'package:lichess_mobile/src/view/more/more_tab_screen.dart';
 import 'package:lichess_mobile/src/view/play/play_tab_screen.dart';
 import 'package:lichess_mobile/src/view/progress/progress_tab_screen.dart';
 import 'package:lichess_mobile/src/view/puzzle/puzzle_tab_screen.dart';
+import 'package:lichess_mobile/src/view/review/auto_tag_run_screen.dart';
 import 'package:lichess_mobile/src/widgets/background.dart';
 import 'package:lichess_mobile/src/widgets/platform.dart'
     show BlurredBarBackground, ios27GlassSettings, useLiquidGlass, usePinnedNavBar;
@@ -74,6 +75,17 @@ class const MainTabScaffold({super.key}) extends ConsumerWidget {
               child: Stack(
                 children: [
                   Positioned.fill(child: body),
+                  // Knightly: long jobs (auto-tagging games), floating above the tab bar on every
+                  // tab, hidden with it.
+                  Positioned(
+                    left: 8.0,
+                    right: 8.0,
+                    bottom: tabBarHeight + 8.0,
+                    child: _TabBarTransition(
+                      visibility: tabBarVisibility,
+                      child: const AutoTagFloatingBar(),
+                    ),
+                  ),
                   Positioned(
                     left: 0,
                     right: 0,
@@ -164,7 +176,24 @@ class const MainTabScaffold({super.key}) extends ConsumerWidget {
             extendBody: true,
             // GlassScaffold installs a CupertinoTheme that sets the icon color to its primary
             // color: restore the app icon theme.
-            child: IconTheme(data: IconTheme.of(context), child: body),
+            child: IconTheme(
+              data: IconTheme.of(context),
+              child: Stack(
+                children: [
+                  Positioned.fill(child: body),
+                  // Knightly: long jobs (auto-tagging games), floating above the tab bar.
+                  Positioned(
+                    left: 8.0,
+                    right: 8.0,
+                    bottom: tabBar.preferredSize.height + 8.0,
+                    child: _TabBarTransition(
+                      visibility: tabBarVisibility,
+                      child: const AutoTagFloatingBar(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),

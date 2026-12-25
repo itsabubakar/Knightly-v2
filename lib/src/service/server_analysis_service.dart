@@ -19,6 +19,7 @@ import 'package:lichess_mobile/src/model/game/game_repository.dart';
 import 'package:lichess_mobile/src/model/game/game_socket_events.dart';
 import 'package:lichess_mobile/src/model/local_analysis/local_analysis.dart';
 import 'package:lichess_mobile/src/model/local_analysis/local_analysis_runner.dart';
+import 'package:lichess_mobile/src/model/review/auto_tagging.dart';
 import 'package:lichess_mobile/src/network/http.dart';
 import 'package:lichess_mobile/src/network/socket.dart';
 import 'package:logging/logging.dart';
@@ -126,7 +127,7 @@ class ServerAnalysisService(final Ref ref) {
     // Knightly: lichess only analyses games for the official app, so the analysis is made on the
     // phone instead.
     if (source case _GameServerAnalysisSource(:final gameId) when ref.read(useBoardApiProvider)) {
-      return await _requestLocalAnalysis(gameId);
+      return await _requestLocalAnalysis(gameId, autoTag: true);
     }
     // If we are already listening for analysis updates of this exact game/study,
     // don't tear everything down and reconnect.
@@ -236,14 +237,19 @@ class ServerAnalysisService(final Ref ref) {
   /// second a position), and the deep one replaces it.
   Future<void> requestDeepAnalysis(ServerAnalysisSource source) async {
     if (source case _GameServerAnalysisSource(:final gameId)) {
-      await _requestLocalAnalysis(gameId, deep: true);
+      await _requestLocalAnalysis(gameId, deep: true, autoTag: true);
     }
   }
 
   /// Knightly's computer analysis of [gameId], made on the phone: a quick pass shows the
   /// judgements within seconds; the deep one, which refines them, runs when asked for ([deep]).
-  /// Each step is sent as lichess's server analysis progress is, and the analysis is saved.
-  Future<void> _requestLocalAnalysis(GameId gameId, {bool deep = false}) async {
+  /// Each step is sent as lichess's server analysis progress is, and the analysis is saved. When
+  /// asked by the user ([autoTag]), the game is then tagged if they let Knightly tag their games.
+  Future<void> _requestLocalAnalysis(
+    GameId gameId, {
+    bool deep = false,
+    bool autoTag = false,
+  }) async {
     if (_localGameId == gameId) return;
     _cancelAnalysis();
     final source = ServerAnalysisSource.game(gameId: gameId);
@@ -284,7 +290,10 @@ class ServerAnalysisService(final Ref ref) {
       if (!isShown) emit(saved.evals);
       _localDepth.value = (source, saved.deep);
       // Deep already, or only shown: nothing to run.
-      if (saved.deep || !deep) return;
+      if (saved.deep || !deep) {
+        if (autoTag) unawaited(ref.read(autoTaggingProvider).tagAnalysedGame(gameId));
+        return;
+      }
     }
 
     final runner = LocalAnalysisRunner(
@@ -298,6 +307,9 @@ class ServerAnalysisService(final Ref ref) {
     _localGameId = gameId;
     _currentAnalysis.value = source;
     unawaited(() async {
+      // Whether an analysis was saved, to tag the game from (after the deep pass, if asked for: the
+      // engine does one at a time).
+      var analysed = saved != null;
       try {
         var evals = saved?.evals;
         if (evals == null) {
@@ -308,6 +320,7 @@ class ServerAnalysisService(final Ref ref) {
           if (evals == null) return;
           emit(evals);
           await saveLocalAnalysis(db, gameId, evals, deep: false);
+          analysed = true;
           // The game lists mark the analysed games.
           ref.invalidate(hasLocalAnalysisProvider(gameId));
           _localDepth.value = (source, false);
@@ -330,6 +343,9 @@ class ServerAnalysisService(final Ref ref) {
           _localRunner = null;
           _localGameId = null;
           _currentAnalysis.value = null;
+        }
+        if (autoTag && analysed) {
+          unawaited(ref.read(autoTaggingProvider).tagAnalysedGame(gameId));
         }
       }
     }());

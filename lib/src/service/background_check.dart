@@ -8,6 +8,7 @@ import 'package:lichess_mobile/src/db/knightly_database.dart';
 import 'package:lichess_mobile/src/model/account/ongoing_game.dart';
 import 'package:lichess_mobile/src/model/auth/auth_storage.dart';
 import 'package:lichess_mobile/src/model/common/id.dart';
+import 'package:lichess_mobile/src/model/correspondence/correspondence_premoves.dart';
 import 'package:lichess_mobile/src/model/daily_training/daily_goals.dart';
 import 'package:lichess_mobile/src/model/game/exported_game.dart';
 import 'package:lichess_mobile/src/model/notifications/notifications.dart';
@@ -78,9 +79,16 @@ Future<void> runBackgroundCheck({http.Client? client}) async {
         final games = ongoingGamesFromServerJson(
           jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
         );
-        final waiting = [
+        final myTurn = [
           for (final game in games)
             if (game.isMyTurn && game.secondsLeft != null && !game.isRealTime) game,
+        ];
+        // The premoves saved on the analysis board, played for the games where the opponent
+        // moved: those aren't waiting any more.
+        final premoves = await _playPremoves(scheduler, httpClient, headers, myTurn);
+        final waiting = [
+          for (final game in myTurn)
+            if (!premoves.played.contains(game.id)) game,
         ];
         // "Your move": the games newly waiting.
         // The first run only notes them: they were known in the app.
@@ -89,18 +97,29 @@ Future<void> runBackgroundCheck({http.Client? client}) async {
         for (final game in waiting) {
           if (seen == null || seen.contains(game.fullId.value)) continue;
           final deadline = now.add(Duration(seconds: game.secondsLeft!));
+          final notPremoved = premoves.notOneOf[game.id];
           await scheduler.show(
             CorresGameUpdateNotification(
               game.fullId,
               'Your move vs ${game.opponent?.name ?? 'your opponent'}',
-              'Play by ${formatReminderTime(deadline, from: now)}.',
+              [
+                if (notPremoved != null) "$notPremoved wasn't one of your premoves.",
+                'Play by ${formatReminderTime(deadline, from: now)}.',
+              ].join(' '),
             ),
           );
         }
         await storage.setStringList(_kSeenTurnsKey, [
           for (final game in waiting) game.fullId.value,
         ]);
-        await scheduler.replace({ReminderKind.deadline}, planDeadlineReminders(games, prefs, now));
+        await scheduler.replace(
+          {ReminderKind.deadline},
+          planDeadlineReminders(
+            games.where((game) => !premoves.played.contains(game.id)),
+            prefs,
+            now,
+          ),
+        );
         await scheduler.clearShownDeadlines({for (final game in waiting) game.fullId.value});
       }
 
@@ -238,13 +257,7 @@ Future<void> _planDailyReminders(
     }
   }
 
-  // A connection of its own: the app may have the database open, and closing a shared one here
-  // would close it there.
-  final db = await openKnightlyDatabase(
-    databaseFactory,
-    join(await getDatabasesPath(), kKnightlyDatabaseName),
-    singleInstance: false,
-  );
+  final db = await _openDatabase();
   try {
     final today = await readTodayTraining(
       db,
@@ -269,4 +282,65 @@ Future<void> _planDailyReminders(
   } finally {
     await db.close();
   }
+}
+
+/// Knightly's database, a connection of its own: the app may have it open, and closing a shared
+/// one here would close it there.
+Future<Database> _openDatabase() async => await openKnightlyDatabase(
+  databaseFactory,
+  join(await getDatabasesPath(), kKnightlyDatabaseName),
+  singleInstance: false,
+);
+
+/// Plays the premoves saved for the correspondence games where it's the user's move ([myTurn]):
+/// the line starting with the opponent's move, through the Board API, with a notification. Their
+/// move not being one, the premoves are dropped. Returns the games played in, and the opponent's
+/// move in words for those whose premoves were dropped.
+Future<({Set<GameId> played, Map<GameId, String> notOneOf})> _playPremoves(
+  ReminderScheduler scheduler,
+  http.Client httpClient,
+  Map<String, String> headers,
+  List<OngoingGame> myTurn,
+) async {
+  final played = <GameId>{};
+  final notOneOf = <GameId, String>{};
+  if (myTurn.isEmpty) return (played: played, notOneOf: notOneOf);
+  final db = await _openDatabase();
+  try {
+    for (final game in myTurn) {
+      final saved = await readPremoves(db, game.id);
+      if (saved == null) continue;
+      final premove = premoveFor(saved, board: game.fen.split(' ').first, turn: game.orientation);
+      // Taken before it's sent, so that the app doesn't play it too.
+      await savePremoves(db, game.id, premove?.rest);
+      if (premove == null) {
+        if (game.lastMove case final move?) {
+          if (opponentMoveFrom(saved, move) case final theirs?) notOneOf[game.id] = theirs;
+        }
+        continue;
+      }
+      final response = await httpClient.post(
+        lichessUri('/api/board/game/${game.id.value}/move/${premove.reply.uci}'),
+        headers: headers,
+      );
+      if (response.statusCode != 200) {
+        _logger.warning('Premove not accepted (${response.statusCode}): ${response.body}');
+        await savePremoves(db, game.id, saved);
+        continue;
+      }
+      played.add(game.id);
+      final opponent = game.opponent?.name ?? 'your opponent';
+      await scheduler.show(
+        KnightlyReminderNotification(
+          reminderId(ReminderKind.deadline, 'premove:${game.id.value}:${premove.reply.uci}'),
+          'premove',
+          'Premove played vs $opponent',
+          '${premove.theirMove}, so you played ${premove.replyMove}. $opponent to move.',
+        ),
+      );
+    }
+  } finally {
+    await db.close();
+  }
+  return (played: played, notOneOf: notOneOf);
 }

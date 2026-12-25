@@ -23,7 +23,13 @@ enum AchievementMetric() {
   gamesReviewed,
 
   /// The hours studied, in total.
-  studyHours;
+  studyHours,
+
+  /// The puzzles solved in the reviews of the user's puzzles (training cards): once a card a day.
+  puzzlesReviewed,
+
+  /// The user's puzzles learnt: right 3 times in a row, the last after a gap of 3 weeks or more.
+  puzzlesLearnt;
 
   /// Whether the app measures it yet: the others are shown as coming soon.
   bool get isMeasured => true;
@@ -35,6 +41,7 @@ enum AchievementCategory(final String label) {
   wins('Wins'),
   correspondence('Correspondence'),
   puzzles('Puzzles'),
+  puzzleReviews('Puzzle reviews'),
   review('Reviews'),
   tagging('Tagging'),
   study('Study'),
@@ -64,7 +71,7 @@ class const Achievement({
 
 /// The version of [kAchievements]: raised with each batch of new achievements (set as their
 /// `since`).
-const kAchievementsVersion = 2;
+const kAchievementsVersion = 3;
 
 /// All the achievements, in display order.
 const kAchievements = [
@@ -439,6 +446,111 @@ const kAchievements = [
     xp: 150,
     awardsFreeze: true,
     since: 2,
+  ),
+  Achievement(
+    id: 'second_look',
+    name: 'Second Look',
+    description: 'Solve a puzzle in a review',
+    category: .puzzleReviews,
+    metric: .puzzlesReviewed,
+    target: 1,
+    xp: 10,
+    since: 3,
+  ),
+  Achievement(
+    id: 'drilled',
+    name: 'Drilled',
+    description: 'Solve 25 puzzles in your reviews',
+    category: .puzzleReviews,
+    metric: .puzzlesReviewed,
+    target: 25,
+    xp: 25,
+    since: 3,
+  ),
+  Achievement(
+    id: 'sharpened',
+    name: 'Sharpened',
+    description: 'Solve 100 puzzles in your reviews',
+    category: .puzzleReviews,
+    metric: .puzzlesReviewed,
+    target: 100,
+    xp: 60,
+    since: 3,
+  ),
+  Achievement(
+    id: 'pattern_spotter',
+    name: 'Pattern Spotter',
+    description: 'Solve 250 puzzles in your reviews',
+    category: .puzzleReviews,
+    metric: .puzzlesReviewed,
+    target: 250,
+    xp: 100,
+    awardsFreeze: true,
+    since: 3,
+  ),
+  Achievement(
+    id: 'muscle_memory',
+    name: 'Muscle Memory',
+    description: 'Solve 500 puzzles in your reviews',
+    category: .puzzleReviews,
+    metric: .puzzlesReviewed,
+    target: 500,
+    xp: 175,
+    awardsFreeze: true,
+    since: 3,
+  ),
+  Achievement(
+    id: 'never_again',
+    name: 'Never Again',
+    description: 'Solve 1,000 puzzles in your reviews',
+    category: .puzzleReviews,
+    metric: .puzzlesReviewed,
+    target: 1000,
+    xp: 300,
+    awardsFreeze: true,
+    since: 3,
+  ),
+  Achievement(
+    id: 'it_stuck',
+    name: 'It Stuck',
+    description: 'Learn a puzzle: right 3 times in a row, the last after 3 weeks',
+    category: .puzzleReviews,
+    metric: .puzzlesLearnt,
+    target: 1,
+    xp: 20,
+    since: 3,
+  ),
+  Achievement(
+    id: 'lessons_learnt',
+    name: 'Lessons Learnt',
+    description: 'Learn 10 puzzles',
+    category: .puzzleReviews,
+    metric: .puzzlesLearnt,
+    target: 10,
+    xp: 50,
+    since: 3,
+  ),
+  Achievement(
+    id: 'hard_won',
+    name: 'Hard-Won',
+    description: 'Learn 50 puzzles',
+    category: .puzzleReviews,
+    metric: .puzzlesLearnt,
+    target: 50,
+    xp: 120,
+    awardsFreeze: true,
+    since: 3,
+  ),
+  Achievement(
+    id: 'fixed_for_good',
+    name: 'Fixed for Good',
+    description: 'Learn 100 puzzles',
+    category: .puzzleReviews,
+    metric: .puzzlesLearnt,
+    target: 100,
+    xp: 200,
+    awardsFreeze: true,
+    since: 3,
   ),
   Achievement(
     id: 'first_look',

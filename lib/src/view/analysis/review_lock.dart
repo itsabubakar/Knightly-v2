@@ -4,6 +4,7 @@ import 'package:lichess_mobile/src/model/analysis/analysis_preferences.dart';
 import 'package:lichess_mobile/src/model/auth/auth_controller.dart';
 import 'package:lichess_mobile/src/model/common/id.dart';
 import 'package:lichess_mobile/src/model/review/review_progress.dart';
+import 'package:lichess_mobile/src/model/settings/board_preferences.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The user's own finished game shown in [state], whose best move arrow stays locked until they
@@ -22,6 +23,19 @@ GameId? ownReviewedGameId(AnalysisState state, AuthUser? authUser) {
 /// Hidden while the progress is loading too.
 bool engineHiddenForReview(WidgetRef ref, AnalysisState state) {
   if (!ref.watch(analysisPreferencesProvider.select((p) => p.hideEngineUntilReviewed))) {
+    return false;
+  }
+  final gameId = ownReviewedGameId(state, ref.watch(authControllerProvider));
+  if (gameId == null) return false;
+  return !(ref.watch(reviewProgressProvider(gameId)).value?.unlocked ?? false);
+}
+
+/// Whether the best move arrow is locked on [state]'s board: the user's own game, not reviewed to
+/// the last move yet, with "Lock it in my games until I've reviewed" on (the default).
+///
+/// Locked while the progress is loading too.
+bool bestMoveArrowLockedForReview(WidgetRef ref, AnalysisState state) {
+  if (!ref.watch(boardPreferencesProvider.select((p) => p.lockBestMoveArrowUntilReviewed))) {
     return false;
   }
   final gameId = ownReviewedGameId(state, ref.watch(authControllerProvider));

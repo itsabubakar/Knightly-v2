@@ -77,6 +77,12 @@ class const PatternStat({
   /// The games lost among [games].
   required final int lostGames,
 
+  /// The games won among [games].
+  final int wonGames = 0,
+
+  /// The games drawn among [games].
+  final int drawnGames = 0,
+
   /// The phase most of its moves are in.
   required final GamePhase? mainPhase,
 });
@@ -110,7 +116,14 @@ class const InsightsData({
 }) {
   /// The pattern the headline is about: the most frequent mistake tag.
   PatternStat? get headline => mistakes.firstOrNull;
+
+  /// The games of the period a pattern is counted against: the games played, or the reviewed ones
+  /// when more were reviewed than synced.
+  int get gamesCounted => gamesPlayed > games.length ? gamesPlayed : games.length;
 }
+
+/// "in 6 of 14 games": how many of the [total] games a tag was in.
+String inGamesOf(int games, int total) => 'in $games of $total ${total == 1 ? 'game' : 'games'}';
 
 /// Computes the [InsightsData] of [range] from the user's reviewed [games], the [results] of their
 /// synced games (by game id, with the date they ended), and the plies of the moves with the user's
@@ -173,6 +186,8 @@ InsightsData computeInsights({
           .length,
       last: periodMoves.map((m) => m.game.info.playedAt).maxOrNull,
       lostGames: gameIds.where((id) => results[id]?.result == GameResult.loss).length,
+      wonGames: gameIds.where((id) => results[id]?.result == GameResult.win).length,
+      drawnGames: gameIds.where((id) => results[id]?.result == GameResult.draw).length,
       mainPhase: mainPhase,
     );
   }

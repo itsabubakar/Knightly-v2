@@ -105,6 +105,39 @@ typedef AutoTagProgress = ({int done, int total, IMap<String, int> found});
 
 final autoTaggingProvider = Provider<AutoTagging>(AutoTagging.new, name: 'AutoTaggingProvider');
 
+/// The games Knightly is tagging now.
+final taggingGamesProvider = NotifierProvider<TaggingGames, ISet<GameId>>(
+  TaggingGames.new,
+  name: 'TaggingGamesProvider',
+);
+
+class TaggingGames() extends Notifier<ISet<GameId>> {
+  @override
+  ISet<GameId> build() => const ISetConst({});
+
+  void _start(GameId id) => state = state.add(id);
+
+  void _end(GameId id) => state = state.remove(id);
+}
+
+/// Whether Knightly has tagged the signed in user's game [id] already.
+final isGameAutoTaggedProvider = FutureProvider.autoDispose.family<bool, GameId>((
+  Ref ref,
+  GameId id,
+) async {
+  final authUser = ref.watch(authControllerProvider);
+  if (authUser == null) return false;
+  final db = await ref.watch(knightlyDatabaseProvider.future);
+  final rows = await db.query(
+    'auto_tag_scan',
+    columns: ['gameId'],
+    where: 'gameId = ? AND userId = ?',
+    whereArgs: [id.value, authUser.user.id.value],
+    limit: 1,
+  );
+  return rows.isNotEmpty;
+}, name: 'IsGameAutoTaggedProvider');
+
 /// Tags the user's mistakes in their games, when they let Knightly tag them: each game is analysed
 /// on the phone (or its saved analysis used), and each mistake gets the tags [autoTagsOf] finds.
 class AutoTagging(final Ref ref) {
@@ -172,10 +205,26 @@ class AutoTagging(final Ref ref) {
     }
   }
 
+  /// Tags the user's game [gameId] once its computer analysis is made, when they let Knightly tag
+  /// ([TagMode.automatically]) and it isn't tagged nor being tagged yet. Returns the ids of the
+  /// tags put.
+  Future<List<String>> tagAnalysedGame(GameId gameId) async {
+    if (ref.read(autoTagSettingsProvider).mode != TagMode.automatically ||
+        ref.read(taggingGamesProvider).contains(gameId) ||
+        await ref.read(isGameAutoTaggedProvider(gameId).future)) {
+      return const [];
+    }
+    return await tagGame(gameId);
+  }
+
   /// Tags the user's mistakes in the game [gameId], again if it was tagged: Knightly's earlier tags
   /// are replaced, the user's own are kept, and a move the user tagged isn't tagged by Knightly.
-  /// Returns the ids of the tags put.
-  Future<List<String>> tagGame(GameId gameId) async {
+  /// Returns the ids of the tags put. [onAnalysis] is told how far the analysis of a game not
+  /// analysed yet has got: the moves evaluated, of the game's.
+  Future<List<String>> tagGame(
+    GameId gameId, {
+    void Function(int evaluated, int moves)? onAnalysis,
+  }) async {
     final authUser = ref.read(authControllerProvider);
     if (authUser == null) return const [];
     final userId = authUser.user.id;
@@ -185,6 +234,8 @@ class AutoTagging(final Ref ref) {
         if (!settings.off.contains(id)) id,
     };
     final db = await ref.read(knightlyDatabaseProvider.future);
+    final tagging = ref.read(taggingGamesProvider.notifier);
+    tagging._start(gameId);
     try {
       final game = await ref.read(gameRepositoryProvider).getGame(gameId);
       final mySide = game.playerSideOf(userId);
@@ -203,7 +254,11 @@ class AutoTagging(final Ref ref) {
       );
       var evals = (await loadLocalAnalysis(db, gameId))?.evals;
       if (evals == null || evals.length != moves.length + 1) {
-        evals = await runner.run(kQuickAnalysisTime, onProgress: (_) {});
+        evals = await runner.run(
+          kQuickAnalysisTime,
+          onProgress: (evals) =>
+              onAnalysis?.call(evals.where((eval) => eval != null).length, moves.length + 1),
+        );
         if (evals == null) return const [];
         await saveLocalAnalysis(db, gameId, evals, deep: false);
       }
@@ -297,16 +352,20 @@ class AutoTagging(final Ref ref) {
     } catch (e, st) {
       _logger.warning('Could not tag $gameId', e, st);
       return const [];
+    } finally {
+      tagging._end(gameId);
     }
   }
 
-  Future<void> _markTagged(Database db, UserId userId, GameId gameId, int found) =>
-      db.insert('auto_tag_scan', {
-        'gameId': gameId.value,
-        'userId': userId.value,
-        'taggedAt': DateTime.now().millisecondsSinceEpoch,
-        'found': found,
-      }, conflictAlgorithm: ConflictAlgorithm.replace);
+  Future<void> _markTagged(Database db, UserId userId, GameId gameId, int found) async {
+    await db.insert('auto_tag_scan', {
+      'gameId': gameId.value,
+      'userId': userId.value,
+      'taggedAt': DateTime.now().millisecondsSinceEpoch,
+      'found': found,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    ref.invalidate(isGameAutoTaggedProvider(gameId));
+  }
 }
 
 /// What Knightly said of each tag it put on the user's moves, by [autoNoteKey].

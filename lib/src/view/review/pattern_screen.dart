@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_controller.dart';
+import 'package:lichess_mobile/src/model/common/id.dart';
 import 'package:lichess_mobile/src/model/game/game_repository_providers.dart';
 import 'package:lichess_mobile/src/model/local_analysis/move_comments.dart';
 import 'package:lichess_mobile/src/model/progression/progression.dart';
@@ -12,7 +13,6 @@ import 'package:lichess_mobile/src/model/review/auto_tagging.dart';
 import 'package:lichess_mobile/src/model/review/game_review.dart';
 import 'package:lichess_mobile/src/model/review/game_tags.dart';
 import 'package:lichess_mobile/src/model/review/insights.dart';
-import 'package:lichess_mobile/src/model/training/mistake_puzzles.dart';
 import 'package:lichess_mobile/src/styles/knightly_theme.dart';
 import 'package:lichess_mobile/src/tab_navigation.dart';
 import 'package:lichess_mobile/src/utils/l10n_context.dart';
@@ -20,6 +20,7 @@ import 'package:lichess_mobile/src/utils/navigation.dart';
 import 'package:lichess_mobile/src/view/analysis/analysis_screen.dart';
 import 'package:lichess_mobile/src/view/puzzle/puzzle_screen.dart';
 import 'package:lichess_mobile/src/view/review/review_widgets.dart';
+import 'package:lichess_mobile/src/view/review/tag_queue.dart';
 import 'package:lichess_mobile/src/view/training/training_session_screen.dart';
 import 'package:lichess_mobile/src/widgets/adaptive_action_sheet.dart';
 import 'package:lichess_mobile/src/widgets/list.dart';
@@ -103,34 +104,49 @@ class _PatternScreenState() extends ConsumerState<PatternScreen> {
     if (text != null) await ref.read(patternNotesProvider.notifier).save(widget.tagId, text);
   }
 
-  /// Every case, one after the other: the moves without a puzzle yet get one first, from the engine.
-  Future<void> _goThroughCases(List<({ReviewedGame game, MoveTag tag})> cases, String label) async {
-    final navigator = Navigator.of(context);
-    final service = ref.read(mistakePuzzleServiceProvider);
-    showAdaptiveDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      // Closed by the code only, once the positions are ready.
-      builder: (_) => const PopScope(
-        canPop: false,
-        child: PlatformAlertDialog(
-          content: Row(
-            children: [
-              CircularProgressIndicator.adaptive(),
-              SizedBox(width: 16.0),
-              Expanded(child: Text('Getting the positions ready…')),
-            ],
-          ),
-        ),
+  /// Every case on the analysis board of its game, at the move, one after the other: nothing to
+  /// prepare, the games are on the phone.
+  void _goThroughCases(List<({ReviewedGame game, MoveTag tag})> cases, String label) {
+    // A game's cases together, in the order of the game.
+    final games = [for (final c in cases) c.game.info.gameId]
+        .fold(<GameId>[], (list, id) => list.contains(id) ? list : (list..add(id)));
+    final sorted = [...cases]
+      ..sort((a, b) {
+        final byGame = games
+            .indexOf(a.game.info.gameId)
+            .compareTo(games.indexOf(b.game.info.gameId));
+        return byGame != 0 ? byGame : a.tag.ply.compareTo(b.tag.ply);
+      });
+    openTagQueue(
+      context,
+      TagQueue(
+        kind: TagQueueKind.cases,
+        label: label,
+        items: [
+          for (final c in sorted)
+            TagQueueItem(
+              gameId: c.game.info.gameId,
+              ply: c.tag.ply,
+              san: c.tag.san,
+              orientation: c.game.info.orientation,
+              opponent: c.game.info.opponent,
+            ),
+        ].toIList(),
       ),
     );
-    final ids = await service.cardsForMoves([
-      for (final c in cases) (gameId: c.game.info.gameId, ply: c.tag.ply - 1),
-    ]);
-    navigator.pop();
-    if (ids.isEmpty) return;
-    await navigator.push(TrainingSessionScreen.buildRoute(title: label, cardIds: ids.toIList()));
   }
+
+  /// The cases as puzzles, in the one review flow. It opens at once: those made already first,
+  /// the others made while the user solves.
+  void _redoCases(List<({ReviewedGame game, MoveTag tag})> cases, String label) =>
+      Navigator.of(context).pushHidingTabBar(
+        TrainingSessionScreen.buildRoute(
+          title: label.capitalized,
+          label: label.capitalized,
+          moves: [for (final c in cases) (gameId: c.game.info.gameId, ply: c.tag.ply - 1)]
+              .toIList(),
+        ),
+      );
 
   void _openPuzzles(List<PuzzleThemeKey> themes) {
     void open(PuzzleThemeKey theme) =>
@@ -206,6 +222,11 @@ class _PatternScreenState() extends ConsumerState<PatternScreen> {
             ),
             const SizedBox(height: 4.0),
             ReviewTitle(label),
+            if (tag?.meaning case final meaning?)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12.0),
+                child: Text(meaning, key: const ValueKey('tag-meaning'), style: muted),
+              ),
             if (description != null)
               Container(
                 margin: const EdgeInsets.only(bottom: 14.0),
@@ -242,23 +263,37 @@ class _PatternScreenState() extends ConsumerState<PatternScreen> {
             StatStrip(
               valueSize: week ? 24 : 30,
               dividers: true,
+              // Outside a week: how the cases moved against the period before, and how the games
+              // with them ended.
+              trends: week || stat.moves == stat.previousMoves
+                  ? const {}
+                  : {
+                      0:
+                          '${stat.moves > stat.previousMoves ? '▲' : '▼'} '
+                          '${(stat.moves - stat.previousMoves).abs()}',
+                    },
+              below: week
+                  ? const {}
+                  : {
+                      if (data != null)
+                        2: '${stat.wonGames} won · ${stat.drawnGames} drawn'
+                      else
+                        1: '${stat.wonGames} won · ${stat.drawnGames} drawn',
+                    },
               stats: week
                   ? [
                       (value: '${stat.moves}', label: 'this week'),
+                      if (data != null)
+                        (value: '${stat.games}', label: 'of ${data.gamesCounted} games'),
                       (value: _usualText(widget.usual!), label: 'usual'),
                       if (phase != null)
                         (value: '$inPhase', label: 'in ${phase.label.toLowerCase()}s'),
                     ]
                   : [
                       (value: '${stat.moves}', label: stat.moves == 1 ? 'case' : 'cases'),
+                      if (data != null)
+                        (value: '${stat.games}', label: 'games, of ${data.gamesCounted}'),
                       (value: '${stat.lostGames}', label: 'games lost'),
-                      (
-                        value: stat.moves == stat.previousMoves
-                            ? '–'
-                            : '${stat.moves > stat.previousMoves ? '▲' : '▼'} '
-                                  '${(stat.moves - stat.previousMoves).abs()}',
-                        label: 'vs $days days before',
-                      ),
                     ],
             ),
           if (!week && isMistake && cases.isNotEmpty) ...[
@@ -275,9 +310,19 @@ class _PatternScreenState() extends ConsumerState<PatternScreen> {
               ),
             ),
           ],
-          if (!week && themes.isNotEmpty) ...[
+          if (!week && (themes.isNotEmpty || (isMistake && cases.isNotEmpty))) ...[
             const SizedBox(height: 28.0),
-            const ListSectionHeader(title: Text('Work on it')),
+            const ListSectionHeader(title: Text('Practise it')),
+            if (isMistake && cases.isNotEmpty)
+              MonoRow(
+                key: const ValueKey('redo-cases'),
+                leading: Icon(Icons.undo, size: 18, color: scheme.onSurface),
+                title: 'Redo them as puzzles',
+                subtitle:
+                    '${cases.length} ${cases.length == 1 ? 'position' : 'positions'} · find the move',
+                trailing: Icon(Icons.chevron_right, size: 18, color: scheme.outline),
+                onTap: () => _redoCases(cases, label),
+              ),
             for (final theme in themes)
               MonoRow(
                 leading: Icon(Icons.extension_outlined, size: 18, color: scheme.onSurface),
@@ -410,13 +455,13 @@ class _PatternScreenState() extends ConsumerState<PatternScreen> {
               ),
             if (isMistake && cases.isNotEmpty)
               MonoRow(
-                key: const ValueKey('go-through-cases'),
+                key: const ValueKey('redo-cases'),
                 leading: Icon(Icons.undo, size: 18, color: scheme.onSurface),
                 title: 'All your $label positions',
                 subtitle: '${cases.length} ${cases.length == 1 ? 'position' : 'positions'} to redo',
                 trailing: Icon(Icons.chevron_right, size: 18, color: scheme.outline),
                 divider: false,
-                onTap: () => _goThroughCases(cases, label),
+                onTap: () => _redoCases(cases, label),
               ),
           ],
         ],

@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_controller.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_preferences.dart';
 import 'package:lichess_mobile/src/model/auth/auth_controller.dart';
+import 'package:lichess_mobile/src/model/review/auto_tagging.dart';
 import 'package:lichess_mobile/src/model/review/game_review.dart';
+import 'package:lichess_mobile/src/model/review/game_tags.dart';
 import 'package:lichess_mobile/src/view/analysis/review_lock.dart';
 import 'package:lichess_mobile/src/view/game/game_result_dialog.dart';
 import 'package:lichess_mobile/src/widgets/pgn.dart';
@@ -26,9 +28,28 @@ class const AnalysisTreeView(final AnalysisOptions options) extends ConsumerWidg
     // Knightly: no evaluations, engine lines nor "Bg3 was best" in the user's own game until they
     // have reviewed it; the mistake glyphs stay.
     final engineHidden = engineHiddenForReview(ref, analysisState);
-    final taggedPlies = reviewGameId != null
-        ? ref.watch(gameReviewProvider(reviewGameId)).value?.tags.map((tag) => tag.ply).toISet()
-        : null;
+    // Knightly: each tagged move's tags, shown after it, with Knightly's reasons once the engine
+    // shows (a reason can name the move that refutes it).
+    final review = reviewGameId != null ? ref.watch(gameReviewProvider(reviewGameId)).value : null;
+    final nameTactic = ref.watch(autoTagSettingsProvider.select((s) => s.nameTactic));
+    // Read again when a tag is renamed.
+    ref.watch(tagListProvider);
+    final tagList = ref.read(tagListProvider.notifier);
+    final tagNotes = review == null
+        ? null
+        : {
+            for (final ply in review.tags.map((tag) => tag.ply).toSet())
+              ply: [
+                for (final tagId in review.tagsAt(ply))
+                  if (tagList.byId(tagId)?.label ?? tagId case final label)
+                    switch (review.autoAt(ply, tagId)) {
+                      null => label,
+                      (:final theme, :final reason) =>
+                        autoTagLabel(label, theme, nameTactic: nameTactic) +
+                            (engineHidden || reason.isEmpty ? '' : ': $reason'),
+                    },
+              ].join(' · '),
+          }.lock;
     return MovesWithVariationsBar(
       currentNode: currentNode,
       currentPath: analysisState.currentPath,
@@ -56,8 +77,19 @@ class const AnalysisTreeView(final AnalysisOptions options) extends ConsumerWidg
               shouldShowAnnotations: enableServerAnalysis && prefs.showAnnotations,
               premovePaths: analysisState.forecast?.lines,
               displayMode: prefs.inlineNotation ? .inlineNotation : .twoColumn,
-              taggedPlies: taggedPlies,
+              tagNotes: tagNotes,
             ),
+            // Knightly: a correspondence game going on, no premove saved yet: how to save one.
+            if (analysisState.forecast case final forecast?
+                when forecast.lines.isEmpty && analysisState.archivedGame == null)
+              Padding(
+                key: const ValueKey('premove-hint'),
+                padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+                child: Text(
+                  'Premoves: play a line, then press and hold your move.',
+                  style: TextStyle(fontSize: 12.5, color: ColorScheme.of(context).onSurfaceVariant),
+                ),
+              ),
             if (analysisState.archivedGame != null)
               Padding(
                 padding: const EdgeInsets.all(8.0),

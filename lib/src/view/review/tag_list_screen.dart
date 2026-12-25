@@ -29,13 +29,19 @@ class const TagListScreen({super.key}) extends ConsumerWidget {
               children: [
                 for (final tag in tags.where((tag) => tag.kind == kind))
                   ListTile(
+                    key: ValueKey('tag-${tag.id}'),
                     title: Text(tag.label),
-                    onTap: () => _editTag(
-                      context,
-                      title: 'Rename tag',
-                      kind: kind,
-                      initial: tag.label,
-                    ).then((label) => label != null ? tagList.rename(tag.id, label) : null),
+                    subtitle: tag.meaning != null ? Text(tag.meaning!) : null,
+                    onTap: () =>
+                        _editMoveTag(context, title: 'Edit tag', kind: kind, tag: tag).then(
+                          (edit) => edit != null
+                              ? tagList.edit(
+                                  tag.id,
+                                  label: edit.label,
+                                  description: edit.description,
+                                )
+                              : null,
+                        ),
                     trailing: IconButton(
                       tooltip: 'Remove ${tag.label}',
                       icon: const Icon(Icons.delete_outline),
@@ -45,8 +51,10 @@ class const TagListScreen({super.key}) extends ConsumerWidget {
                 ListTile(
                   leading: const Icon(Icons.add),
                   title: Text('Add a tag to ${kind.label.toLowerCase()}'),
-                  onTap: () => _editTag(context, title: 'New tag', kind: kind).then((label) {
-                    if (label != null) tagList.add(label, kind);
+                  onTap: () => _editMoveTag(context, title: 'New tag', kind: kind).then((edit) {
+                    if (edit != null) {
+                      tagList.add(edit.label, kind, description: edit.description);
+                    }
                   }),
                 ),
               ],
@@ -84,7 +92,7 @@ class const TagListScreen({super.key}) extends ConsumerWidget {
               ListTile(
                 leading: const Icon(Icons.restart_alt),
                 title: const Text('Restore the starter tags'),
-                subtitle: const Text('Keeps your own tags'),
+                subtitle: const Text('Their names and descriptions too. Keeps your own tags'),
                 onTap: () {
                   tagList.restoreStarterTags();
                   verdictList.restoreStarterTags();
@@ -95,6 +103,71 @@ class const TagListScreen({super.key}) extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  /// Asks for a move tag's name and description; null if cancelled or left without a name.
+  Future<({String label, String description})?> _editMoveTag(
+    BuildContext context, {
+    required String title,
+    required TagKind kind,
+    GameTag? tag,
+  }) {
+    final name = TextEditingController(text: tag?.label);
+    final description = TextEditingController(text: tag?.description);
+    return showAdaptiveDialog<({String label, String description})>(
+      context: context,
+      builder: (context) => PlatformAlertDialog(
+        title: Text(title),
+        content: Material(
+          type: MaterialType.transparency,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                key: const ValueKey('tag-name-field'),
+                controller: name,
+                autofocus: tag == null,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(
+                  labelText: 'Name',
+                  hintText: kind == .mistake ? 'e.g. Rushed move' : null,
+                ),
+              ),
+              const SizedBox(height: 12.0),
+              TextField(
+                key: const ValueKey('tag-description-field'),
+                controller: description,
+                minLines: 2,
+                maxLines: 5,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'What it means (optional)',
+                  hintText: 'e.g. I moved before checking their threats',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          PlatformDialogAction(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          PlatformDialogAction(
+            cupertinoIsDefaultAction: true,
+            onPressed: () {
+              final label = name.text.trim();
+              Navigator.of(context)
+                  .pop(label.isEmpty ? null : (label: label, description: description.text.trim()));
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    ).whenComplete(() {
+      name.dispose();
+      description.dispose();
+    });
   }
 
   /// Asks for a tag name; null if cancelled.

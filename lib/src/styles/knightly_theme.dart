@@ -36,6 +36,11 @@ abstract final class Mono() {
   /// Bad things (a mistake, a wrong answer): readable in both themes.
   static const bad = Color(0xFFD5453B);
 
+  /// A puzzle missed earlier, back at the end of a review: dark yellow, the colour of an offline
+  /// opponent.
+  static const retryLight = Color(0xFF9A7B0A);
+  static const retryDark = Color(0xFFD9B13B);
+
   /// The serif of headlines and numbers: Source Serif 4 (bundled).
   static const serif = 'SourceSerif4';
 
@@ -311,3 +316,7 @@ ThemeData applyMonoComponentThemes(ThemeData theme) {
     ),
   );
 }
+
+/// [Mono.retryLight] or [Mono.retryDark], for the theme of [context].
+Color retryColor(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark ? Mono.retryDark : Mono.retryLight;

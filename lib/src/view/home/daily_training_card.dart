@@ -201,7 +201,7 @@ class const DailyTrainingCard({super.key}) extends ConsumerWidget {
             ),
             trailing: Icon(Icons.chevron_right, color: scheme.outline),
             enabled: plan.focusCardIds.isNotEmpty,
-            onTap: () => Navigator.of(context).push(
+            onTap: () => Navigator.of(context).pushHidingTabBar(
               TrainingSessionScreen.buildRoute(
                 title: focusLabel ?? 'Your focus',
                 cardIds: plan.focusCardIds.toIList(),

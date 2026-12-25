@@ -223,6 +223,49 @@ void main() {
       expect(refreshed.celebrations, isEmpty);
     });
 
+    test('counts the puzzles solved in reviews and the puzzles learnt', () async {
+      final container = await progressionContainer(startedAt: DateTime(2023));
+      final db = await container.read(knightlyDatabaseProvider.future);
+      // Two puzzles right in a review, one of them on two days.
+      for (final id in ['training:mistake:g1:20:2023-1-2', 'training:mistake:g1:20:2023-1-3']) {
+        await db.insert('xp_event', {
+          'id': id,
+          'userId': 'testuser',
+          'source': 'training',
+          'xp': 1,
+          'createdAt': DateTime(2023, 1, 2).millisecondsSinceEpoch,
+        });
+      }
+      Map<String, Object?> card(String id, {required int reps, required double interval}) => {
+        'id': id,
+        'userId': 'testuser',
+        'kind': 'mistake',
+        'sourceId': 'g1',
+        'fen': '8/8/8/8/8/8/8/8 w - - 0 1',
+        'answer': 'e2e4',
+        'path': '',
+        'orientation': 'white',
+        'title': 'vs someone',
+        'createdAt': DateTime(2023).millisecondsSinceEpoch,
+        'dueAt': DateTime(2023, 3).millisecondsSinceEpoch,
+        'intervalDays': interval,
+        'ease': 2.5,
+        'reps': reps,
+        'lapses': 0,
+      };
+      // Learnt: right 3 times, the last after 3 weeks. The other one isn't yet.
+      await db.insert('training_card', card('mistake:g1:20', reps: 3, interval: 24));
+      await db.insert('training_card', card('mistake:g1:30', reps: 3, interval: 7));
+
+      final progression = (await container.read(progressionProvider.future))!;
+      AchievementProgress byId(String id) =>
+          progression.achievements.firstWhere((a) => a.achievement.id == id);
+      expect(byId('second_look').earnedAt, isNotNull);
+      expect(byId('drilled').current, 2);
+      expect(byId('it_stuck').earnedAt, isNotNull);
+      expect(byId('lessons_learnt').current, 1);
+    });
+
     test('awards quietly the new achievements a player was already past', () async {
       Future<ProgressionState?> progressionOf({required bool hadAchievements}) async {
         final container = await progressionContainer(startedAt: DateTime(2023));

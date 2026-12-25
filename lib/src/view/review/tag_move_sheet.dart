@@ -2,6 +2,7 @@ import 'package:dartchess/dartchess.dart' show Side;
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_controller.dart';
+import 'package:lichess_mobile/src/model/common/id.dart';
 import 'package:lichess_mobile/src/model/common/uci.dart';
 import 'package:lichess_mobile/src/model/engine/evaluation_preferences.dart';
 import 'package:lichess_mobile/src/model/game/exported_game.dart';
@@ -9,14 +10,17 @@ import 'package:lichess_mobile/src/model/local_analysis/move_comments.dart';
 import 'package:lichess_mobile/src/model/review/auto_tagging.dart';
 import 'package:lichess_mobile/src/model/review/game_review.dart';
 import 'package:lichess_mobile/src/model/review/game_tags.dart';
+import 'package:lichess_mobile/src/model/review/insights.dart';
 import 'package:lichess_mobile/src/model/review/move_judgement.dart';
 import 'package:lichess_mobile/src/model/review/verdict_tags.dart';
+import 'package:lichess_mobile/src/model/training/training_cards.dart';
 import 'package:lichess_mobile/src/styles/knightly_theme.dart';
 import 'package:lichess_mobile/src/styles/styles.dart';
 import 'package:lichess_mobile/src/utils/l10n_context.dart';
 import 'package:lichess_mobile/src/view/analysis/review_lock.dart';
 import 'package:lichess_mobile/src/view/review/tag_list_screen.dart';
 import 'package:lichess_mobile/src/widgets/adaptive_bottom_sheet.dart';
+import 'package:lichess_mobile/src/widgets/bottom_bar.dart';
 import 'package:lichess_mobile/src/widgets/feedback.dart';
 import 'package:lichess_mobile/src/widgets/platform_tab_bar.dart';
 import 'package:material_ui/material_ui.dart';
@@ -69,7 +73,17 @@ String? reviewChangeMessage(
 
 /// Opens the review sheet ([TagMoveSheet]) of the user's game and, once it's closed, says what was
 /// tagged ("Tagged Hanging piece · +5 XP", "Game tagged · Good fight").
-Future<void> showReviewSheet(
+/// How the review sheet was closed: Done (or Save · next), Not a mistake; null if dragged down.
+enum ReviewSheetExit() {
+  done,
+  notAMistake,
+}
+
+/// Shows the [TagMoveSheet], then tells what changed.
+///
+/// [doneLabel] names the Done button ("Save · next" in the moves to tag), and [notAMistake] adds a
+/// button taking the move off the moves to tag.
+Future<ReviewSheetExit?> showReviewSheet(
   BuildContext context,
   WidgetRef ref, {
   required ReviewedGameInfo info,
@@ -79,6 +93,8 @@ Future<void> showReviewSheet(
   required UciPath path,
   String? verdict,
   ReviewSheetTab initialTab = ReviewSheetTab.move,
+  String doneLabel = 'Done',
+  bool notAMistake = false,
 }) async {
   final provider = gameReviewProvider(info.gameId);
   // Kept alive while the sheet is open, so that the change can be told afterwards.
@@ -86,7 +102,7 @@ Future<void> showReviewSheet(
   final before = ref.read(provider).value;
   final snackBar = SnackBarPresenter.of(context);
   try {
-    await showAdaptiveBottomSheet<void>(
+    final exit = await showAdaptiveBottomSheet<ReviewSheetExit>(
       context: context,
       isScrollControlled: true,
       builder: (_) => TagMoveSheet(
@@ -97,6 +113,8 @@ Future<void> showReviewSheet(
         path: path,
         verdict: verdict,
         initialTab: initialTab,
+        doneLabel: doneLabel,
+        notAMistake: notAMistake,
       ),
     );
     final after = await ref.read(provider.future);
@@ -111,6 +129,7 @@ Future<void> showReviewSheet(
     if (message != null && snackBar.mounted) {
       snackBar.show(message, duration: const Duration(seconds: 2));
     }
+    return exit;
   } finally {
     keep.close();
   }
@@ -148,6 +167,12 @@ class const TagMoveSheet({
 
   /// The tab the sheet opens on.
   final ReviewSheetTab initialTab = ReviewSheetTab.move,
+
+  /// The Done button's label.
+  final String doneLabel = 'Done',
+
+  /// Whether to offer "Not a mistake" (the moves to tag).
+  final bool notAMistake = false,
   super.key,
 }) extends ConsumerStatefulWidget {
   @override
@@ -229,16 +254,31 @@ class _TagMoveSheetState() extends ConsumerState<TagMoveSheet> with SingleTicker
   @override
   Widget build(BuildContext context) {
     final info = widget.info;
+    final doneButton = FilledButton(
+      key: const ValueKey('review-sheet-done'),
+      onPressed: () {
+        _saveNote();
+        Navigator.of(context).pop(ReviewSheetExit.done);
+      },
+      child: Text(widget.doneLabel),
+    );
     final done = Padding(
       padding: const EdgeInsets.only(top: 16.0),
-      child: FilledButton(
-        key: const ValueKey('review-sheet-done'),
-        onPressed: () {
-          _saveNote();
-          Navigator.of(context).pop();
-        },
-        child: const Text('Done'),
-      ),
+      child: widget.notAMistake && _hasMove
+          ? Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    key: const ValueKey('review-sheet-not-mistake'),
+                    onPressed: () => Navigator.of(context).pop(ReviewSheetExit.notAMistake),
+                    child: const Text('Not a mistake'),
+                  ),
+                ),
+                const SizedBox(width: 8.0),
+                Expanded(child: doneButton),
+              ],
+            )
+          : doneButton,
     );
     if (!_hasMove) {
       return Padding(
@@ -358,6 +398,20 @@ class _TagMoveSheetState() extends ConsumerState<TagMoveSheet> with SingleTicker
                     ),
                 ],
               ),
+              // What the chosen tags mean, so the choice can be checked.
+              for (final tag in tags.where((t) => t.kind == kind && selected.contains(t.id)))
+                if (tag.meaning case final meaning?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8.0),
+                    child: Text(
+                      '${tag.label}: $meaning',
+                      key: ValueKey('move-tag-meaning-${tag.id}'),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: ColorScheme.of(context).onSurfaceVariant,
+                      ),
+                    ),
+                  ),
             ],
             const SizedBox(height: 16.0),
             TextField(
@@ -487,6 +541,8 @@ class const ReviewGamePanel({
                 ),
             ],
           ),
+        const SizedBox(height: 16.0),
+        AutoTagGameButton(info: info),
         const SizedBox(height: 8.0),
         Align(
           alignment: Alignment.centerRight,
@@ -523,6 +579,115 @@ class const _Suggestion({required final String text, final bool isMistake = true
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Lets Knightly tag the mistakes of the game [info] (analysing it on the phone first if needed):
+/// the user's own tags stay, Knightly's are added to them. Shows how it went once done.
+class const AutoTagGameButton({required final ReviewedGameInfo info, super.key})
+    extends ConsumerStatefulWidget {
+  @override
+  ConsumerState<AutoTagGameButton> createState() => _AutoTagGameButtonState();
+}
+
+class _AutoTagGameButtonState() extends ConsumerState<AutoTagGameButton> {
+  bool _running = false;
+
+  /// What the last run did: the tags Knightly put and the user's kept.
+  ({int added, int kept})? _result;
+
+  Future<void> _tag() async {
+    final gameId = widget.info.gameId;
+    final before = ref.read(gameReviewProvider(gameId)).value;
+    final kept = before?.tags.where((tag) => before.autoAt(tag.ply, tag.tagId) == null).length ?? 0;
+    setState(() => _running = true);
+    final added = await ref.read(autoTaggingProvider).tagGame(gameId);
+    if (!mounted) return;
+    setState(() {
+      _running = false;
+      _result = (added: added.length, kept: kept);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = ColorScheme.of(context);
+    final muted = TextStyle(color: scheme.onSurfaceVariant, fontSize: 12.5);
+    final result = _result;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        OutlinedButton.icon(
+          key: const ValueKey('auto-tag-game'),
+          icon: _running
+              ? const SizedBox.square(
+                  dimension: 16.0,
+                  child: CircularProgressIndicator(strokeWidth: 2.0),
+                )
+              : const Icon(Icons.sell_outlined, size: 18.0),
+          label: Text(_running ? 'Analysing and tagging…' : 'Auto-tag this game'),
+          onPressed: _running ? null : _tag,
+        ),
+        const SizedBox(height: 6.0),
+        Text(key: const ValueKey('auto-tag-game-result'), switch (result) {
+          null when _running => 'Analysing on the phone, if not done yet. You can close this.',
+          null => 'Knightly tags the mistakes the analysis finds. Your own tags stay.',
+          (added: 0, kept: _) => 'Nothing more to tag: no other mistakes found.',
+          (:final added, kept: 0) => '$added ${added == 1 ? 'move' : 'moves'} tagged by Knightly.',
+          (:final added, :final kept) =>
+            '$added ${added == 1 ? 'move' : 'moves'} tagged by Knightly · your $kept kept.',
+        }, style: muted),
+      ],
+    );
+  }
+}
+
+/// Knightly: Auto-tag in the analysis board's bottom bar, on the user's own game [gameId], where
+/// the engine switch was. Its badge counts the moves the analysis flagged that have no tag yet.
+/// Tapping tags them (the game is analysed on the phone first if it hasn't been), without
+/// replacing the user's own tags, and says what was done. It turns while the game is tagged, and is
+/// off once it's tagged. Not shown when Knightly tags the user's games: the computer analysis tags
+/// the game then.
+class const AutoTagBarButton({required final GameId gameId, super.key}) extends ConsumerWidget {
+  Future<void> _tag(BuildContext context, WidgetRef ref) async {
+    final presenter = SnackBarPresenter.of(context);
+    final before = ref.read(gameReviewProvider(gameId)).value;
+    final kept = before?.tags.where((tag) => before.autoAt(tag.ply, tag.tagId) == null).length ?? 0;
+    // The board may be closed before it's done.
+    final container = ProviderScope.containerOf(context, listen: false);
+    presenter.show('Tagging the game…');
+    final added = (await container.read(autoTaggingProvider).tagGame(gameId)).length;
+    container.invalidate(movesToTagProvider);
+    if (!presenter.mounted) return;
+    final moves = '$added ${added == 1 ? 'move' : 'moves'}';
+    presenter.show(switch ((added, kept)) {
+      (0, _) => 'Nothing more to tag: no other mistakes found.',
+      (_, 0) => '$moves tagged by Knightly.',
+      _ => '$moves tagged by Knightly · your $kept kept.',
+    });
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final running = ref.watch(taggingGamesProvider.select((games) => games.contains(gameId)));
+    final tagged = ref.watch(isGameAutoTaggedProvider(gameId)).value ?? false;
+    final toTag = [
+      for (final card in ref.watch(movesToTagProvider).value ?? const IListConst<TrainingCard>([]))
+        if (mistakeCardMove(card)?.gameId == gameId.value) card,
+    ].length;
+    return BottomBarButton(
+      key: const ValueKey('auto-tag-bar'),
+      label: tagged ? 'Tagged' : 'Auto-tag',
+      icon: Icons.memory,
+      iconWidget: running
+          ? const SizedBox.square(
+              dimension: 20.0,
+              child: CircularProgressIndicator(strokeWidth: 2.0),
+            )
+          : null,
+      badgeLabel: !running && !tagged && toTag > 0 ? '$toTag' : null,
+      onTap: running || tagged ? null : () => _tag(context, ref),
     );
   }
 }

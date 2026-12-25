@@ -19,6 +19,7 @@ import 'package:lichess_mobile/src/model/correspondence/offline_correspondence_g
 import 'package:lichess_mobile/src/model/game/game_history.dart';
 import 'package:lichess_mobile/src/model/progression/progression.dart';
 import 'package:lichess_mobile/src/model/relation/following_user.dart';
+import 'package:lichess_mobile/src/model/review/auto_tag_run.dart';
 import 'package:lichess_mobile/src/model/review/auto_tagging.dart';
 import 'package:lichess_mobile/src/model/user/user.dart';
 import 'package:lichess_mobile/src/network/connectivity.dart';
@@ -103,7 +104,10 @@ class _HomeScreenState() extends ConsumerState<HomeTabScreen> {
     _loadImageWorker();
     // Knightly tags the user's new games when they let it (it does nothing otherwise).
     _autoTagTimer = Timer(const Duration(seconds: 10), () {
-      if (mounted) ref.read(autoTaggingProvider).tagRecentGames();
+      // Not while an Auto-tag games run is going on: one engine job at a time.
+      if (mounted && !(ref.read(autoTagRunProvider)?.isRunning ?? false)) {
+        ref.read(autoTaggingProvider).tagRecentGames();
+      }
     });
   }
 

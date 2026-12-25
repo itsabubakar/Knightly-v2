@@ -143,6 +143,12 @@ class const MonoRow({
   /// Done: the title is struck through.
   final bool done = false,
 
+  /// Not yet: the title is muted (the games up next).
+  final bool muted = false,
+
+  /// Under the lines: tags, a progress line.
+  final Widget? below,
+
   /// Whether to draw the hairline below.
   final bool divider = true,
   super.key,
@@ -150,7 +156,7 @@ class const MonoRow({
   @override
   Widget build(BuildContext context) {
     final scheme = ColorScheme.of(context);
-    final muted = TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant);
+    final mutedStyle = TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant);
     return InkWell(
       onTap: onTap,
       child: Container(
@@ -181,7 +187,7 @@ class const MonoRow({
                     style: TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w600,
-                      color: done ? scheme.onSurfaceVariant : scheme.onSurface,
+                      color: done || muted ? scheme.onSurfaceVariant : scheme.onSurface,
                       decoration: done ? TextDecoration.lineThrough : null,
                       decorationColor: scheme.outline,
                     ),
@@ -198,8 +204,9 @@ class const MonoRow({
                             ),
                         ],
                       ),
-                      style: muted,
+                      style: mutedStyle,
                     ),
+                  if (below != null) ...[const SizedBox(height: 6.0), below!],
                 ],
               ),
             ),

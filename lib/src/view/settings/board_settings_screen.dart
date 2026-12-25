@@ -440,6 +440,36 @@ class _BoardSettingsScreenState() extends ConsumerState<BoardSettingsScreen> {
               ),
             ],
           ),
+          // Knightly: the engine's best move arrow on the analysis, study and broadcast boards.
+          ListSection(
+            header: SettingsSectionTitle(context.l10n.bestMoveArrow),
+            hasLeading: false,
+            children: [
+              SwitchSettingTile(
+                key: const ValueKey('best-move-arrow-by-default'),
+                title: const Text('Show it when a board opens'),
+                subtitle: const Text(
+                  'Analysis, studies and broadcasts. You can still turn it off on the board.',
+                  maxLines: 5,
+                ),
+                value: boardPrefs.bestMoveArrowByDefault,
+                onChanged: (_) =>
+                    ref.read(boardPreferencesProvider.notifier).toggleBestMoveArrowByDefault(),
+              ),
+              SwitchSettingTile(
+                key: const ValueKey('lock-best-move-arrow-until-reviewed'),
+                title: const Text("Lock it in my games until I've reviewed"),
+                subtitle: const Text(
+                  'Off: the arrow is there in your own games from the first move.',
+                  maxLines: 5,
+                ),
+                value: boardPrefs.lockBestMoveArrowUntilReviewed,
+                onChanged: (_) => ref
+                    .read(boardPreferencesProvider.notifier)
+                    .toggleLockBestMoveArrowUntilReviewed(),
+              ),
+            ],
+          ),
           ListSection(
             header: SettingsSectionTitle(context.l10n.preferencesChessClock),
             hasLeading: false,

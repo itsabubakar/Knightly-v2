@@ -14,12 +14,14 @@ import 'package:lichess_mobile/src/model/analysis/common_analysis_state.dart';
 import 'package:lichess_mobile/src/model/analysis/forecast.dart';
 import 'package:lichess_mobile/src/model/analysis/opening_explorer_mixin.dart';
 import 'package:lichess_mobile/src/model/analysis/server_analysis_mixin.dart';
+import 'package:lichess_mobile/src/model/board_api/board_api.dart';
 import 'package:lichess_mobile/src/model/common/chess.dart';
 import 'package:lichess_mobile/src/model/common/eval.dart';
 import 'package:lichess_mobile/src/model/common/id.dart';
 import 'package:lichess_mobile/src/model/common/node.dart';
 import 'package:lichess_mobile/src/model/common/socket.dart';
 import 'package:lichess_mobile/src/model/common/uci.dart';
+import 'package:lichess_mobile/src/model/correspondence/correspondence_premoves.dart';
 import 'package:lichess_mobile/src/model/engine/evaluation_mixin.dart';
 import 'package:lichess_mobile/src/model/engine/evaluation_preferences.dart';
 import 'package:lichess_mobile/src/model/engine/position_evaluator.dart';
@@ -32,6 +34,7 @@ import 'package:lichess_mobile/src/model/game/playable_game.dart';
 import 'package:lichess_mobile/src/model/game/player.dart';
 import 'package:lichess_mobile/src/model/local_analysis/move_comments.dart';
 import 'package:lichess_mobile/src/model/tv/tv_socket_events.dart';
+import 'package:lichess_mobile/src/model/ui_events.dart';
 import 'package:lichess_mobile/src/network/connectivity.dart';
 import 'package:lichess_mobile/src/network/http.dart';
 import 'package:lichess_mobile/src/network/socket.dart';
@@ -63,6 +66,11 @@ sealed class const AnalysisOptions._() with _$AnalysisOptions {
     /// Whether the time on the board counts as analysis time (Knightly's session clock): not for a
     /// correspondence game going on, where the board is only for trying moves.
     @Default(true) bool countsAnalysisTime,
+
+    /// Knightly: a correspondence game going on, whose lines can be saved as premoves from the
+    /// move menu (kept on the phone and played through the Board API). [id] is the game's id and
+    /// [orientation] the user's side.
+    @Default(false) bool correspondencePremoves,
   }) = Pgn;
 
   const factory archivedGame({
@@ -137,7 +145,7 @@ class AnalysisController(final AnalysisOptions options)
         EngineEvaluationMixin,
         ServerAnalysisMixin<AnalysisState>,
         OpeningExplorerMixin<AnalysisState>
-    implements PgnTreeNotifier, MoveCommentNotifier {
+    implements PgnTreeNotifier, MoveCommentNotifier, PremoveMenuNotifier {
   static final Uri socketUri = Uri(path: '/analysis/socket/v5');
 
   StreamSubscription<SocketEvent>? _socketSubscription;
@@ -309,6 +317,34 @@ class AnalysisController(final AnalysisOptions options)
       }
 
       forecast = Forecast(onMyTurn: activeCorrespondenceGame.isMyTurn, lines: paths.lock);
+    } else if (options case Pgn(correspondencePremoves: true, :final id)) {
+      // Knightly: the premoves saved on the phone, added to the tree as lines from the game's
+      // position, if they're still from it.
+      final live = _root.mainline.lastOrNull ?? _root;
+      final gameMainlinePath = _root.mainlinePath;
+      final isMyTurn = live.position.turn == options.orientation;
+      final saved = await readPremoves(
+        await ref.read(knightlyDatabaseProvider.future),
+        GameId(id.value),
+      );
+      final paths = <UciPath>[];
+      if (saved != null && !isMyTurn && _samePosition(saved.fen, live.position.fen)) {
+        for (final line in saved.lines) {
+          var position = live.position;
+          final nodes = <Branch>[];
+          for (final uci in line) {
+            final move = Move.parse(uci);
+            if (move == null || !position.isLegal(move)) break;
+            final (next, san) = position.makeSan(move);
+            nodes.add(Branch(position: next, sanMove: SanMove(san, move)));
+            position = next;
+          }
+          if (nodes.length != line.length) continue;
+          _root.addNodesAt(gameMainlinePath, nodes);
+          paths.add(UciPath.fromUciMoves(line));
+        }
+      }
+      forecast = Forecast(onMyTurn: isMyTurn, lines: paths.lock);
     } else {
       forecast = null;
     }
@@ -324,7 +360,9 @@ class AnalysisController(final AnalysisOptions options)
       currentPath: currentPath,
       clocks: _getClocks(currentPath),
       mainlineClocks: _getMainlineClocks(),
-      pathToLiveMove: isGameFinished || options is Standalone || options is Pgn
+      pathToLiveMove: forecast != null && options is Pgn
+          ? _root.mainlinePath
+          : isGameFinished || options is Standalone || options is Pgn
           ? null
           : currentPath,
       forecast: forecast,
@@ -683,6 +721,124 @@ class AnalysisController(final AnalysisOptions options)
     );
   }
 
+  /// Whether the FENs [a] and [b] are the same position (the pieces and the side to move).
+  static bool _samePosition(String a, String b) =>
+      a.split(' ').take(2).join(' ') == b.split(' ').take(2).join(' ');
+
+  /// The moves of [line] (from the live move) as UCI.
+  List<String> _ucisOf(UciPath live, UciPath line) => [
+    for (var k = 1; k <= line.size; k++)
+      _root.branchAt(UciPath.join(live, UciPath(line.value.substring(0, 2 * k))))!.sanMove.move.uci,
+  ];
+
+  /// The move [k] (from 1) of [line] from the live move, in words with its number: "11…Kg6".
+  String _lineMove(UciPath live, UciPath line, int k) {
+    final before = UciPath.join(live, UciPath(line.value.substring(0, 2 * (k - 1))));
+    final position = before.isEmpty ? _root.position : _root.branchAt(before)!.position;
+    final move = _root.branchAt(UciPath.join(live, UciPath(line.value.substring(0, 2 * k))))!;
+    return numberedSan(position, move.sanMove.move);
+  }
+
+  /// The opponent's name, from the game's headers.
+  String get _opponentName {
+    final side = options.orientation.opposite == Side.white ? 'White' : 'Black';
+    final name = state.requireValue.pgnHeaders.get(side);
+    return name == null || name == '?' ? 'your opponent' : name;
+  }
+
+  /// Saves Knightly's premoves on the phone, from the live position (the opponent to move).
+  Future<void> _saveLocalPremoves() async {
+    final value = state.requireValue;
+    final live = value.pathToLiveMove;
+    final forecast = value.forecast;
+    if (live == null || forecast == null || forecast.onMyTurn || options is! Pgn) return;
+    final gameId = GameId((options as Pgn).id.value);
+    final position = live.isEmpty ? _root.position : _root.branchAt(live)!.position;
+    final lines = [for (final line in forecast.lines) _ucisOf(live, line).toIList()].toIList();
+    await savePremoves(await ref.read(knightlyDatabaseProvider.future), gameId, (
+      fen: position.fen,
+      lines: lines,
+    ));
+    ref.invalidate(savedPremovesProvider(gameId));
+  }
+
+  @override
+  PremoveMenuAction? premoveActionAt(UciPath path) {
+    final value = state.value;
+    final live = value?.pathToLiveMove;
+    final forecast = value?.forecast;
+    if (options is! Pgn || live == null || forecast == null) return null;
+    if (path == live || !path.contains(live)) return null;
+    final line = path.stripPrefix(live);
+    final opponent = _opponentName;
+    if (forecast.lines.firstWhereOrNull((saved) => saved.contains(line)) case final saved?) {
+      return (
+        kind: PremoveMenuKind.remove,
+        label: 'Remove premove',
+        detail: 'Saved · played if $opponent plays ${_lineMove(live, saved, 1)}',
+      );
+    }
+    // A line ending with the user's move, not saved yet.
+    final endsWithMine = forecast.onMyTurn ? line.size.isOdd : line.size.isEven;
+    if (!endsWithMine || !forecast.isCandidate(line)) return null;
+    if (!forecast.onMyTurn) {
+      return (
+        kind: PremoveMenuKind.save,
+        label: 'Save as premove',
+        detail: 'Played if $opponent plays ${_lineMove(live, line, 1)}',
+      );
+    }
+    final first = _lineMove(live, line, 1);
+    return line.size == 1
+        ? (kind: PremoveMenuKind.playAndSave, label: 'Play $first', detail: 'Sent to the game now')
+        : (
+            kind: PremoveMenuKind.playAndSave,
+            label: 'Play $first, save the rest',
+            detail:
+                '${first.split(' ').last} now · ${_lineMove(live, line, 3)} if $opponent plays '
+                '${_lineMove(live, line, 2)}',
+          );
+  }
+
+  @override
+  Future<void> applyPremoveAction(UciPath path) async {
+    final action = premoveActionAt(path);
+    final value = state.value;
+    final live = value?.pathToLiveMove;
+    final forecast = value?.forecast;
+    if (action == null || live == null || forecast == null) return;
+    final line = path.stripPrefix(live);
+    switch (action.kind) {
+      case PremoveMenuKind.save:
+        state = AsyncData(value!.copyWith(forecast: forecast.add(line)));
+        await _saveLocalPremoves();
+      case PremoveMenuKind.remove:
+        removePremovePath(forecast.lines.firstWhere((saved) => saved.contains(line)));
+      case PremoveMenuKind.playAndSave:
+        final firstPath = UciPath.join(live, UciPath.fromId(line.head!));
+        final move = _root.branchAt(firstPath)!.sanMove.move;
+        final withLine = line.size >= 3 ? forecast.add(line) : forecast;
+        final gameId = GameId((options as Pgn).id.value);
+        try {
+          await ref.read(boardApiRepositoryProvider).move(gameId, move.uci);
+        } catch (_) {
+          ref.read(uiEventBusProvider).emit(const ShowErrorEvent('The move was not sent.'));
+          return;
+        }
+        if (!ref.mounted) return;
+        _root.promoteAt(firstPath, toMainline: true);
+        state = AsyncData(
+          state.requireValue.copyWith(forecast: withLine.playMove(move), pathToLiveMove: firstPath),
+        );
+        _setPath(
+          state.requireValue.currentPath,
+          shouldRecomputeRootView: true,
+          shouldForceShowVariation: true,
+        );
+        await _saveLocalPremoves();
+    }
+  }
+
   void removePremovePath(UciPath path) {
     state = AsyncData(
       state.requireValue.copyWith(forecast: state.requireValue.forecast!.remove(path)),
@@ -692,6 +848,10 @@ class AnalysisController(final AnalysisOptions options)
   }
 
   void _syncForecast() {
+    if (options is Pgn) {
+      unawaited(_saveLocalPremoves());
+      return;
+    }
     final pathToLiveMove = state.requireValue.pathToLiveMove!;
 
     _gameRepository.saveForecast(

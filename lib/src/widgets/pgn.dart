@@ -9,6 +9,7 @@ import 'package:lichess_mobile/src/model/account/account_preferences.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_report.dart';
 import 'package:lichess_mobile/src/model/common/node.dart';
 import 'package:lichess_mobile/src/model/common/uci.dart';
+import 'package:lichess_mobile/src/model/correspondence/correspondence_premoves.dart';
 import 'package:lichess_mobile/src/model/local_analysis/local_analysis.dart';
 import 'package:lichess_mobile/src/model/local_analysis/move_comments.dart';
 import 'package:lichess_mobile/src/styles/knightly_theme.dart';
@@ -177,8 +178,9 @@ class const DebouncedPgnTreeView({
   /// Either [PgnTreeDisplayMode.twoColumn] or [PgnTreeDisplayMode.inlineNotation].
   final PgnTreeDisplayMode displayMode = PgnTreeDisplayMode.twoColumn,
 
-  /// The plies of the main line moves the user tagged (Knightly), marked with a small tag.
-  final ISet<int>? taggedPlies,
+  /// What the main line moves tagged in the user's game say (Knightly), by ply: their tags and
+  /// Knightly's reasons, shown after the move as an annotation.
+  final IMap<int, String>? tagNotes,
 }) extends ConsumerStatefulWidget {
   @override
   ConsumerState<DebouncedPgnTreeView> createState() => _DebouncedPgnTreeViewState();
@@ -282,7 +284,7 @@ class _DebouncedPgnTreeViewState() extends ConsumerState<DebouncedPgnTreeView> {
         showTopDivider: widget.showTopDivider,
         displayMode: widget.displayMode,
         notifier: widget.notifier,
-        taggedPlies: widget.taggedPlies,
+        tagNotes: widget.tagNotes,
       ),
     );
   }
@@ -331,30 +333,50 @@ typedef _PgnTreeViewParams = ({
   /// Callbacks for when the user interacts with the tree view, e.g. selecting a different move.
   PgnTreeNotifier? notifier,
 
-  /// The plies of the main line moves the user tagged (see [DebouncedPgnTreeView.taggedPlies]).
-  ISet<int>? taggedPlies,
+  /// The tags of the main line moves, by ply (see [DebouncedPgnTreeView.tagNotes]).
+  IMap<int, String>? tagNotes,
 });
 
-/// The comments of [node] shown in the tree, and whether each is the user's own.
-Iterable<({String text, bool isUser})> _shownComments(ViewNode node, _PgnTreeViewParams params) {
+/// Who a comment shown in the tree is from: lichess or the PGN, the user, or the user's tags
+/// (Knightly).
+enum _CommentKind() {
+  pgn,
+  user,
+  tag,
+}
+
+/// The tags of the main line move [node] (Knightly), if tagged.
+String? _tagNote(ViewNode node, _PgnTreeViewParams params) =>
+    node is ViewBranch ? (params.tagNotes?[node.position.ply]) : null;
+
+/// The comments of [node] shown in the tree, and who each is from. A [mainline] move's tags come
+/// first (Knightly).
+Iterable<({String text, _CommentKind kind})> _shownComments(
+  ViewNode node,
+  _PgnTreeViewParams params, {
+  bool mainline = false,
+}) {
   if (node is! ViewBranch) return const [];
   final separate = params.shouldShowUserComments != null;
   final showOthers = separate ? params.shouldShowUserComments! : params.shouldShowComments;
   return [
+    if (mainline)
+      if (_tagNote(node, params) case final note?) (text: note, kind: _CommentKind.tag),
     if (params.shouldShowComments)
       for (final comment in node.lichessAnalysisComments ?? const IListConst<PgnComment>([]))
         if (comment.text?.isNotEmpty == true)
           if (params.hideEngine ? withoutBestMove(comment.text!) : comment.text! case final text?)
-            (text: text, isUser: false),
+            (text: text, kind: _CommentKind.pgn),
     if (showOthers)
       for (final comment in node.comments ?? const IListConst<PgnComment>([]))
-        if (comment.text?.isNotEmpty == true) (text: comment.text!, isUser: separate),
+        if (comment.text?.isNotEmpty == true)
+          (text: comment.text!, kind: separate ? _CommentKind.user : _CommentKind.pgn),
   ];
 }
 
 /// Whether [node] has comments shown in the tree.
-bool _hasShownComment(ViewNode node, _PgnTreeViewParams params) =>
-    _shownComments(node, params).isNotEmpty;
+bool _hasShownComment(ViewNode node, _PgnTreeViewParams params, {bool mainline = false}) =>
+    _shownComments(node, params, mainline: mainline).isNotEmpty;
 
 /// Filter node children when computer analysis is disabled, or the engine hidden.
 IList<ViewBranch> _filteredChildren(ViewNode node, _PgnTreeViewParams params) {
@@ -380,7 +402,9 @@ bool _hasNonInlineSideLine(ViewNode node, _PgnTreeViewParams params, {required b
       ? children.length >= 2 ||
             (params.shouldShowComputerAnalysis &&
                 children.isNotEmpty &&
-                _hasShownComment(children.first, params))
+                _hasShownComment(children.first, params)) ||
+            // Knightly: a tagged move's tags go under it.
+            (children.isNotEmpty && _tagNote(children.first, params) != null)
       : children.length > 2 || (children.length == 2 && !_displaySideLineAsInline(children[1]));
 }
 
@@ -528,7 +552,8 @@ class _PgnTreeViewState() extends State<_PgnTreeView> {
           oldWidget.params.shouldShowUserComments != widget.params.shouldShowUserComments ||
           oldWidget.params.hideEngine != widget.params.hideEngine ||
           oldWidget.params.shouldShowAnnotations != widget.params.shouldShowAnnotations ||
-          oldWidget.params.displayMode != widget.params.displayMode,
+          oldWidget.params.displayMode != widget.params.displayMode ||
+          oldWidget.params.tagNotes != widget.params.tagNotes,
     );
   }
 
@@ -551,7 +576,7 @@ class _PgnTreeViewState() extends State<_PgnTreeView> {
             child: Text.rich(
               TextSpan(
                 children: _comments(
-                  rootComments.map((text) => (text: text, isUser: false)),
+                  rootComments.map((text) => (text: text, kind: _CommentKind.pgn)),
                   textStyle: _baseTextStyle,
                 ),
               ),
@@ -652,7 +677,10 @@ List<InlineSpan> _moveWithComment(
         params: params,
       ),
     ),
-    ..._comments(_shownComments(branch, params), textStyle: textStyle),
+    ..._comments(
+      _shownComments(branch, params, mainline: lineInfo.type == _LineType.mainline),
+      textStyle: textStyle,
+    ),
   ];
 }
 
@@ -763,7 +791,7 @@ class const _TwoColumnMainlinePart({
           textStyle: textStyle,
           lineInfo: (
             type: _LineType.mainline,
-            startLine: i == 0 || _hasShownComment(node, params),
+            startLine: i == 0 || _hasShownComment(node, params, mainline: true),
             pathToLine: initialPath,
           ),
           path: path + mainlineNode.id,
@@ -840,12 +868,15 @@ class const _TwoColumnMainlinePart({
             ],
           ),
         ),
-        if (lastBranch != null && _hasShownComment(lastBranch, params))
+        if (lastBranch != null && _hasShownComment(lastBranch, params, mainline: true))
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: kViewHorizontalPadding),
             child: Text.rich(
               TextSpan(
-                children: _comments(_shownComments(lastBranch, params), textStyle: textStyle),
+                children: _comments(
+                  _shownComments(lastBranch, params, mainline: true),
+                  textStyle: textStyle,
+                ),
               ),
             ),
           ),
@@ -891,7 +922,7 @@ class const _InlineNotationMainlinePart({
                     mainlineNode,
                     lineInfo: (
                       type: _LineType.mainline,
-                      startLine: i == 0 || _hasShownComment(node, params),
+                      startLine: i == 0 || _hasShownComment(node, params, mainline: true),
                       pathToLine: initialPath,
                     ),
                     pathToNode: path,
@@ -1300,21 +1331,6 @@ class const InlineMove({
                           : _textColor(context, isCurrentMove ? 1 : 0.9, nag: nag),
                     ),
                   ),
-                  // Knightly: a move the user tagged.
-                  if (lineInfo.type == _LineType.mainline &&
-                      (params.taggedPlies?.contains(ply) ?? false))
-                    WidgetSpan(
-                      alignment: PlaceholderAlignment.middle,
-                      child: Padding(
-                        key: ValueKey('tagged-move-$ply'),
-                        padding: const EdgeInsets.only(left: 3.0),
-                        child: Icon(
-                          Icons.sell_outlined,
-                          size: (moveTextStyle.fontSize ?? 14.0) - 2.0,
-                          color: ColorScheme.of(context).primary,
-                        ),
-                      ),
-                    ),
                 ],
               ),
             ),
@@ -1394,6 +1410,35 @@ class const _MoveContextMenu({
             child: Text(branch.textComments.join(' ')),
           ),
         const PlatformDivider(indent: 0),
+        // Knightly: a correspondence game going on: the line saved as a premove (or removed, or
+        // played on the user's move), on top.
+        if (notifier case final PremoveMenuNotifier premoves)
+          if (premoves.premoveActionAt(path) case final action?)
+            BottomSheetContextMenuAction(
+              icon: action.kind == PremoveMenuKind.remove ? Icons.close : Icons.schedule,
+              onPressed: () => premoves.applyPremoveAction(path),
+              child: Column(
+                key: const ValueKey('premove-action'),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    action.label,
+                    style: TextStyle(
+                      color: ColorScheme.of(context).primary,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    action.detail,
+                    style: TextStyle(
+                      fontSize: 13.0,
+                      color: ColorScheme.of(context).onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
         if (lineInfo.type != _LineType.mainline) ...[
           BottomSheetContextMenuAction(
             icon: Icons.subtitles_off,
@@ -1529,13 +1574,36 @@ class _MoveCommentSheetState() extends State<MoveCommentSheet> {
 /// The comments shown after a move: the user's own in italics with a pen before them, the others
 /// in italic serif.
 List<InlineSpan> _comments(
-  Iterable<({String text, bool isUser})> comments, {
+  Iterable<({String text, _CommentKind kind})> comments, {
   required TextStyle textStyle,
 }) {
   final style = textStyle.copyWith(fontSize: textStyle.fontSize! - 2.0);
   return [
     for (final comment in comments)
-      if (comment.isUser) ...[
+      if (comment.kind == _CommentKind.tag) ...[
+        // Knightly: the move's tags, in the accent colour (read from the theme where it's shown).
+        WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: Builder(
+            builder: (context) {
+              final color = ColorScheme.of(context).primary;
+              return Text.rich(
+                key: const ValueKey('move-tag-note'),
+                TextSpan(
+                  children: [
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.middle,
+                      child: Icon(Icons.sell_outlined, size: style.fontSize, color: color),
+                    ),
+                    TextSpan(text: ' ${comment.text} '),
+                  ],
+                ),
+                style: style.copyWith(color: color, fontWeight: FontWeight.w500),
+              );
+            },
+          ),
+        ),
+      ] else if (comment.kind == _CommentKind.user) ...[
         WidgetSpan(
           alignment: PlaceholderAlignment.middle,
           child: Icon(Icons.edit_note, size: style.fontSize! + 2.0, color: style.color),

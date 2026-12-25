@@ -4,6 +4,7 @@ import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lichess_mobile/src/db/knightly_database.dart';
+import 'package:lichess_mobile/src/model/training/mistake_puzzles.dart';
 import 'package:lichess_mobile/src/model/training/training_cards.dart';
 import 'package:lichess_mobile/src/view/training/training_session_screen.dart';
 import 'package:lichess_mobile/src/widgets/game_layout.dart';
@@ -12,6 +13,25 @@ import 'package:material_ui/material_ui.dart';
 import '../../model/auth/fake_auth_storage.dart';
 import '../../test_helpers.dart';
 import '../../test_provider_scope.dart';
+
+/// The engine's look at a wrong move, without the engine: nothing to say.
+class _NoEngineMistakePuzzleService(super.ref) extends MistakePuzzleService {
+  @override
+  Future<MoveOutcome?> outcomeOf(String fen, Move move) async => null;
+}
+
+/// The engine's look at a wrong move, without the engine: White mates with Qxf7#.
+class _MateMistakePuzzleService(super.ref) extends MistakePuzzleService {
+  @override
+  Future<MoveOutcome?> outcomeOf(String fen, Move move) async =>
+      (eval: (cp: null, mate: 1), reply: 'h5f7');
+}
+
+final _noEngine = {
+  mistakePuzzleServiceProvider: mistakePuzzleServiceProvider.overrideWith(
+    _NoEngineMistakePuzzleService.new,
+  ),
+};
 
 /// Lets the database work (real time) while the widgets are pumped.
 Future<void> _settleDb(WidgetTester tester) async {
@@ -22,12 +42,88 @@ Future<void> _settleDb(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets("a wrong move is answered: the opponent's reply on the board, then Try again", (
+    tester,
+  ) async {
+    // 1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6?? 4. Qxf7#: Black's mistake was Nf6, g6 was best.
+    final results = <({String cardId, bool right, bool sameMove})>[];
+    final app = await makeTestProviderScopeApp(
+      tester,
+      authUser: fakeAuthUser,
+      overrides: {
+        mistakePuzzleServiceProvider: mistakePuzzleServiceProvider.overrideWith(
+          _MateMistakePuzzleService.new,
+        ),
+      },
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => Navigator.of(context).push(
+            TrainingSessionScreen.buildRoute(
+              cardIds: const IListConst(['mistake:abcdefgh:5']),
+              label: 'Weekly review · 4 of 6',
+              onAnswered: results.add,
+            ),
+          ),
+          child: const Text('Open'),
+        ),
+      ),
+    );
+    await tester.pumpWidget(app);
+    final container = ProviderScope.containerOf(tester.element(find.text('Open')));
+    const path = ['e2e4', 'e7e5', 'd1h5', 'b8c6', 'f1c4'];
+    await tester.runAsync(() async {
+      final db = await container.read(knightlyDatabaseProvider.future);
+      Position position = Chess.initial;
+      for (final uci in path) {
+        position = position.play(Move.parse(uci)!);
+      }
+      await saveTrainingCard(
+        db,
+        userId: fakeAuthUser.user.id,
+        id: 'mistake:abcdefgh:5',
+        kind: TrainingKind.mistake,
+        sourceId: 'abcdefgh',
+        fen: position.fen,
+        answer: 'g7g6',
+        path: path,
+        orientation: Side.black,
+        title: 'vs opponent, move 3',
+        played: 'g8f6',
+        beforeEval: (cp: 30, mate: null),
+        playedEval: (cp: null, mate: 1),
+        bestEval: (cp: 40, mate: null),
+      );
+    });
+    await tester.tap(find.text('Open'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await _settleDb(tester);
+    expect(find.text('WEEKLY REVIEW · 4 OF 6 · 1 OF 1'), findsOneWidget);
+
+    // The game's move again: the weekly review is told.
+    await playMove(tester, 'g8', 'f6', orientation: Side.black);
+    await tester.pump();
+    expect(results.single, (cardId: 'mistake:abcdefgh:5', right: false, sameMove: true));
+
+    // The opponent's answer, on the board, and what it costs.
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(find.text('They answer Qxf7# · you had -0.3, now #-1'), findsOneWidget);
+    expect(boardHasPiece(tester, Square.f7, Piece.whiteQueen), isTrue);
+
+    // Try again takes both moves back.
+    await tester.tap(find.byKey(const ValueKey('training-try-again')));
+    await tester.pump();
+    expect(boardHasPiece(tester, Square.h5, Piece.whiteQueen), isTrue);
+    await _settleDb(tester);
+  });
+
   testWidgets("a mistake: the game's move and its loss, the best move and its gain, the moves "
       'before it', (tester) async {
     // 1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6?? 4. Qxf7#: Black's mistake was Nf6, g6 was best.
     final app = await makeTestProviderScopeApp(
       tester,
       authUser: fakeAuthUser,
+      overrides: _noEngine,
       home: Builder(
         builder: (context) => TextButton(
           onPressed: () => Navigator.of(context).push(TrainingSessionScreen.buildRoute()),
@@ -96,6 +192,7 @@ void main() {
     final app = await makeTestProviderScopeApp(
       tester,
       authUser: fakeAuthUser,
+      overrides: _noEngine,
       home: Builder(
         builder: (context) => TextButton(
           onPressed: () => Navigator.of(context).push(TrainingSessionScreen.buildRoute()),
@@ -191,6 +288,7 @@ void main() {
     final app = await makeTestProviderScopeApp(
       tester,
       authUser: fakeAuthUser,
+      overrides: _noEngine,
       home: Builder(
         builder: (context) => TextButton(
           onPressed: () => Navigator.of(context).push(TrainingSessionScreen.buildRoute()),
@@ -236,7 +334,9 @@ void main() {
     expect(tester.widget<GameLayout>(find.byType(GameLayout)).shapes, isNull);
     await _settleDb(tester);
 
-    // Wrong again: still no answer.
+    // The wrong move stays on the board until Try again; wrong again: still no answer.
+    await tester.tap(find.byKey(const ValueKey('training-try-again')));
+    await tester.pump();
     await playMove(tester, 'g1', 'f3');
     await tester.pump();
     expect(find.text('Try another move.'), findsOneWidget);
@@ -248,26 +348,31 @@ void main() {
     final shapes = tester.widget<GameLayout>(find.byType(GameLayout)).shapes;
     expect(shapes?.whereType<Arrow>().single.dest, Square.e4);
 
-    // The right move: the card comes back at the end of the session.
+    // The right move: the card comes back at the end of the review, in yellow.
     await playMove(tester, 'e2', 'e4');
     await tester.pump();
     await _settleDb(tester);
     expect(find.text('Right, after a miss'), findsOneWidget);
-    expect(find.text('Comes back later today'), findsOneWidget);
+    expect(find.text('Comes back at the end of this review'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('training-next')));
     await tester.pump();
-    expect(find.textContaining('My White'), findsOneWidget);
+    expect(find.text('REVIEW · RETRY 1 OF 1'), findsOneWidget);
+    expect(find.byKey(const ValueKey('training-retry-mark')), findsOneWidget);
+    expect(find.textContaining('Missed just now · My White'), findsOneWidget);
     expect(find.text('Your move: what does your repertoire play?'), findsOneWidget);
 
-    // Right this time: done, but it counted as wrong.
+    // Right this time: solved on the retry, but it counted as wrong; it doesn't come back again.
     await playMove(tester, 'e2', 'e4');
     await tester.pump();
     await _settleDb(tester);
+    expect(find.text('Solved on the retry'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('training-next')));
     await tester.pump();
     expect(find.text('Done for today.'), findsOneWidget);
     expect(find.text('0 of 1 right'), findsOneWidget);
     expect(find.text('0 %'), findsOneWidget);
+    expect(find.text('1/1'), findsOneWidget);
+    expect(find.text('solved on the retry'), findsOneWidget);
   });
 
   testWidgets('ending early asks first, then sums up and offers more', (tester) async {
@@ -330,6 +435,7 @@ void main() {
       final app = await makeTestProviderScopeApp(
         tester,
         authUser: fakeAuthUser,
+        overrides: _noEngine,
         home: Builder(
           builder: (context) => TextButton(
             onPressed: () => Navigator.of(context).push(
@@ -382,6 +488,8 @@ void main() {
       await tester.pump();
       expect(find.text('Try another move.'), findsOneWidget);
       await _settleDb(tester);
+      await tester.tap(find.byKey(const ValueKey('training-try-again')));
+      await tester.pump();
       await playMove(tester, 'b1', 'b8');
       await tester.pump();
       expect(find.text('Right, after a miss'), findsOneWidget);

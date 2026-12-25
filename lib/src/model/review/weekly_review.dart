@@ -144,9 +144,9 @@ String weekGameReason(WeekGame game) {
 /// A tag's latest case in a week: the game and move, to open it.
 typedef FocusCase = ({GameId gameId, int ply, String san, String opponent, DateTime playedAt});
 
-/// A tag as a focus for the next week (or a good habit): this week's moves against the 4 weeks
-/// before, and the game phase most of this week's were in.
-typedef FocusOption = ({String tagId, int thisWeek, double usual, GamePhase? phase});
+/// A tag as a focus for the next week (or a good habit): this week's moves and the games they
+/// were in, against the 4 weeks before, and the game phase most of this week's were in.
+typedef FocusOption = ({String tagId, int thisWeek, int games, double usual, GamePhase? phase});
 
 /// The week of a weekly review, and what it's made of.
 @immutable
@@ -234,6 +234,9 @@ IList<FocusOption> focusOptionsOf(
         for (final tag in game.tags)
           if (kindOf(tag.tagId) == kind) tag.tagId,
   };
+  int gamesIn(String tagId, InsightsRange r) => games
+      .where((game) => inRange(game.info.playedAt, r) && game.tags.any((t) => t.tagId == tagId))
+      .length;
   List<MoveTag> movesIn(String tagId, InsightsRange r) => [
     for (final game in games)
       if (inRange(game.info.playedAt, r))
@@ -254,6 +257,7 @@ IList<FocusOption> focusOptionsOf(
         return (
           tagId: id,
           thisWeek: week.length,
+          games: gamesIn(id, window),
           usual: movesIn(id, before).length / 4,
           phase: phase,
         );

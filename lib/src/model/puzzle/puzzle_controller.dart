@@ -5,6 +5,7 @@ import 'package:dartchess/dartchess.dart';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:lichess_mobile/src/model/account/account_repository.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_controller.dart';
 import 'package:lichess_mobile/src/model/common/chess.dart';
 import 'package:lichess_mobile/src/model/common/id.dart';
@@ -357,6 +358,9 @@ class PuzzleController(final PuzzleContext initialContext) extends Notifier<Puzz
                   .notifier,
             )
             .setRatingDiffs(rounds);
+        // Lichess counted the round: the puzzle rating shown on Train (the account's) is read
+        // again, rather than when the app next starts.
+        ref.invalidate(accountProvider);
       }
 
       if (next != null &&

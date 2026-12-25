@@ -7,14 +7,12 @@ import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:lichess_mobile/src/model/analysis/analysis_controller.dart';
 import 'package:lichess_mobile/src/model/board_editor/board_vision.dart';
 import 'package:lichess_mobile/src/model/board_scan/board_scan.dart' show placementToFen;
 import 'package:lichess_mobile/src/model/board_scan/board_scanner.dart';
 import 'package:lichess_mobile/src/model/board_scan/picture_read.dart';
 import 'package:lichess_mobile/src/model/common/chess.dart';
 import 'package:lichess_mobile/src/model/common/eval.dart';
-import 'package:lichess_mobile/src/model/common/id.dart';
 import 'package:lichess_mobile/src/model/settings/board_preferences.dart';
 import 'package:lichess_mobile/src/model/training/training_cards.dart';
 import 'package:lichess_mobile/src/service/shared_pgn_service.dart' show sharedPosition;
@@ -22,11 +20,11 @@ import 'package:lichess_mobile/src/styles/knightly_theme.dart';
 import 'package:lichess_mobile/src/styles/styles.dart';
 import 'package:lichess_mobile/src/tab_navigation.dart';
 import 'package:lichess_mobile/src/utils/navigation.dart';
-import 'package:lichess_mobile/src/view/analysis/analysis_screen.dart';
 import 'package:lichess_mobile/src/view/board_editor/board_editor_screen.dart';
 import 'package:lichess_mobile/src/view/book/book_board_panel.dart';
 import 'package:lichess_mobile/src/view/offline_computer/offline_computer_game_screen.dart';
 import 'package:lichess_mobile/src/view/training/new_puzzle_screen.dart';
+import 'package:lichess_mobile/src/view/training/puzzle_analysis.dart';
 import 'package:lichess_mobile/src/widgets/adaptive_bottom_sheet.dart';
 import 'package:lichess_mobile/src/widgets/board.dart';
 import 'package:lichess_mobile/src/widgets/board_thumbnail.dart';
@@ -98,17 +96,20 @@ Future<void> showPositionSheet(
               key: const ValueKey('picture-analyse'),
               icon: Icons.biotech,
               title: 'Analyse',
-              subtitle: const Text('Engine and explorer from here'),
+              subtitle: Text(
+                answer != null
+                    ? 'Engine and explorer · the solution comes too'
+                    : 'Engine and explorer from here',
+              ),
+              // The solution comes along, hidden, and the board can make it a puzzle.
               onTap: () => navigator.push(
-                AnalysisScreen.buildRoute(
-                  AnalysisOptions.pgn(
-                    id: const StringId('picture'),
-                    orientation: position.turn,
-                    pgn: '[SetUp "1"]\n[FEN "$fen"]\n\n*',
-                    variant: Variant.standard,
-                    isComputerAnalysisAllowed: true,
-                  ),
-                ),
+                PuzzleToAnalyse(
+                  position: position,
+                  source: source,
+                  setup: setup,
+                  answer: answer,
+                  line: line,
+                ).route(),
               ),
             ),
             _SheetRow(

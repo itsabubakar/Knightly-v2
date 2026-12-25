@@ -157,9 +157,10 @@ void main() {
     expect(inSheet(find.text('You lost.')), findsOneWidget);
     expect(inSheet(find.text('moves')), findsOneWidget);
     expect(inSheet(find.textContaining('time used of 10:00')), findsOneWidget);
-    // Not analysed yet: the accuracy is a button.
-    expect(inSheet(find.text('Analyse')), findsNWidgets(2));
-    expect(inSheet(find.text('to see accuracy')), findsOneWidget);
+    // Not analysed yet: no accuracy, and one Analyse (the board's).
+    expect(inSheet(find.text('Analyse')), findsOneWidget);
+    expect(inSheet(find.byKey(const ValueKey('accuracy-none'))), findsOneWidget);
+    expect(inSheet(find.text('accuracy')), findsOneWidget);
     expect(inSheet(find.textContaining('1500')), findsNothing);
     await _closeResult(tester);
     await closeGame(tester);
@@ -647,7 +648,9 @@ void main() {
     await closeGame(tester);
   });
 
-  testWidgets('a premove in correspondence too', (tester) async {
+  testWidgets('no premove on the board in correspondence: they are saved on the analysis board', (
+    tester,
+  ) async {
     await openGame(
       tester,
       gameFull: gameFullJson(
@@ -657,16 +660,13 @@ void main() {
         btime: const Duration(days: 3).inMilliseconds,
       ),
     );
-    final layout = tester.widget<GameLayout>(find.byType(GameLayout));
-    expect(layout.boardSettingsOverrides?.enablePremoves, isNull);
 
     await playMove(tester, 'g1', 'f3');
     await tester.pump(const Duration(milliseconds: 100));
-    expect(api.posts, isEmpty);
     api.gameLines.add(gameStateJson(moves: 'e2e4 e7e5'));
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(api.posts.map((p) => p.$1), contains('/api/board/game/abcdefgh/move/g1f3'));
+    expect(api.posts, isEmpty);
     await closeGame(tester);
   });
 

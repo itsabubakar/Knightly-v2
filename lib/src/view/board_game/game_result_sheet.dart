@@ -14,7 +14,6 @@ import 'package:lichess_mobile/src/model/game/game_start.dart';
 import 'package:lichess_mobile/src/model/progression/progression.dart';
 import 'package:lichess_mobile/src/service/server_analysis_service.dart';
 import 'package:lichess_mobile/src/styles/knightly_theme.dart';
-import 'package:lichess_mobile/src/widgets/feedback.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The end of a game (option A of the design): the result over the final position, a strip of
@@ -398,9 +397,9 @@ class const _StatStrip({required final List<_Stat> stats}) extends StatelessWidg
   }
 }
 
-/// The accuracy of the game, made on the phone: "Analyse" (in cobalt) until it's analysed, then
-/// the user's accuracy and the opponent's. Tapping "Analyse" runs the quick pass, in a few
-/// seconds. As the value or the label of a stat ([isLabel]).
+/// The accuracy of the game, made on the phone: "–" until it's analysed (Analyse, below, analyses
+/// it when Knightly tags the user's games), "Analysing…" meanwhile, then the user's accuracy and the
+/// opponent's. As the value or the label of a stat ([isLabel]).
 class const _AccuracyStat({
   required final GameId gameId,
   required final Side mySide,
@@ -419,16 +418,6 @@ class _AccuracyStatState() extends ConsumerState<_AccuracyStat> {
     // An analysis saved earlier shows at once (nothing runs).
     if (!widget.isLabel) {
       unawaited(ref.read(serverAnalysisServiceProvider).restoreLocalAnalysis(widget.gameId));
-    }
-  }
-
-  Future<void> _analyse() async {
-    try {
-      await ref.read(serverAnalysisServiceProvider).requestAnalysis(_source);
-    } catch (_) {
-      if (mounted) {
-        showSnackBar(context, 'Could not analyse the game.', type: SnackBarType.error);
-      }
     }
   }
 
@@ -463,17 +452,17 @@ class _AccuracyStatState() extends ConsumerState<_AccuracyStat> {
                 ? (theirs != null ? 'accuracy · $theirs %' : 'accuracy')
                 : analysing
                 ? 'on your phone'
-                : 'to see accuracy',
+                : 'accuracy',
           );
         }
         if (mine != null) return Text('$mine %');
         if (analysing) {
           return Text('Analysing…', style: TextStyle(fontSize: 18, color: scheme.onSurfaceVariant));
         }
-        return GestureDetector(
-          key: const ValueKey('analyse-accuracy'),
-          onTap: _analyse,
-          child: Text('Analyse', style: TextStyle(color: scheme.primary)),
+        return Text(
+          key: const ValueKey('accuracy-none'),
+          '–',
+          style: TextStyle(color: scheme.onSurfaceVariant),
         );
       },
     );

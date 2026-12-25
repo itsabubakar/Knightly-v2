@@ -154,29 +154,44 @@ Future<T?> showAdaptiveNavigationSheet<T>({
     // Snaps back to the full height, or down to nothing: the modal sheet is dismissed once the
     // sheet reaches its minimum size.
     builder: (sheetContext) => LayoutBuilder(
-      builder: (context, constraints) => DraggableScrollableSheet(
-        initialChildSize: 1.0,
-        minChildSize: 0.0,
-        snap: true,
-        expand: false,
-        builder: (context, scrollController) {
-          // Dragged down, the sheet gets shorter: its content keeps the full height and is cut at
-          // the bottom of the screen, so that the sheet looks moved down, not squeezed.
-          final content = ClipRect(
-            child: OverflowBox(
-              alignment: Alignment.topCenter,
-              minHeight: constraints.maxHeight,
-              maxHeight: constraints.maxHeight,
-              child: _SheetNavigator(
-                scrollController: scrollController,
-                sheetNavigator: Navigator.of(sheetContext),
-                sheetRoute: ModalRoute.of(sheetContext)!,
-                builder: builder,
-              ),
-            ),
-          );
-          return isIOS ? OpaqueBottomSheetFrame(layout: .fullHeight, child: content) : content;
+      // Dragged down to nothing, the whole sheet closes: the modal sheet would only maybePop it,
+      // which the pop handler of its navigator turns into popping the page on top (the system
+      // back pops the pages first), leaving the sheet open off screen.
+      builder: (context, constraints) => NotificationListener<DraggableScrollableNotification>(
+        onNotification: (notification) {
+          if (notification.extent != notification.minExtent ||
+              !notification.shouldCloseOnMinExtent) {
+            return false;
+          }
+          if (ModalRoute.of(sheetContext)?.isCurrent ?? false) {
+            Navigator.of(sheetContext).pop();
+          }
+          return true;
         },
+        child: DraggableScrollableSheet(
+          initialChildSize: 1.0,
+          minChildSize: 0.0,
+          snap: true,
+          expand: false,
+          builder: (context, scrollController) {
+            // Dragged down, the sheet gets shorter: its content keeps the full height and is cut at
+            // the bottom of the screen, so that the sheet looks moved down, not squeezed.
+            final content = ClipRect(
+              child: OverflowBox(
+                alignment: Alignment.topCenter,
+                minHeight: constraints.maxHeight,
+                maxHeight: constraints.maxHeight,
+                child: _SheetNavigator(
+                  scrollController: scrollController,
+                  sheetNavigator: Navigator.of(sheetContext),
+                  sheetRoute: ModalRoute.of(sheetContext)!,
+                  builder: builder,
+                ),
+              ),
+            );
+            return isIOS ? OpaqueBottomSheetFrame(layout: .fullHeight, child: content) : content;
+          },
+        ),
       ),
     ),
   );

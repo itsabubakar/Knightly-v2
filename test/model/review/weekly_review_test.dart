@@ -148,6 +148,8 @@ void main() {
     );
     expect(options.map((o) => o.tagId), ['missed_tactic', 'hanging_piece']);
     expect(options.first.thisWeek, 2);
+    // Both of this week's in one game.
+    expect(options.first.games, 1);
     expect(options.first.usual, 0.25);
     expect(options.first.phase, GamePhase.middlegame);
     expect(options.last.usual, 1.0);

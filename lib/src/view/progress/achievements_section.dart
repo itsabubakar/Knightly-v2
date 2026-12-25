@@ -13,6 +13,7 @@ IconData achievementIcon(AchievementCategory category) => switch (category) {
   .wins => Icons.emoji_events,
   .correspondence => LichessIcons.correspondence,
   .puzzles => Icons.extension_outlined,
+  .puzzleReviews => Icons.replay,
   .review => Icons.history,
   .tagging => Icons.sell_outlined,
   .study => Icons.menu_book_outlined,

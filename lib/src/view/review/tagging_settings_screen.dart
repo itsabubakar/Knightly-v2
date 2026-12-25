@@ -1,12 +1,13 @@
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lichess_mobile/src/model/common/id.dart';
 import 'package:lichess_mobile/src/model/notifications/reminders.dart';
+import 'package:lichess_mobile/src/model/review/auto_tag_run.dart';
 import 'package:lichess_mobile/src/model/review/auto_tagger.dart';
 import 'package:lichess_mobile/src/model/review/auto_tagging.dart';
 import 'package:lichess_mobile/src/model/review/game_tags.dart';
 import 'package:lichess_mobile/src/styles/knightly_theme.dart';
 import 'package:lichess_mobile/src/utils/navigation.dart';
+import 'package:lichess_mobile/src/view/review/auto_tag_run_screen.dart';
 import 'package:lichess_mobile/src/view/review/tag_list_screen.dart';
 import 'package:lichess_mobile/src/view/settings/reminder_settings_screen.dart';
 import 'package:lichess_mobile/src/widgets/adaptive_bottom_sheet.dart';
@@ -35,10 +36,22 @@ class const TaggingSettingsScreen({super.key}) extends ConsumerWidget {
               ListTile(
                 key: const ValueKey('tag-my-games'),
                 leading: const Icon(Icons.sell_outlined),
-                title: const Text('Tag my games'),
+                title: const Text('Tag my new games'),
                 subtitle: Text(auto ? 'Automatically' : 'Myself'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(TagModeScreen.buildRoute()),
+              ),
+              // A one-off run over games of the user's choice, whoever tags new games.
+              ListTile(
+                key: const ValueKey('auto-tag-games'),
+                leading: const Icon(Icons.memory),
+                title: const Text('Auto-tag games'),
+                subtitle: Text(switch (ref.watch(untaggedGamesProvider).value?.length) {
+                  final count? when count > 0 => '$count not tagged · pick a range',
+                  _ => 'Pick a range',
+                }),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => showAutoTagRangeSheet(context),
               ),
               if (auto) ...[
                 ListTile(
@@ -94,7 +107,7 @@ class const TagModeScreen({super.key}) extends ConsumerWidget {
     final mode = ref.watch(autoTagSettingsProvider).mode;
     final notifier = ref.read(autoTagSettingsProvider.notifier);
     return PlatformScaffold(
-      appBar: const PlatformAppBar(title: Text('Tag my games')),
+      appBar: const PlatformAppBar(title: Text('Tag my new games')),
       body: ListView(
         children: [
           RadioGroup<TagMode>(
@@ -140,9 +153,8 @@ class const TagModeScreen({super.key}) extends ConsumerWidget {
       showDragHandle: true,
       builder: (context) => const _GamesSoFarSheet(),
     );
-    if (tagAll == true && context.mounted) {
-      await Navigator.of(context).push(AutoTagProgressScreen.buildRoute());
-    }
+    // The same range sheet and run as Insights' Auto-tag.
+    if (tagAll == true && context.mounted) await showAutoTagRangeSheet(context);
   }
 }
 
@@ -154,8 +166,8 @@ class const _GamesSoFarSheet() extends ConsumerWidget {
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16.0, 0.0, 16.0, 16.0),
-        child: FutureBuilder<List<GameId>>(
-          future: ref.read(autoTaggingProvider).gamesToTag(),
+        child: FutureBuilder<IList<AutoTagCandidate>>(
+          future: ref.read(untaggedGamesProvider.future),
           builder: (context, snapshot) {
             final count = snapshot.data?.length;
             return Column(
@@ -187,7 +199,7 @@ class const _GamesSoFarSheet() extends ConsumerWidget {
                       child: FilledButton(
                         key: const ValueKey('tag-games-so-far'),
                         onPressed: count == 0 ? null : () => Navigator.of(context).pop(true),
-                        child: Text(count == null ? 'Tag them' : 'Tag $count games'),
+                        child: const Text('Tag them too'),
                       ),
                     ),
                   ],
@@ -263,92 +275,6 @@ class const AutoTagTagsScreen({super.key}) extends ConsumerWidget {
               "Good moves, Good plan and your own tags can't be seen in the moves: they're always "
               'yours.',
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Tags the games of the last month, showing how far it got and the tags found so far. Closing
-/// it lets the tagging carry on.
-class const AutoTagProgressScreen({super.key}) extends ConsumerStatefulWidget {
-  static Route<dynamic> buildRoute() => buildScreenRoute(screen: const AutoTagProgressScreen());
-
-  @override
-  ConsumerState<AutoTagProgressScreen> createState() => _AutoTagProgressScreenState();
-}
-
-class _AutoTagProgressScreenState() extends ConsumerState<AutoTagProgressScreen> {
-  AutoTagProgress? _progress;
-  bool _done = false;
-
-  @override
-  void initState() {
-    super.initState();
-    final tagging = ref.read(autoTaggingProvider);
-    tagging
-        .tagRecentGames(
-          max: 1000,
-          onProgress: (progress) {
-            if (mounted) setState(() => _progress = progress);
-          },
-        )
-        .whenComplete(() {
-          if (mounted) setState(() => _done = true);
-        });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = ColorScheme.of(context);
-    final progress = _progress;
-    ref.watch(tagListProvider);
-    final tagList = ref.read(tagListProvider.notifier);
-    final found = progress?.found ?? const IMapConst<String, int>({});
-    final sorted = found.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
-    return PlatformScaffold(
-      appBar: const PlatformAppBar(title: Text('Tagging your games')),
-      body: ListView(
-        padding: const EdgeInsets.all(16.0),
-        children: [
-          Text(
-            _done
-                ? 'Done.'
-                : progress == null
-                ? 'Getting your games…'
-                : '${progress.done} of ${progress.total}.',
-            key: const ValueKey('auto-tag-progress'),
-            style: TextStyle(fontFamily: Mono.serif, fontSize: 28, color: scheme.onSurface),
-          ),
-          const SizedBox(height: 8.0),
-          if (!_done)
-            LinearProgressIndicator(
-              value: progress == null || progress.total == 0
-                  ? null
-                  : progress.done / progress.total,
-            ),
-          const SizedBox(height: 8.0),
-          Text(
-            _done
-                ? 'Your insights and reviews now use these tags.'
-                : 'Each game is analysed on the phone, then tagged.',
-            style: TextStyle(color: scheme.onSurfaceVariant),
-          ),
-          if (sorted.isNotEmpty) ...[
-            const SizedBox(height: 20.0),
-            const Text('Found so far'),
-            for (final MapEntry(key: id, value: count) in sorted)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(tagList.byId(id)?.label ?? id),
-                trailing: Text('$count'),
-              ),
-          ],
-          const SizedBox(height: 20.0),
-          OutlinedButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(_done ? 'Close' : 'Carry on in the background'),
           ),
         ],
       ),

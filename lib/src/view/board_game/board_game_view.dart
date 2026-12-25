@@ -5,6 +5,7 @@ import 'package:collection/collection.dart';
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lichess_mobile/src/db/knightly_database.dart';
 import 'package:lichess_mobile/src/model/account/account_preferences.dart';
 import 'package:lichess_mobile/src/model/account/account_repository.dart';
 import 'package:lichess_mobile/src/model/account/ongoing_game.dart';
@@ -21,6 +22,7 @@ import 'package:lichess_mobile/src/model/common/game.dart';
 import 'package:lichess_mobile/src/model/common/id.dart';
 import 'package:lichess_mobile/src/model/common/perf.dart';
 import 'package:lichess_mobile/src/model/common/speed.dart';
+import 'package:lichess_mobile/src/model/correspondence/correspondence_premoves.dart';
 import 'package:lichess_mobile/src/model/game/game_board_params.dart';
 import 'package:lichess_mobile/src/model/game/game_preferences.dart';
 import 'package:lichess_mobile/src/model/game/game_repository.dart';
@@ -29,6 +31,7 @@ import 'package:lichess_mobile/src/model/game/game_status.dart';
 import 'package:lichess_mobile/src/model/game/material_diff.dart';
 import 'package:lichess_mobile/src/model/lobby/game_seek.dart';
 import 'package:lichess_mobile/src/model/progression/progression.dart';
+import 'package:lichess_mobile/src/model/review/auto_tagging.dart';
 import 'package:lichess_mobile/src/model/review/weekly_review.dart';
 import 'package:lichess_mobile/src/model/settings/board_preferences.dart';
 import 'package:lichess_mobile/src/model/settings/general_preferences.dart';
@@ -39,6 +42,7 @@ import 'package:lichess_mobile/src/model/user/user_repository_providers.dart';
 import 'package:lichess_mobile/src/network/http.dart';
 import 'package:lichess_mobile/src/service/create_game_service.dart';
 import 'package:lichess_mobile/src/service/move_feedback.dart';
+import 'package:lichess_mobile/src/service/server_analysis_service.dart';
 import 'package:lichess_mobile/src/service/sound_service.dart';
 import 'package:lichess_mobile/src/styles/icon_extensions.dart';
 import 'package:lichess_mobile/src/styles/knightly_theme.dart';
@@ -284,6 +288,11 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
         setState(() {});
       }
     });
+    // A game already loaded: its premove, if the opponent moved while it was closed.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final game = ref.read(boardGameControllerProvider(_id)).value;
+      if (mounted && game != null) unawaited(_playPremove(game));
+    });
     // Also when the list of ongoing games arrives or is fetched again.
     ref.listenManual(ongoingGamesProvider, (_, _) => _syncTurn());
     ref.listenManual<BoardGameState?>(boardGameControllerProvider(_id).select((s) => s.value), (
@@ -292,6 +301,7 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
     ) {
       if (next == null) return;
       _syncTurn();
+      unawaited(_playPremove(next));
       if (previous == null && next.isOver) unawaited(_loadRatingDiffs(next));
       if (previous == null && next.tournamentId != null && !next.isOver) {
         unawaited(_loadTournament(next.tournamentId!));
@@ -329,6 +339,43 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
         unawaited(_loadRatingDiffs(next));
       }
     });
+  }
+
+  /// The ply whose premove was looked for, so that it's looked for once.
+  int? _premoveCheckedPly;
+
+  /// A correspondence game where the opponent has just moved: the premove saved for their move
+  /// (on the analysis board) played; or, their move not being one, the premoves dropped.
+  Future<void> _playPremove(BoardGameState game) async {
+    if (!game.isCorrespondence || !game.isMyTurn || game.isOver) return;
+    final ply = game.moves.length;
+    if (_premoveCheckedPly == ply) return;
+    _premoveCheckedPly = ply;
+    final db = await ref.read(knightlyDatabaseProvider.future);
+    final saved = await readPremoves(db, _id);
+    if (saved == null || !mounted) return;
+    final position = game.position;
+    final premove = premoveFor(saved, board: position.board.fen, turn: position.turn);
+    // Taken before it's sent, so that the background check doesn't play it too.
+    await savePremoves(db, _id, premove?.rest);
+    ref.invalidate(savedPremovesProvider(_id));
+    if (!mounted) return;
+    if (premove == null) {
+      final theirs = game.lastMove != null ? opponentMoveFrom(saved, game.lastMove!) : null;
+      showSnackBar(context, "${theirs ?? 'Their move'} wasn't one of your premoves.");
+      return;
+    }
+    try {
+      await _controller.userMove(premove.reply);
+    } catch (e) {
+      await savePremoves(db, _id, saved);
+      ref.invalidate(savedPremovesProvider(_id));
+      if (mounted) {
+        showSnackBar(context, 'Your premove was not accepted.', type: SnackBarType.error);
+      }
+      return;
+    }
+    if (mounted) showSnackBar(context, '${premove.replyMove} played from your premove.');
   }
 
   @override
@@ -382,7 +429,17 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
     }
   }
 
+  /// Opens the game on the analysis board. When Knightly tags the user's games, the computer
+  /// analysis starts too (shown on the board as it comes), and the game is tagged once it's made.
   void _openAnalysis(BoardGameState game) {
+    if (game.mySide != null && ref.read(autoTagSettingsProvider).mode == TagMode.automatically) {
+      unawaited(
+        ref
+            .read(serverAnalysisServiceProvider)
+            .requestAnalysis(ServerAnalysisSource.game(gameId: _id))
+            .catchError((Object _) {}),
+      );
+    }
     Navigator.of(context).push(
       AnalysisScreen.buildRoute(
         AnalysisOptions.archivedGame(
@@ -491,6 +548,7 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
           isComputerAnalysisAllowed: false,
           countsAnalysisTime: false,
           initialMoveCursor: game.sans.length,
+          correspondencePremoves: game.mySide != null,
         ),
       ),
     );
@@ -628,6 +686,8 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
   Widget build(BuildContext context) {
     final game = ref.watch(boardGameControllerProvider(_id));
     final value = game.value;
+    // The premoves saved for a correspondence game (on the analysis board).
+    final premoveLines = ref.watch(savedPremovesProvider(_id)).value?.lines.length ?? 0;
     Widget? layout;
     // Chat with the opponent: not with the AI, nor in kid mode.
     final kidMode = ref.watch(kidModeProvider).value ?? true;
@@ -699,7 +759,12 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
       // The board stays interactive on the opponent's turn: a move then is a premove (if enabled
       // in the board settings), played as soon as the opponent's move arrives.
       final interactive =
-          viewPly == null && !game.isOver && game.mySide != null && moveToConfirm == null;
+          viewPly == null &&
+          !game.isOver &&
+          game.mySide != null &&
+          moveToConfirm == null &&
+          // Correspondence: no premove on the board; they're saved on the analysis board.
+          (!game.isCorrespondence || game.isMyTurn);
       void send(Move move) =>
           unawaited(_run(() => _controller.userMove(move), 'The move was not accepted.'));
       // A move on the user's turn waits for its confirmation when the setting asks for it; a
@@ -969,7 +1034,13 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
           // Correspondence: when the last move was played, in the bar. (The rule from the
           // weekly review is in the dock, not here too.)
           subtitle: game.isCorrespondence && !game.isOver && _lastMoveAt != null
-              ? 'Last move ${relativeDate(context.l10n, _lastMoveAt!)}'
+              ? [
+                  'Last move ${relativeDate(context.l10n, _lastMoveAt!)}',
+                  if (premoveLines == 1 && !game.isMyTurn)
+                    '1 premove ready'
+                  else if (premoveLines > 1 && !game.isMyTurn)
+                    '$premoveLines premoves ready',
+                ].join(' · ')
               : null,
           // Correspondence: the time spent on the user's move, over their visits.
           subtitleTrailing: game.isCorrespondence && game.mySide != null && !game.isOver
@@ -1057,6 +1128,8 @@ class _BoardGameViewState() extends ConsumerState<BoardGameView> {
                 key: const ValueKey('correspondence-analysis'),
                 label: 'Analysis board',
                 icon: Icons.biotech_outlined,
+                // The premoves saved, as the original app's badge.
+                badgeLabel: premoveLines > 0 ? '$premoveLines' : null,
                 onTap: () => _openCorrespondenceAnalysis(game),
               ),
             // The chat, with its unread count (the menu is in the app bar).

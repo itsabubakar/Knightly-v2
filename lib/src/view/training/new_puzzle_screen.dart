@@ -12,6 +12,7 @@ import 'package:lichess_mobile/src/styles/knightly_theme.dart';
 import 'package:lichess_mobile/src/styles/styles.dart';
 import 'package:lichess_mobile/src/utils/navigation.dart';
 import 'package:lichess_mobile/src/view/book/book_board_panel.dart';
+import 'package:lichess_mobile/src/view/training/puzzle_analysis.dart';
 import 'package:lichess_mobile/src/view/training/your_puzzles_screen.dart';
 import 'package:lichess_mobile/src/widgets/board.dart';
 import 'package:lichess_mobile/src/widgets/feedback.dart';
@@ -167,6 +168,24 @@ class _NewPuzzleScreenState() extends ConsumerState<NewPuzzleScreen> {
     }
     await Navigator.of(context)
         .pushReplacement(PuzzleSavedScreen.buildRoute(count: 1, source: _source));
+  }
+
+  /// Analyses the position, the shared solution hidden in the moves; the puzzle can be saved from
+  /// the board, and then this screen goes too.
+  Future<void> _analyse(Position position) async {
+    final route = ModalRoute.of(context);
+    final navigator = Navigator.of(context);
+    final saved = await navigator.push(
+      PuzzleToAnalyse(
+        position: position,
+        source: _source,
+        setup: widget.setup,
+        answer: widget.answer,
+        line: widget.line,
+        fromNewPuzzle: true,
+      ).route(),
+    );
+    if (saved == true && route != null && route.isActive) navigator.removeRoute(route);
   }
 
   /// [move] as SAN with its number: "1. Bxh7+", "23… Qd4".
@@ -327,10 +346,24 @@ class _NewPuzzleScreenState() extends ConsumerState<NewPuzzleScreen> {
             ),
             Padding(
               padding: const EdgeInsets.all(16),
-              child: FilledButton(
-                key: const ValueKey('new-puzzle-save'),
-                onPressed: answer == null || _saving ? null : () => unawaited(_save()),
-                child: const Text('Save puzzle'),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      key: const ValueKey('new-puzzle-analyse'),
+                      onPressed: _saving ? null : () => unawaited(_analyse(position)),
+                      child: const Text('Analyse'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton(
+                      key: const ValueKey('new-puzzle-save'),
+                      onPressed: answer == null || _saving ? null : () => unawaited(_save()),
+                      child: const Text('Save puzzle'),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],

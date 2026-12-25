@@ -5,7 +5,7 @@ import 'package:lichess_mobile/src/model/review/insights.dart';
 import 'package:lichess_mobile/src/model/review/weekly_review.dart';
 import 'package:lichess_mobile/src/styles/knightly_theme.dart';
 import 'package:lichess_mobile/src/view/review/insights_screen.dart';
-import 'package:lichess_mobile/src/view/review/to_tag_screen.dart';
+import 'package:lichess_mobile/src/view/review/tag_queue.dart';
 import 'package:lichess_mobile/src/widgets/list.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -110,7 +110,7 @@ class const ReviewCard({super.key}) extends ConsumerWidget {
             detail: top == null
                 ? 'Mistakes the analysis found in your recent games'
                 : 'The analysis flagged them. What went wrong?',
-            onTap: () => Navigator.of(context).push(ToTagScreen.buildRoute()),
+            onTap: () => openMovesToTag(context, ref),
           ),
         if (reviewed > 0)
           _CardRow(
@@ -124,9 +124,9 @@ class const ReviewCard({super.key}) extends ConsumerWidget {
         const SizedBox(height: 8.0),
         OutlinedButton(
           key: const ValueKey('open-insights'),
-          onPressed: () => Navigator.of(
-            context,
-          ).push(top == null && toTag > 0 ? ToTagScreen.buildRoute() : InsightsScreen.buildRoute()),
+          onPressed: () => top == null && toTag > 0
+              ? openMovesToTag(context, ref)
+              : Navigator.of(context).push(InsightsScreen.buildRoute()),
           child: Text(top == null && toTag > 0 ? 'Start with the moves to tag' : 'Open insights'),
         ),
       ],

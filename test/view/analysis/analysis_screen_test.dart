@@ -7,8 +7,10 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:dartchess/dartchess.dart';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
+import 'package:lichess_mobile/src/db/knightly_database.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_controller.dart';
 import 'package:lichess_mobile/src/model/analysis/analysis_preferences.dart';
 import 'package:lichess_mobile/src/model/common/chess.dart';
@@ -17,6 +19,7 @@ import 'package:lichess_mobile/src/model/engine/evaluation_mixin.dart';
 import 'package:lichess_mobile/src/model/engine/evaluation_preferences.dart';
 import 'package:lichess_mobile/src/model/engine/position_evaluator.dart';
 import 'package:lichess_mobile/src/model/game/game.dart';
+import 'package:lichess_mobile/src/model/review/auto_tagging.dart';
 import 'package:lichess_mobile/src/model/review/game_review.dart';
 import 'package:lichess_mobile/src/model/settings/board_preferences.dart';
 import 'package:lichess_mobile/src/model/settings/preferences_storage.dart';
@@ -24,7 +27,6 @@ import 'package:lichess_mobile/src/network/http.dart';
 import 'package:lichess_mobile/src/network/socket.dart';
 import 'package:lichess_mobile/src/view/analysis/analysis_layout.dart';
 import 'package:lichess_mobile/src/view/analysis/analysis_screen.dart';
-import 'package:lichess_mobile/src/view/engine/engine_button.dart';
 import 'package:lichess_mobile/src/view/engine/engine_gauge.dart';
 import 'package:lichess_mobile/src/view/engine/engine_lines.dart';
 import 'package:lichess_mobile/src/view/more/more_tab_screen.dart';
@@ -167,6 +169,30 @@ void main() {
 
         expect(tester.widget<BottomBarButton>(toggleButton).highlighted, isFalse);
       });
+
+      testWidgets('is on when a board opens, with the board setting on', (tester) async {
+        final app = await makeTestProviderScopeApp(
+          tester,
+          defaultPreferences: {
+            PrefCategory.board.storageKey: jsonEncode(
+              BoardPrefs.defaults.copyWith(bestMoveArrowByDefault: true).toJson(),
+            ),
+          },
+          home: AnalysisScreen(
+            options: AnalysisOptions.pgn(
+              id: const StringId('standalone'),
+              orientation: Side.white,
+              pgn: sanMoves,
+              isComputerAnalysisAllowed: true,
+              variant: Variant.standard,
+            ),
+          ),
+        );
+        await tester.pumpWidget(app);
+        await tester.pump();
+
+        expect(tester.widget<BottomBarButton>(toggleButton).highlighted, isTrue);
+      });
     });
 
     group('review lock', () {
@@ -189,7 +215,10 @@ void main() {
         }
       }
 
-      Future<void> openMyGame(WidgetTester tester) async {
+      Future<void> openMyGame(
+        WidgetTester tester, {
+        Map<String, Object>? defaultPreferences,
+      }) async {
         // The screen's wake lock answers (the test runs in real time, where it's called).
         tester.binding.defaultBinaryMessenger.setMockMessageHandler(
           'dev.flutter.pigeon.wakelock_plus_platform_interface.WakelockPlusApi.toggle',
@@ -198,6 +227,7 @@ void main() {
         final app = await makeTestProviderScopeApp(
           tester,
           authUser: fakeAuthUser,
+          defaultPreferences: defaultPreferences,
           home: const AnalysisScreen(
             options: AnalysisOptions.archivedGame(orientation: Side.black, gameId: gameId),
           ),
@@ -216,6 +246,22 @@ void main() {
         await tester.pumpWidget(app);
         await settleWithDatabase(tester);
       }
+
+      testWidgets('with the lock off in the board settings, your own game has the arrow at once', (
+        tester,
+      ) async {
+        await openMyGame(
+          tester,
+          defaultPreferences: {
+            PrefCategory.board.storageKey: jsonEncode(
+              BoardPrefs.defaults.copyWith(lockBestMoveArrowUntilReviewed: false).toJson(),
+            ),
+          },
+        );
+
+        expect(lockedButton, findsNothing);
+        expect(toggleButton, findsOne);
+      });
 
       testWidgets('locks the best move arrow of your own game until its last move', (tester) async {
         await openMyGame(tester);
@@ -271,6 +317,81 @@ void main() {
         expect(find.byType(EngineGauge), findsOne);
       });
 
+      testWidgets("the bar has Auto-tag in the engine's place; the engine is in the menu", (
+        tester,
+      ) async {
+        await openMyGame(tester);
+        expect(find.byKey(const ValueKey('auto-tag-bar')), findsOne);
+        expect(find.byKey(const ValueKey('tag-move')), findsOne);
+
+        await tester.tap(find.byIcon(Icons.menu));
+        await tester.pumpAndSettle();
+        expect(find.text('Engine: on'), findsOne);
+        await tester.tap(find.text('Engine: on'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byIcon(Icons.menu));
+        await tester.pumpAndSettle();
+        expect(find.text('Engine: off'), findsOne);
+      });
+
+      testWidgets('no Auto-tag when Knightly tags the games: the analysis tags them', (
+        tester,
+      ) async {
+        await openMyGame(
+          tester,
+          defaultPreferences: {
+            kAutoTagSettingsKey: jsonEncode({'mode': 'automatically'}),
+          },
+        );
+        expect(find.byKey(const ValueKey('tag-move')), findsOne);
+        expect(find.byKey(const ValueKey('auto-tag-bar')), findsNothing);
+      });
+
+      testWidgets('a tagged move shows its tags in the moves; Auto-tag is off once tagged', (
+        tester,
+      ) async {
+        await openMyGame(tester);
+        expect(find.byKey(const ValueKey('move-tag-note')), findsNothing);
+        expect(
+          tester.widget<BottomBarButton>(find.byKey(const ValueKey('auto-tag-bar'))).onTap,
+          isNotNull,
+        );
+
+        final container = ProviderScope.containerOf(
+          tester.element(find.byKey(const ValueKey('auto-tag-bar'))),
+        );
+        await tester.runAsync(() async {
+          final db = await container.read(knightlyDatabaseProvider.future);
+          await db.insert('move_tag', {
+            'gameId': gameId.value,
+            'userId': fakeAuthUser.user.id.value,
+            'ply': 4,
+            'san': 'Nf6',
+            'tag': 'missed_tactic',
+            'createdAt': 0,
+            'auto': 1,
+            'theme': 'fork',
+            'reason': 'The knight on e5 was left undefended',
+          });
+          await db.insert('auto_tag_scan', {
+            'gameId': gameId.value,
+            'userId': fakeAuthUser.user.id.value,
+            'taggedAt': 0,
+            'found': 1,
+          });
+        });
+        container.invalidate(gameReviewProvider(gameId));
+        container.invalidate(isGameAutoTaggedProvider(gameId));
+        await settleWithDatabase(tester);
+
+        expect(find.byKey(const ValueKey('move-tag-note')), findsOne);
+        expect(find.textContaining('Missed tactic · fork', findRichText: true), findsWidgets);
+        final button = tester.widget<BottomBarButton>(find.byKey(const ValueKey('auto-tag-bar')));
+        expect(button.label, 'Tagged');
+        expect(button.onTap, isNull);
+      });
+
       testWidgets(
         'at the end of the game, Tag opens the Game tab; a game tag shows on the button',
         (tester) async {
@@ -282,6 +403,12 @@ void main() {
           await tester.tap(tagButton);
           await tester.pumpAndSettle();
           expect(find.byType(ReviewGamePanel), findsOne);
+          // Knightly can tag the game too, adding to the user's tags.
+          expect(find.byKey(const ValueKey('auto-tag-game')), findsOne);
+          expect(
+            find.text('Knightly tags the mistakes the analysis finds. Your own tags stay.'),
+            findsOne,
+          );
 
           await tester.tap(find.byKey(const ValueKey('verdict-good_fight')));
           await settleWithDatabase(tester);
@@ -1341,9 +1468,6 @@ void main() {
 
         expect(stockfish.requestedPositions.length, 1);
 
-        // should see depth 6
-        expect(find.widgetWithText(EngineButton, '6'), findsOne);
-
         // e4 should show +0.2 (ply 1 -> cp 20)
         expect(find.widgetWithText(InlineMove, '+0.2'), findsOne);
 
@@ -1356,8 +1480,6 @@ void main() {
 
         stockfish.emitDepthRange(toDepth: 10);
         await tester.pump(kEngineEvalEmissionThrottleDelay);
-
-        expect(find.widgetWithText(EngineButton, '10'), findsOne);
 
         // After e5, position has ply=2, so cp=30 which displays as +0.3
         expect(find.widgetWithText(InlineMove, '+0.2'), findsOne);
@@ -1408,8 +1530,7 @@ void main() {
         stockfish.emitNextDepth();
         await tester.pump();
 
-        // Eval should be displayed (depth 6) with arrow
-        expect(find.widgetWithText(EngineButton, '$kMinEngineDepth'), findsOne);
+        // Eval should be displayed, with the arrow
         expect(find.widgetWithText(InlineMove, '+0.2'), findsOne);
         expect(find.byType(BoardShapeWidget), findsOne);
       });

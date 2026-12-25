@@ -51,6 +51,10 @@ Future<void> loadScreenshotFonts() async {
     ],
     'LichessIcons': [rootBundle.load('assets/fonts/LichessIcons.ttf')],
     'ChessFont': [rootBundle.load('assets/fonts/ChessSansPiratf.ttf')],
+    // The board's Previous and Next.
+    'packages/cupertino_icons/CupertinoIcons': [
+      rootBundle.load('packages/cupertino_icons/assets/CupertinoIcons.ttf'),
+    ],
   };
   for (final MapEntry(key: family, value: data) in fonts.entries) {
     final loader = FontLoader(family);
@@ -85,6 +89,9 @@ ThemeData _withSystemFont(ThemeData theme) {
       leadingAndTrailingTextStyle: named(theme.listTileTheme.leadingAndTrailingTextStyle),
     ),
     chipTheme: theme.chipTheme.copyWith(labelStyle: named(theme.chipTheme.labelStyle)),
+    snackBarTheme: theme.snackBarTheme.copyWith(
+      contentTextStyle: named(theme.snackBarTheme.contentTextStyle),
+    ),
     segmentedButtonTheme: SegmentedButtonThemeData(style: roboto(theme.segmentedButtonTheme.style)),
     textButtonTheme: TextButtonThemeData(style: roboto(theme.textButtonTheme.style)),
     filledButtonTheme: FilledButtonThemeData(style: roboto(theme.filledButtonTheme.style)),

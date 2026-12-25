@@ -1,0 +1,673 @@
+{
+ "_help": "Groups of app screens compared with the design prototype, for scripts/compare_screens.py. status: building (being built), review (built, waiting for the user's OK), confirmed (OK'd: no images, one line in the hub). pairs: [app shot in build/screenshots, prototype section, prototype screen], or [shot, null, null] for a shot with no prototype screen. notes: per app shot, the differences found and what was done about each, each starting with Open: (still to fix, red), Fixed: (green) or Differs: (on purpose, with why; grey). steps: the build steps in order, shown at the top of the hub. status: planned, building, review, done. A step's screens go in a group with the same id.",
+ "groups": [
+  {
+   "id": "puzzles",
+   "title": "Your puzzles, the Train tab, the puzzle review",
+   "status": "confirmed",
+   "pairs": [
+    [
+     "20-train-tab",
+     "puzzles-proto",
+     "p0"
+    ],
+    [
+     "21-your-puzzles",
+     "puzzles-proto",
+     "p1"
+    ],
+    [
+     "22-start-sheet",
+     "puzzles-proto",
+     "p1s"
+    ],
+    [
+     "23-from-your-games",
+     "puzzles-proto",
+     "p2"
+    ],
+    [
+     "24-imported",
+     "puzzles-proto",
+     "p8"
+    ],
+    [
+     "24-imported",
+     "puzzles-proto",
+     "c13"
+    ],
+    [
+     "01-review-mistake",
+     "puzzles-proto",
+     "p9"
+    ],
+    [
+     "05-ct-setting-up",
+     "puzzles-proto",
+     "t3"
+    ],
+    [
+     "06-ct-to-play",
+     "puzzles-proto",
+     "c10"
+    ],
+    [
+     "02-wrong",
+     "puzzles-proto",
+     "c11"
+    ],
+    [
+     "08-ct-solved",
+     "puzzles-proto",
+     "c12"
+    ],
+    [
+     "11-end-sheet",
+     "puzzles-proto",
+     "p9e"
+    ],
+    [
+     "12-ended-early",
+     "puzzles-proto",
+     "p10e"
+    ],
+    [
+     "13-done-for-today",
+     "puzzles-proto",
+     "p10"
+    ]
+   ],
+   "notes": {}
+  },
+  {
+   "id": "weekly",
+   "title": "Weekly review: the plan and the end",
+   "status": "review",
+   "pairs": [
+    [
+     "30-weekly-plan",
+     "weekly-proto",
+     "s6c"
+    ],
+    [
+     "30b-weekly-saving",
+     "weekly-proto",
+     "s6c"
+    ],
+    [
+     "31-weekly-done",
+     "weekly-proto",
+     "done"
+    ]
+   ],
+   "notes": {}
+  },
+  {
+   "id": "books",
+   "title": "Books: diagrams in a PDF",
+   "status": "confirmed",
+   "pairs": [
+    [
+     "32-pdf-diagram-marked",
+     "books-proto",
+     "r5"
+    ],
+    [
+     "33-all-diagrams-marked",
+     "books-proto",
+     "r8"
+    ]
+   ],
+   "notes": {}
+  },
+  {
+   "id": "premoves",
+   "title": "Correspondence premoves (no prototype screen)",
+   "status": "review",
+   "pairs": [
+    [
+     "34-corres-premove-queued",
+     null,
+     null
+    ],
+    [
+     "35-corres-premove-played",
+     null,
+     null
+    ]
+   ],
+   "notes": {}
+  },
+  {
+   "id": "step1",
+   "title": "Step 1 · The analysis bar, the menu, the pattern numbers",
+   "status": "review",
+   "about": "Auto-tag takes the engine switch's place; the engine is switched from the menu; a pattern says how its games ended.",
+   "pairs": [
+    [
+     "40-analysis-own-game",
+     "tags-round",
+     "tv0"
+    ],
+    [
+     "41-analysis-menu",
+     null,
+     null
+    ],
+    [
+     "42-pattern",
+     "tags-round",
+     "tm2"
+    ]
+   ],
+   "notes": {
+    "40-analysis-own-game": [
+     "Fixed: the bar is Menu · Best move arrow · Tag · Auto-tag; the engine switch is gone from it.",
+     "Differs: no number on Auto-tag here: the test game has no flagged moves waiting. On a game with some, the badge shows how many.",
+     "Differs: the rest of the screen is today's analysis screen (the game header, player bars, icon tabs), not this design's title and text tabs. Not part of this step.",
+     "Differs: tapping Auto-tag says what it did in a message (\"3 moves tagged by Knightly · your 2 kept\"), without Undo yet.",
+     "Differs: the ← → buttons show as squares here only: the screenshot test lacks their icon font."
+    ],
+    "41-analysis-menu": [
+     "Fixed: Engine is the first row, with its switch (\"Engine: on\" / \"Engine: off\").",
+     "Differs: a second row, \"Engine: go deeper\", replaces the long press on the old engine button. The design has the engine row only.",
+     "Differs: no \"Stockfish 17 · on the phone\" line under Engine: the menu rows take one line."
+    ],
+    "42-pattern": [
+     "Fixed: three numbers: cases (with ▲/▼ against the period before), games of all played, games lost with \"won · drawn\" under it.",
+     "Differs: \"Describe it in your words\" shows above the numbers until you've described the pattern, as today.",
+     "Differs: the case boards are empty here only: the test has no games to draw. Case lines say the phase, not the time control.",
+     "Differs: the design's \"Redo them as puzzles\" comes with step 2."
+    ]
+   }
+  },
+  {
+   "id": "step2",
+   "title": "Step 2 · Moves to tag and a pattern's cases on the analysis board",
+   "status": "review",
+   "about": "The moves to tag (Insights, a game's row, the Progress card, the weekly review's step 3) and Go through the cases open the analysis board of the game at the move, with a strip on top. The old To tag screen is gone.",
+   "pairs": [
+    [
+     "43-to-tag-at-move",
+     "tag-on-board",
+     "tb1"
+    ],
+    [
+     "44-to-tag-look-around",
+     "tag-on-board",
+     "tb2"
+    ],
+    [
+     "45-to-tag-sheet",
+     "tag-on-board",
+     "tb3"
+    ],
+    [
+     "46-to-tag-next-move",
+     "tag-on-board",
+     "tb4"
+    ],
+    [
+     "47-to-tag-next-game",
+     "tag-on-board",
+     "tb5"
+    ],
+    [
+     "42-pattern",
+     "tag-on-board",
+     "tc1"
+    ],
+    [
+     "48-case-on-board",
+     "tag-on-board",
+     "tc2"
+    ],
+    [
+     "49-last-case",
+     "tag-on-board",
+     "tc3"
+    ]
+   ],
+   "notes": {
+    "43-to-tag-at-move": [
+     "Fixed: the moves to tag open on the game's board at the move, with the strip (To tag · n of N · vs X · move) and Skip.",
+     "Differs: the moves are ordered game by game, in the order of each game, so Skip and Save · next stay in one game before the next.",
+     "Open: the best move arrow isn't switched off for the queue (your own unreviewed games keep it locked anyway), and Tag isn't ringed."
+    ],
+    "44-to-tag-look-around": [
+     "Fixed: away from the move, the strip says where you are and offers Back to the move; Tag still tags the queue's move."
+    ],
+    "45-to-tag-sheet": [
+     "Fixed: the usual Tag sheet, with Save · next and Not a mistake (takes the move off the list)."
+    ],
+    "46-to-tag-next-move": [
+     "Fixed: saving jumps to the next move of the same game, no reload; the usual 'Tagged …' snackbar.",
+     "Differs: no Undo on the snackbar (the tag can be removed in the sheet)."
+    ],
+    "47-to-tag-next-game": [
+     "Fixed: after a game's last move, the panel: done · n tagged, left in N games, Next game · vs X, k to tag, Stay on this game (the strip then shows Next game ›).",
+     "Fixed: the panel floats over the moves, just above the bottom bar, as in the design; no strip at the top while it shows."
+    ],
+    "42-pattern": [
+     "Fixed: Go through the cases opens the first case on its board at once: no 'Getting the positions ready' dialog.",
+     "Fixed: a Redo them as puzzles row under Practise it. Puzzles the analysis already made are ready; the others are made on the row (a small spinner), not behind a dialog.",
+     "Open: making a puzzle in the background as soon as a move is tagged, and starting the redo with the first ready one, come with step 4's review flow (the background engine can't run while the board's engine is on)."
+    ],
+    "48-case-on-board": [
+     "Fixed: the same strip for a pattern: Hanging piece · n of N · vs X · move, with Next (same game, else the next game's board).",
+     "Differs: your note shows in the moves list, where notes always are, not as a separate box."
+    ],
+    "49-last-case": [
+     "Fixed: after the last case: n cases in N games · seen, Redo them as puzzles, Back to the pattern."
+    ]
+   }
+  },
+  {
+   "id": "step3",
+   "title": "Step 3 · Auto-tag games: the range, one game at a time, the floating bar",
+   "status": "review",
+   "about": "One way to tag many games: Insights' card, Tagging and insights › Auto-tag games, and switching Tag my new games to Automatically all open the same range sheet and the same run. The run belongs to the app: leaving the screen lets it go on, the floating bar shows it on every tab. The old 'Tagging your games 12 of 38' screen is gone, and with it the false 'Done.'",
+   "pairs": [
+    [
+     "50-insights-untagged",
+     "autotag-run",
+     "ag0"
+    ],
+    [
+     "51-auto-tag-range",
+     "autotag-run",
+     "ag1"
+    ],
+    [
+     "52-auto-tag-dates",
+     "autotag-run",
+     "ag1d"
+    ],
+    [
+     "53-auto-tag-run",
+     "autotag-run",
+     "ag2"
+    ],
+    [
+     "54-floating-bar",
+     "autotag-run",
+     "agf2"
+    ],
+    [
+     "56-floating-bar-done",
+     "autotag-run",
+     "agf3"
+    ],
+    [
+     "55-auto-tag-done",
+     "autotag-run",
+     "ag4"
+    ],
+    [
+     "57-tagging-settings",
+     "autotag-run",
+     "at0"
+    ]
+   ],
+   "notes": {
+    "50-insights-untagged": [
+     "Fixed: the card with the games not tagged in the last 30 days, and Auto-tag. It goes while a run is going on.",
+     "Differs: the card sits under the tabs, above the period chips, not above the tabs.",
+     "Open: the Overview's numbers (38 games · 24 tagged · 14 not yet) and the ⋯ menu's Auto-tag games when everything is tagged (Tagging and insights has the row)."
+    ],
+    "51-auto-tag-range": [
+     "Fixed: 7 days, 30 days, 3 months, Pick dates; Not tagged yet or All; games, to analyse, about how long. The count comes from your lichess games, so it needs the network.",
+     "Differs: the time is a rough guess: about 25 s for a game still to analyse, 3 s for one analysed."
+    ],
+    "52-auto-tag-dates": [
+     "Fixed: From and To, each a date picker; the time controls, all on at first (Bullet never)."
+    ],
+    "53-auto-tag-run": [
+     "Fixed: Now (with the analysis, move by move), Tagged (Knightly's tags grey, yours blue with 'yours'; a game opens at its first tag), Up next (analysed or to analyse); Stop and Keep going in the background.",
+     "Fixed: the little board of the game being tagged (its last position).",
+     "Differs: Stop stops after the game being tagged, not in the middle of it."
+    ],
+    "54-floating-bar": [
+     "Fixed: the bar above the tab bar on every tab, hidden with it on board screens; the game being analysed and how far; a thin progress line; tap opens the run. (Shown here on its own.)",
+     "Open: swipe down to tuck it away. On iOS the bar's height above the glass tab bar isn't checked."
+    ],
+    "56-floating-bar-done": [
+     "Fixed: done, with what was added and See; it goes after 8 seconds. Stopped: 'Tagging stopped · 9 of 14 done', with Resume."
+    ],
+    "55-auto-tag-done": [
+     "Fixed: games, tags added, yours kept; Found by tag; and N more · N games had nothing flagged; See your insights, Look at the games (the list, under the summary).",
+     "Fixed: Found splits a tag by tactic (forks 4, pins 3), and the Tagged pills name it (Missed tactic · fork), when Name the tactic is on."
+    ],
+    "57-tagging-settings": [
+     "Fixed: Tag my new games (renamed) and Auto-tag games (N not tagged · pick a range). Switching to Automatically asks 'Tag your games so far?', and Tag them too opens the same range sheet.",
+     "Differs: Analyse new games and Monthly report aren't part of this step."
+    ]
+   }
+  },
+  {
+   "id": "step4",
+   "title": "Step 4 · One review flow, with missed puzzles back in yellow",
+   "status": "review",
+   "about": "Your puzzles, Due today, a pattern's Go through the cases and the weekly review's step 4 all open the same screen (the old weekly Redo screen is gone). A wrong move is played on the board with the opponent's answer; a miss comes back once at the end of the review, in dark yellow.",
+   "pairs": [
+    [
+     "60-review-find",
+     "review-flow",
+     "rv1"
+    ],
+    [
+     "61-review-wrong",
+     "review-flow",
+     "rv2"
+    ],
+    [
+     "62-review-after-miss",
+     "review-flow",
+     "rv3s"
+    ],
+    [
+     "63-review-solved",
+     "review-flow",
+     "rv3"
+    ],
+    [
+     "64-review-retry",
+     "review-flow",
+     "rv4"
+    ],
+    [
+     "65-review-solved-retry",
+     "review-flow",
+     "rv5"
+    ],
+    [
+     "66-analysis-from-retry",
+     "review-flow",
+     "rv6"
+    ],
+    [
+     "67-review-done",
+     "review-flow",
+     "rv7"
+    ],
+    [
+     "68-review-cases-preparing",
+     "review-flow",
+     "rv10"
+    ],
+    [
+     "69-review-weekly",
+     "review-flow",
+     "rv11"
+    ]
+   ],
+   "notes": {
+    "60-review-find": [
+     "Fixed: one header (label · n of N, End), the progress bar, the thinking clock; no tab bar on any entry."
+    ],
+    "61-review-wrong": [
+     "Fixed: the wrong move stays on the board and the opponent answers it ('They answer Qxf7# · you had -0.3, now #-1'); Show solution and Try again.",
+     "Differs: while the engine looks, the line says 'Checking…'. Without an engine answer it says 'Try another move.'"
+    ],
+    "62-review-after-miss": [
+     "Differs: after Show solution you still play the move, then see 'Right, after a miss · Comes back at the end of this review', not a red 'Missed'."
+    ],
+    "64-review-retry": [
+     "Fixed: a miss comes back once at the end: RETRY pill, 'Retry i of n' in the header, the yellow segment, 'Missed just now / N minutes ago'."
+    ],
+    "65-review-solved-retry": [
+     "Fixed: 'Solved on the retry · Comes back tomorrow, to make sure' in yellow; a miss again reads 'Missed again · Comes back tomorrow'."
+    ],
+    "66-analysis-from-retry": [
+     "Fixed: the analysis board opened from a review has the strip 'Retry 1 of 1 · from your review' (yellow on a retry, blue otherwise) and Back to review."
+    ],
+    "67-review-done": [
+     "Fixed: the retries stat and a RETRIED section (solved on the retry / missed again).",
+     "Differs: the title stays 'Done for today.'"
+    ],
+    "68-review-cases-preparing": [
+     "Fixed: Go through the cases / Redo them as puzzles opens at once; the puzzles are made in the background and join the queue as they're ready, 'Checking the best move…' only while none is.",
+     "Open: making the puzzles in the background as soon as you tag (dropped: it fights the open board's engine)."
+    ],
+    "69-review-weekly": [
+     "Fixed: the weekly redo is this screen.",
+     "Differs: the header reads 'Weekly review · 4 of 6 · n of N'."
+    ]
+   }
+  },
+  {
+   "id": "step5",
+   "title": "Step 5 · A shared puzzle: analyse, then save",
+   "status": "review",
+   "about": "Make it a puzzle and Analyse no longer exclude each other. New puzzle has Analyse; the analysis board opens with the solution hidden in the moves and a strip to save the puzzle; Analyse from the sheet keeps the solution too and offers Make it a puzzle.",
+   "pairs": [
+    [
+     "70-position-sheet",
+     "share-analyse",
+     "sa0"
+    ],
+    [
+     "71-new-puzzle-analyse",
+     "share-analyse",
+     "sa1"
+    ],
+    [
+     "72-analysis-solution-hidden",
+     "share-analyse",
+     "sa2"
+    ],
+    [
+     "73-analysis-solution-shown",
+     "share-analyse",
+     "sa3"
+    ],
+    [
+     "74-save-from-board",
+     "share-analyse",
+     "sa4"
+    ],
+    [
+     "75-puzzle-saved",
+     "share-analyse",
+     "sa5"
+    ],
+    [
+     "76-analysis-from-sheet",
+     "share-analyse",
+     "sa2b"
+    ]
+   ],
+   "notes": {
+    "70-position-sheet": [
+     "Fixed: Analyse's line says 'the solution comes too' when there is one."
+    ],
+    "71-new-puzzle-analyse": [
+     "Fixed: Analyse next to Save puzzle. It uses the From chosen here; the solution chosen (Mine, Engine's) is asked again on the board."
+    ],
+    "72-analysis-solution-hidden": [
+     "Fixed: the board starts before the opponent's move (…Rd2), as Chess Tempo shows it, on the puzzle's position. The strip: New puzzle · Chess Tempo, Save puzzle; under it the hidden solution and Show.",
+     "Differs: no problem number (#148 302): the shared PGN doesn't give one to the app.",
+     "Differs: the hint is its own line in the strip, not in the moves list."
+    ],
+    "73-analysis-solution-shown": [
+     "Fixed: Show plays the solution in as the main line; your moves stay variations (here 2. Qxd2) and the board stays where you were.",
+     "Differs: the move numbers follow Chess Tempo's FEN, which starts at move 0."
+    ],
+    "74-save-from-board": [
+     "Fixed: the solution: Chess Tempo's, the line you're on (when it differs), or the engine's (worked out when you save). From stays Chess Tempo.",
+     "Open: Keep my lines as notes: a puzzle has nowhere to keep them yet (needs a database change)."
+    ],
+    "75-puzzle-saved": [
+     "Fixed: Done goes back to before the New puzzle screen (it closes with the save)."
+    ],
+    "76-analysis-from-sheet": [
+     "Fixed: Analyse from the sheet keeps Chess Tempo's solution (it used to be lost), and the strip offers Make it a puzzle, which opens the same save sheet."
+    ]
+   }
+  },
+  {
+   "id": "step6",
+   "title": "Step 6 · Tags as notes in the moves; Auto-tag after the computer analysis",
+   "status": "review",
+   "about": "With auto-tag on, requesting a computer analysis tags the game once the analysis is saved. A tagged move's tags show after it in the moves, as a note in the accent colour (Knightly's reasons once the engine shows). Auto-tag says 'Tagging the game…' when tapped, turns while tagging, and is off once the game is tagged. No prototype screen: new, from your request.",
+   "pairs": [
+    [
+     "80-tag-notes-unreviewed",
+     null,
+     null
+    ],
+    [
+     "81-tag-notes-reasons",
+     null,
+     null
+    ],
+    [
+     "82-tag-notes-inline",
+     null,
+     null
+    ],
+    [
+     "83-auto-tag-before",
+     null,
+     null
+    ],
+    [
+     "84-auto-tag-tagging",
+     null,
+     null
+    ]
+   ],
+   "notes": {
+    "80-tag-notes-unreviewed": [
+     "Fixed: the tags are a note under the tagged move (was a small blue tag icon). Two tags on one move: joined with ·.",
+     "Differs: the game isn't reviewed yet, so Knightly's reasons are left out: one can name the refutation ('Nc6 fails to Qxc6').",
+     "Fixed: Auto-tag (the chip icon, 4th) is greyed: the game is tagged. It's only on the bar when you tag your games yourself (Tagging: Myself)."
+    ],
+    "81-tag-notes-reasons": [
+     "Fixed: once the engine shows, Knightly's reasons come after each tag. The user's own tags (Hanging piece) have no reason."
+    ],
+    "82-tag-notes-inline": [
+     "Fixed: in inline notation the note sits right after the move, like a comment."
+    ],
+    "83-auto-tag-before": [
+     "Fixed: not tagged yet: Auto-tag is on."
+    ],
+    "84-auto-tag-tagging": [
+     "Fixed: tapping Auto-tag shows 'Tagging the game…' at once, then how many moves were tagged.",
+     "Differs: the toast covers the bottom bar, so the spinner on Auto-tag is under it while it shows."
+    ]
+   }
+  },
+  {
+   "id": "step7",
+   "title": "Step 7 · The end of a game: one Analyse, which analyses and tags",
+   "status": "review",
+   "about": "The result sheet's cobalt Analyse (in the accuracy slot) is gone: the white Analyse is the one. With auto-tag on, it opens the board and starts the computer analysis; the game is tagged when it's made, and the tags show as notes in the moves.",
+   "pairs": [
+    [
+     "85-game-end-sheet",
+     null,
+     null
+    ],
+    [
+     "88-game-end-sheet-no-ratings",
+     null,
+     null
+    ],
+    [
+     "86-game-end-board-analysing",
+     null,
+     null
+    ],
+    [
+     "87-game-end-board-tagged",
+     null,
+     null
+    ]
+   ],
+   "notes": {
+    "85-game-end-sheet": [
+     "Fixed: one Analyse (the white one, bottom left). The accuracy slot shows – until the game is analysed, no link.",
+     "Differs from the design (#gameover): it had the cobalt Analyse in the accuracy slot; the doc's As built note says so."
+    ],
+    "86-game-end-board-analysing": [
+     "Fixed: Analyse opened the board and started the computer analysis (auto-tag on). No Auto-tag icon on the bar when Knightly tags your games: the analysis tags the game.",
+     "Differs: nothing on the board says the analysis is running: the evaluations stay hidden until you've reviewed the game; the mistake glyphs show as they come. The analysis tab (chart) shows its progress.",
+     "Differs: the board opens on the first move, as before."
+    ],
+    "87-game-end-board-tagged": [
+     "Fixed: the game tagged once analysed: the tags as notes in the moves (6. Bb5+ Opening mistake here; 14. O-O further down).",
+     "Differs: in the screenshot the tags are put directly (no engine in tests); in the app they come from the analysis."
+    ],
+    "88-game-end-sheet-no-ratings": [
+     "Fixed: ratings hidden: the strip is accuracy (– until analysed), moves, time used, XP; no rating anywhere.",
+     "Open: 'time used of 10:00' is cut to 'time used of…' in its quarter of the strip (it was before this change too)."
+    ]
+   }
+  }
+ ],
+ "confirmed": [
+  {
+   "title": "Your puzzles, the Train tab, the puzzle review",
+   "date": "25 Dec 2026"
+  },
+  {
+   "title": "Books: diagrams in a PDF",
+   "date": "25 Dec 2026"
+  }
+ ],
+ "links": [
+  [
+   "The design prototype",
+   "../../../design/knightly-minimal-mono.html"
+  ],
+  [
+   "Puzzle screens audit (every find-the-move screen)",
+   "../../puzzle_audit/index.html"
+  ]
+ ],
+ "steps": [
+  {
+   "id": "step1",
+   "title": "Analysis bar: Tag and Auto-tag, the engine in the menu; the pattern screen numbers",
+   "design": "../../../design/knightly-minimal-mono.html#tags-round",
+   "status": "review"
+  },
+  {
+   "id": "step2",
+   "title": "Moves to tag and a pattern's cases on the analysis board; puzzle redo without waiting",
+   "design": "../../../design/knightly-minimal-mono.html#tag-on-board",
+   "status": "review"
+  },
+  {
+   "id": "step3",
+   "title": "Auto-tag games: the range, one game at a time, the floating bar",
+   "design": "../../../design/knightly-minimal-mono.html#autotag-run",
+   "status": "review"
+  },
+  {
+   "id": "step4",
+   "title": "One review flow, with missed puzzles back in yellow",
+   "design": "../../../design/knightly-minimal-mono.html#review-flow",
+   "status": "review"
+  },
+  {
+   "id": "step5",
+   "title": "A shared puzzle: analyse, then save",
+   "design": "../../../design/knightly-minimal-mono.html#share-analyse",
+   "status": "review"
+  },
+  {
+   "id": "step6",
+   "title": "Tags as notes in the moves; Auto-tag after the computer analysis",
+   "design": null,
+   "status": "review"
+  },
+  {
+   "id": "step7",
+   "title": "The end of a game: one Analyse, which analyses and tags",
+   "design": "../../../design/knightly-minimal-mono.html#gameover",
+   "status": "review"
+  }
+ ]
+}

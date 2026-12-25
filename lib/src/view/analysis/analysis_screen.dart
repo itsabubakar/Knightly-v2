@@ -15,9 +15,11 @@ import 'package:lichess_mobile/src/model/engine/evaluation_preferences.dart';
 import 'package:lichess_mobile/src/model/game/exported_game.dart';
 import 'package:lichess_mobile/src/model/game/player.dart';
 import 'package:lichess_mobile/src/model/progression/xp_rules.dart';
+import 'package:lichess_mobile/src/model/review/auto_tagging.dart';
 import 'package:lichess_mobile/src/model/review/game_review.dart';
 import 'package:lichess_mobile/src/model/review/review_progress.dart';
 import 'package:lichess_mobile/src/service/server_analysis_service.dart';
+import 'package:lichess_mobile/src/styles/knightly_theme.dart';
 import 'package:lichess_mobile/src/tab_navigation.dart';
 import 'package:lichess_mobile/src/utils/focus_detector.dart';
 import 'package:lichess_mobile/src/utils/immersive_mode.dart';
@@ -36,16 +38,17 @@ import 'package:lichess_mobile/src/view/analysis/retro_screen.dart';
 import 'package:lichess_mobile/src/view/analysis/review_lock.dart';
 import 'package:lichess_mobile/src/view/analysis/server_analysis.dart';
 import 'package:lichess_mobile/src/view/analysis/tree_view.dart';
-import 'package:lichess_mobile/src/view/engine/engine_button.dart';
 import 'package:lichess_mobile/src/view/engine/engine_gauge.dart';
 import 'package:lichess_mobile/src/view/engine/engine_lines.dart';
 import 'package:lichess_mobile/src/view/explorer/explorer_view.dart';
 import 'package:lichess_mobile/src/view/game/exported_game_title.dart';
 import 'package:lichess_mobile/src/view/game/game_common_widgets.dart';
 import 'package:lichess_mobile/src/view/review/tag_move_sheet.dart';
+import 'package:lichess_mobile/src/view/review/tag_queue.dart';
 import 'package:lichess_mobile/src/view/study/add_pgn_to_study_screen.dart';
 import 'package:lichess_mobile/src/view/study_tracker/session_clock.dart';
 import 'package:lichess_mobile/src/view/training/new_puzzle_screen.dart';
+import 'package:lichess_mobile/src/view/training/puzzle_analysis.dart';
 import 'package:lichess_mobile/src/view/user/user_or_profile_screen.dart';
 import 'package:lichess_mobile/src/widgets/adaptive_action_sheet.dart';
 import 'package:lichess_mobile/src/widgets/adaptive_choice_picker.dart';
@@ -73,20 +76,49 @@ typedef _AnalysisScreenData = ({
   bool hasChartClocks,
 });
 
-class const AnalysisScreen({required final AnalysisOptions options, super.key})
-    extends StatelessWidget {
-  static Route<dynamic> buildRoute(AnalysisOptions options) {
-    return buildScreenRoute(screen: AnalysisScreen(options: options));
+class const AnalysisScreen({
+  required final AnalysisOptions options,
+
+  /// Knightly: the moves to tag or a pattern's cases, gone through on the board.
+  final TagQueue? queue,
+
+  /// Knightly: opened from a puzzle of a review: a strip says which ("Puzzle 3 of 12"), yellow for
+  /// a retry, with Back to review.
+  final ({String label, bool retry})? fromReview,
+
+  /// Knightly: a position to make a puzzle of (a shared problem): its solution hidden in the
+  /// moves, and a strip to save it.
+  final PuzzleToAnalyse? puzzle,
+  super.key,
+}) extends StatelessWidget {
+  static Route<dynamic> buildRoute(
+    AnalysisOptions options, {
+    TagQueue? queue,
+    ({String label, bool retry})? fromReview,
+    PuzzleToAnalyse? puzzle,
+  }) {
+    return buildScreenRoute(
+      screen: AnalysisScreen(
+        options: options,
+        queue: queue,
+        fromReview: fromReview,
+        puzzle: puzzle,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return _AnalysisScreen(options: options);
+    return _AnalysisScreen(options: options, queue: queue, fromReview: fromReview, puzzle: puzzle);
   }
 }
 
-class const _AnalysisScreen({required final AnalysisOptions options})
-    extends ConsumerStatefulWidget {
+class const _AnalysisScreen({
+  required final AnalysisOptions options,
+  final TagQueue? queue,
+  final ({String label, bool retry})? fromReview,
+  final PuzzleToAnalyse? puzzle,
+}) extends ConsumerStatefulWidget {
   @override
   ConsumerState<_AnalysisScreen> createState() => _AnalysisScreenState();
 }
@@ -208,11 +240,57 @@ class _AnalysisScreenState() extends ConsumerState<_AnalysisScreen> {
           ],
         ),
         body: switch (asyncState) {
-          AsyncData(:final value) => _TabbedBody(
-            options: widget.options,
+          AsyncData(:final value) => switch (widget.queue) {
+            final queue? => TagQueueHost(
+              queue: queue,
+              options: widget.options,
+              child: _TabbedBody(options: widget.options, showMoveTimes: value.hasChartClocks),
+            ),
+            null when widget.puzzle != null => PuzzleAnalysisHost(
+              puzzle: widget.puzzle!,
+              options: widget.options,
+              child: _TabbedBody(options: widget.options, showMoveTimes: value.hasChartClocks),
+            ),
+            null when widget.fromReview != null => Column(
+              children: [
+                Container(
+                  key: const ValueKey('analysis-from-review'),
+                  padding: const EdgeInsets.fromLTRB(16.0, 4.0, 4.0, 4.0),
+                  color:
+                      (widget.fromReview!.retry
+                              ? retryColor(context)
+                              : ColorScheme.of(context).primary)
+                          .withValues(alpha: 0.16),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${widget.fromReview!.label} · from your review',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 13.0, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      TextButton(
+                        key: const ValueKey('analysis-back-to-review'),
+                        onPressed: () => Navigator.of(context).pop(),
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: const Text('Back to review'),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: _TabbedBody(options: widget.options, showMoveTimes: value.hasChartClocks),
+                ),
+              ],
+            ),
             // Move times can only be shown for games played with a clock.
-            showMoveTimes: value.hasChartClocks,
-          ),
+            null => _TabbedBody(options: widget.options, showMoveTimes: value.hasChartClocks),
+          },
           AsyncError() => FullScreenRetryRequest(onRetry: () => ref.invalidate(ctrlProvider)),
           _ => const Center(child: CircularProgressIndicator.adaptive()),
         },
@@ -568,7 +646,13 @@ class const _BottomBar({
     final mySide = authUser != null ? archivedGame?.playerSideOf(authUser.user.id) : null;
     final san = analysisState.currentNode.sanMove?.san;
     final ply = analysisState.currentPosition.ply;
-    final canTag = archivedGame != null && mySide != null && analysisState.isOnMainline;
+    // Going through the moves to tag (or a pattern's cases): Tag tags the queue's move, wherever
+    // the board is.
+    final queueScope = TagQueueScope.maybeOf(context);
+    final canTag =
+        archivedGame != null &&
+        mySide != null &&
+        (queueScope != null || analysisState.isOnMainline);
     final review = canTag ? ref.watch(gameReviewProvider(archivedGame.id)).value : null;
     final isTagged = review?.tagsAt(ply).isNotEmpty ?? false;
     // A cobalt dot on the Tag button: the game has game tags.
@@ -580,8 +664,8 @@ class const _BottomBar({
         ? ref.watch(reviewProgressProvider(reviewGameId)).value
         : null;
     final lastPly = mainlineLastPly(analysisState);
-    // Locked while the progress is loading too.
-    final arrowLocked = reviewGameId != null && !(reviewProgress?.unlocked ?? false);
+    // Locked while the progress is loading too, unless the user keeps it unlocked.
+    final arrowLocked = reviewGameId != null && bestMoveArrowLockedForReview(ref, analysisState);
 
     return BottomBar(
       cupertinoGlass: true,
@@ -653,30 +737,31 @@ class const _BottomBar({
                     : null,
                 highlighted: isTagged,
                 // At the start or the end of the game, the sheet opens on the Game tab.
-                onTap: () => showReviewSheet(
-                  context,
-                  ref,
-                  info: reviewedGameInfo(context, archivedGame, mySide),
-                  ply: san != null ? ply : null,
-                  san: san,
-                  options: options,
-                  path: analysisState.currentPath,
-                  verdict: analysisVerdict(analysisState.currentNode.nags),
-                  initialTab: ply >= mainlineLastPly(analysisState)
-                      ? ReviewSheetTab.game
-                      : ReviewSheetTab.move,
-                ),
+                onTap: () => queueScope != null
+                    ? queueScope.onTag()
+                    : showReviewSheet(
+                        context,
+                        ref,
+                        info: reviewedGameInfo(context, archivedGame, mySide),
+                        ply: san != null ? ply : null,
+                        san: san,
+                        options: options,
+                        path: analysisState.currentPath,
+                        verdict: analysisVerdict(analysisState.currentNode.nags),
+                        initialTab: ply >= mainlineLastPly(analysisState)
+                            ? ReviewSheetTab.game
+                            : ReviewSheetTab.move,
+                      ),
               ),
+            // Knightly: Auto-tag in the engine switch's place (the engine is switched from the
+            // menu), on the user's own games, when they tag them themselves: when Knightly tags
+            // them, the computer analysis tags the game.
+            if (archivedGame != null &&
+                mySide != null &&
+                ref.watch(autoTagSettingsProvider.select((s) => s.mode)) != TagMode.automatically)
+              AutoTagBarButton(gameId: archivedGame.id),
           ],
         ),
-        if (analysisState.isComputerAnalysisAllowed)
-          EngineToggleButton(
-            filters: (context: analysisState.evaluationContext, path: analysisState.currentPath),
-            savedEval: analysisState.currentNode.eval,
-            isEnabled: analysisState.isEngineAllowed,
-            onToggle: () => ref.read(ctrlProvider.notifier).toggleEngine(),
-            onGoDeeper: () => ref.read(ctrlProvider.notifier).requestEval(goDeeper: true),
-          ),
         BottomBarGroup(
           children: [
             RepeatButton(
@@ -721,9 +806,30 @@ class const _BottomBar({
         ? analysisState.archivedGame?.playerSideOf(authUser.user.id)
         : null;
 
+    final engineOn = analysisState.isEngineAvailable(evalPrefs);
     return showAdaptiveActionSheet(
       context: context,
       actions: [
+        // Knightly: the engine is switched here, first: the bottom bar has Tag and Auto-tag in its
+        // place.
+        if (analysisState.isEngineAllowed) ...[
+          BottomSheetAction(
+            leading: const Icon(Icons.memory),
+            makeLabel: (context) => Text(engineOn ? 'Engine: on' : 'Engine: off'),
+            trailing: IgnorePointer(
+              child: Switch.adaptive(value: engineOn, onChanged: (_) {}),
+            ),
+            onPressed: () => ref.read(analysisControllerProvider(options).notifier).toggleEngine(),
+          ),
+          if (engineOn)
+            BottomSheetAction(
+              leading: const Icon(Icons.add),
+              makeLabel: (context) => const Text('Engine: go deeper'),
+              onPressed: () => ref
+                  .read(analysisControllerProvider(options).notifier)
+                  .requestEval(goDeeper: true),
+            ),
+        ],
         BottomSheetAction(
           leading: const Icon(Icons.settings_outlined),
           makeLabel: (context) => Text(context.l10n.settingsSettings),

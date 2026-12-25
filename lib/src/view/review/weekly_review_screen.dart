@@ -9,6 +9,7 @@ import 'package:lichess_mobile/src/model/progression/progression.dart';
 import 'package:lichess_mobile/src/model/review/auto_tagging.dart';
 import 'package:lichess_mobile/src/model/review/game_review.dart';
 import 'package:lichess_mobile/src/model/review/game_tags.dart';
+import 'package:lichess_mobile/src/model/review/insights.dart';
 import 'package:lichess_mobile/src/model/review/weekly_plan.dart';
 import 'package:lichess_mobile/src/model/review/weekly_review.dart';
 import 'package:lichess_mobile/src/styles/knightly_theme.dart';
@@ -19,9 +20,9 @@ import 'package:lichess_mobile/src/utils/navigation.dart';
 import 'package:lichess_mobile/src/view/analysis/analysis_screen.dart';
 import 'package:lichess_mobile/src/view/review/insights_screen.dart';
 import 'package:lichess_mobile/src/view/review/pattern_screen.dart';
-import 'package:lichess_mobile/src/view/review/redo_screen.dart';
 import 'package:lichess_mobile/src/view/review/review_widgets.dart';
-import 'package:lichess_mobile/src/view/review/to_tag_screen.dart';
+import 'package:lichess_mobile/src/view/review/tag_queue.dart';
+import 'package:lichess_mobile/src/view/training/training_session_screen.dart';
 import 'package:lichess_mobile/src/widgets/board_thumbnail.dart';
 import 'package:lichess_mobile/src/widgets/feedback.dart';
 import 'package:lichess_mobile/src/widgets/list.dart';
@@ -92,7 +93,7 @@ class _WeeklyReviewScreenState() extends ConsumerState<WeeklyReviewScreen> {
   ISet<String>? _picks;
 
   /// The positions redone in step 4, by card.
-  Map<String, RedoResult> _redo = const {};
+  Map<String, ({String cardId, bool right, bool sameMove})> _redo = const {};
 
   String? _focus;
   bool _focusSet = false;
@@ -193,14 +194,14 @@ class _WeeklyReviewScreenState() extends ConsumerState<WeeklyReviewScreen> {
     if (step == _Step.redo && _redo.isEmpty) _startRedo(data, steps, data.cardIds);
   }
 
-  /// Opens the positions [ids] to redo.
+  /// Opens the positions [ids] to redo, in the one review flow: the same wrong-move answer, clock,
+  /// retries and summary as every review.
   void _startRedo(WeeklyReviewData data, List<_Step> steps, IList<String> ids) {
-    Navigator.of(context).push(
-      RedoScreen.buildRoute(
+    Navigator.of(context).pushHidingTabBar(
+      TrainingSessionScreen.buildRoute(
         cardIds: ids,
-        games: data.games,
-        step: _Step.redo.number,
-        stepLabel: '${_Step.redo.number} of ${_stepCount(steps)} · ${_Step.redo.name}',
+        title: 'Weekly review',
+        label: 'Weekly review · ${_Step.redo.number} of ${_stepCount(steps)}',
         onAnswered: (result) {
           if (mounted) setState(() => _redo = {..._redo, result.cardId: result});
         },
@@ -260,7 +261,11 @@ class _WeeklyReviewScreenState() extends ConsumerState<WeeklyReviewScreen> {
       child: PlatformScaffold(
         appBar: PlatformAppBar(
           borderless: true,
-          leading: first
+          // Done: the close button on the right, as the review is over.
+          automaticallyImplyLeading: !done,
+          leading: done
+              ? null
+              : first
               ? IconButton(
                   key: const ValueKey('weekly-close'),
                   tooltip: 'Close',
@@ -274,6 +279,13 @@ class _WeeklyReviewScreenState() extends ConsumerState<WeeklyReviewScreen> {
                   onPressed: () => setState(() => _step = steps[index - 1]),
                 ),
           actions: [
+            if (done)
+              IconButton(
+                key: const ValueKey('weekly-close'),
+                tooltip: 'Close',
+                icon: const Icon(Icons.close),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
             if (data.value != null && !done)
               ReviewStepLabel(
                 '${_stepNumber(_step, steps)} of ${_stepCount(steps)} · ${_step.name}',
@@ -609,8 +621,10 @@ class _WeeklyReviewScreenState() extends ConsumerState<WeeklyReviewScreen> {
             key: const ValueKey('tag-the-rest'),
             label: 'Tag ${data.toTag} ${data.toTag == 1 ? 'move' : 'moves'}',
             onPressed: () async {
-              await Navigator.of(context).push(
-                ToTagScreen.buildRoute(gameIds: {for (final g in data.games) g.id.value}.toISet()),
+              await openMovesToTag(
+                context,
+                ref,
+                gameIds: {for (final g in data.games) g.id.value}.toISet(),
               );
               ref.invalidate(weeklyReviewProvider);
             },
@@ -752,6 +766,7 @@ class _WeeklyReviewScreenState() extends ConsumerState<WeeklyReviewScreen> {
                 title: label(option.tagId),
                 badge: isFocus ? const MonoBadge('Focus') : null,
                 subtitle: [
+                  if (data.games.isNotEmpty) 'In ${option.games} of ${data.games.length} games',
                   if (option.phase case final phase? when option.thisWeek > 1)
                     'Mostly ${phase.label.toLowerCase()}'
                   else if (option.phase case final phase?)
@@ -795,7 +810,10 @@ class _WeeklyReviewScreenState() extends ConsumerState<WeeklyReviewScreen> {
               MonoRow(
                 key: ValueKey('week-pattern-${option.tagId}'),
                 title: label(option.tagId),
-                subtitle: '${option.thisWeek} this week',
+                subtitle: [
+                  '${option.thisWeek} this week',
+                  if (data.games.isNotEmpty) inGamesOf(option.games, data.games.length),
+                ].join(' '),
                 trailing: _ThisWeekUsual(thisWeek: option.thisWeek, usual: option.usual),
                 onTap: () => Navigator.of(context).push(
                   PatternScreen.buildRoute(option.tagId, range: data.window, usual: option.usual),

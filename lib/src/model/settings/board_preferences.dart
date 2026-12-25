@@ -127,6 +127,16 @@ class BoardPreferences() extends Notifier<BoardPrefs> with PreferencesStorage<Bo
     return save(state.copyWith(moveListDisplay: !state.moveListDisplay));
   }
 
+  Future<void> toggleBestMoveArrowByDefault() {
+    return save(state.copyWith(bestMoveArrowByDefault: !state.bestMoveArrowByDefault));
+  }
+
+  Future<void> toggleLockBestMoveArrowUntilReviewed() {
+    return save(
+      state.copyWith(lockBestMoveArrowUntilReviewed: !state.lockBestMoveArrowUntilReviewed),
+    );
+  }
+
   Future<void> toggleEnableShapeDrawings() {
     return save(state.copyWith(enableShapeDrawings: !state.enableShapeDrawings));
   }
@@ -186,6 +196,14 @@ sealed class const BoardPrefs._() with _$BoardPrefs implements Serializable {
     @JsonKey(defaultValue: true) required bool premoves,
     @JsonKey(defaultValue: true) required bool confirmResignAndDraw,
 
+    /// Knightly: whether the engine's best move arrow is on when an analysis, study or broadcast
+    /// board opens (still toggled from the board).
+    @JsonKey(defaultValue: false) required bool bestMoveArrowByDefault,
+
+    /// Knightly: whether the best move arrow stays locked in the user's own games until they have
+    /// been through them.
+    @JsonKey(defaultValue: true) required bool lockBestMoveArrowUntilReviewed,
+
     /// Whether to enable shape drawings on the board for games and puzzles.
     @JsonKey(defaultValue: true) required bool enableShapeDrawings,
     @JsonKey(defaultValue: true) required bool magnifyDraggedPiece,
@@ -219,6 +237,8 @@ sealed class const BoardPrefs._() with _$BoardPrefs implements Serializable {
     moveListDisplay: true,
     premoves: true,
     confirmResignAndDraw: true,
+    bestMoveArrowByDefault: false,
+    lockBestMoveArrowUntilReviewed: true,
     pieceShiftMethod: PieceShiftMethod.either,
     moveOnRelease: false,
     castlingMethod: CastlingMethod.kingOverRook,
